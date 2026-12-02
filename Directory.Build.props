@@ -12,5 +12,7 @@
          Doku: learn.microsoft.com/nuget/consume-packages/package-references-in-project-files#locking-dependencies
          (abgerufen 2026-11-11). -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Lockfiles mit den Release-RIDs, damit auch publish -r gegen das Lockfile läuft (build/pack.py restore_cmd). -->
+    <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
   </PropertyGroup>
 </Project>

@@ -44,9 +44,21 @@ def check_version(version: str) -> str:
     return version
 
 
+def restore_cmd(rid: str) -> list[str]:
+    """Restore gegen packages.lock.json (Lieferkette, Kompass 01a1ca1a-9607).
+
+    Ohne -r: das Lockfile kennt die RIDs aus RuntimeIdentifiers (Directory.Build.props); -r ersetzte die Liste und
+    ergäbe NU1004. Dieselben ReadyToRun-Schalter wie beim publish, damit der Crossgen-Pack mitkommt; ReadyToRun hängt
+    die RID des Build-Rechners an (auf den x64-Runnern schon in der Liste).
+    Doku: learn.microsoft.com/nuget/consume-packages/package-references-in-project-files#locking-dependencies
+    (abgerufen 2026-12-02); NU1004 am VPS mit -r reproduziert.
+    """
+    return ["dotnet", "restore", str(APP), "--locked-mode", *readytorun_args(rid)]
+
+
 def publish_cmd(version: str, rid: str, publish_dir: Path) -> list[str]:
-    return ["dotnet", "publish", str(APP), "-c", "Release", "-r", rid, "--self-contained", *readytorun_args(rid),
-            f"-p:Version={version}", "-o", str(publish_dir)]
+    return ["dotnet", "publish", str(APP), "-c", "Release", "-r", rid, "--self-contained", "--no-restore",
+            *readytorun_args(rid), f"-p:Version={version}", "-o", str(publish_dir)]
 
 
 def readytorun_args(rid: str) -> list[str]:
@@ -160,6 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     out = args.out.resolve()
     publish_dir = ((args.work or out.parent / "publish").resolve()) / f"{args.rid}-{version}"
 
+    run(restore_cmd(args.rid))
     run(publish_cmd(version, args.rid, publish_dir))
     try:
         start_check(publish_dir, args.rid, version, host_os())

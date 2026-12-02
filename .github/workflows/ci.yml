@@ -55,7 +55,9 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with: { global-json-file: global.json }
       # Gleiche Schalter wie build/pack.py (PERF-3: ReadyToRun, Composite nur Linux), damit Fehler vor dem Release-Tag auffallen.
-      - run: dotnet publish src/WhisperLoom.App -c Release -r ${{ matrix.rid }} --self-contained -p:PublishReadyToRun=true -p:PublishReadyToRunComposite=${{ startsWith(matrix.rid, 'linux') }} -o publish/${{ matrix.rid }}
+      # Restore gegen das Lockfile ohne -r (RIDs aus RuntimeIdentifiers, -r ergäbe NU1004), dann publish ohne Restore.
+      - run: dotnet restore src/WhisperLoom.App --locked-mode -p:PublishReadyToRun=true -p:PublishReadyToRunComposite=${{ startsWith(matrix.rid, 'linux') }}
+      - run: dotnet publish src/WhisperLoom.App -c Release -r ${{ matrix.rid }} --self-contained --no-restore -p:PublishReadyToRun=true -p:PublishReadyToRunComposite=${{ startsWith(matrix.rid, 'linux') }} -o publish/${{ matrix.rid }}
       # Starttest der vorkompilierten Binärdatei (Abschlussprüfung M1: Linux-Composite lief sonst nie): --version endet vor
       # dem UI-Start und braucht kein Display.
       - if: runner.os == 'Linux'
