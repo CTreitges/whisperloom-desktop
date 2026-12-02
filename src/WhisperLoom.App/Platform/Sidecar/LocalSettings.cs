@@ -22,6 +22,12 @@ public sealed class LocalSettings
     /// <summary>Adresse von Ollama; "" = http://127.0.0.1:11434 (Standard, auch für <c>OLLAMA_HOST</c> mit anderem Port).</summary>
     public string OllamaUrl { get; set; } = "";
 
+    /// <summary>
+    /// Obergrenze für <c>num_ctx</c> an Ollama in Token (4096–262144, Standard 16384). Mehr nur auf Rechnern mit viel
+    /// Grafikspeicher sinnvoll; Werte außerhalb begrenzt <see cref="Core.Api.OllamaApi.NumCtx"/>.
+    /// </summary>
+    public int OllamaMaxContext { get; set; } = Core.Api.OllamaApi.MaxNumCtx;
+
     /// <summary>"auto" = Vulkan, bei Fehler CPU; "cpu" = nur CPU.</summary>
     public string Backend { get; set; } = "auto";
 

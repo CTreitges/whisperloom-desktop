@@ -42,7 +42,7 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
 - **Neue Ziele für Diktattext** nennt die Vorschau auch ohne Key („Diktate gehen künftig auch an …“): Erkennung,
   Textverbesserung und eingeschaltete Fallbacks. Die Antwort eines Textmodells wird eingefügt bzw. getippt.
 - **Gerätebezogene Ziele** übernimmt ein Import nie: `stt.vocabularyFile` und `local.ollamaUrl` (Adresse der lokalen
-  Textverbesserung). Ein Export enthält `stt.vocabularyFile` nicht.
+  Textverbesserung), dazu `local.ollamaMaxContext` (hängt vom Grafikspeicher des Rechners ab). Ein Export enthält `stt.vocabularyFile` nicht.
 - **W2, gerätebezogen:** `offline.customModels` (Dateipfade), `local.servers` (Ziele für Diktattext) und `local.textServer` übernimmt kein
   Import, kein Export enthält sie; nur das Provisioning setzt sie.
 - **W2, `management`** (Firmen-Anbindung, Gerätezustand) übernimmt kein Import (Warnung „management … ignoriert“), kein
@@ -133,7 +133,7 @@ in `secrets` einer Datei (Fehler).
 | Abschnitt | Gehört | Andere App |
 |---|---|---|
 | `desktop` | Desktop: `uiLanguage` (`""`/`de`/`en`), `output`, `microphone` (gerätebezogen), `stageFontSize`, `stageDark` (Bühne „Dunkel für Beamer“, Standard `false` = folgt dem System), `proxyMode` (`system`/`off`/`manual`), `proxyUrl` (ein manueller Proxy bekommt nie die Windows-Anmeldung NTLM/Kerberos, nur der System-Proxy); Windows: `hotkeysEnabled`, `hotkeyHold`, `hotkeyToggle`, `hotkeyStage`, `hotkeyReinsert` (`Ctrl+Alt+Shift+V`), `hotkeyRewrite` (bis W2-SEL; wird beim Laden nach `selection.hotkeyCombo` migriert und entfernt), `insertMode` (`paste`/`type`/`clipboard`; `type` in Konsolen und Editoren mit Terminal tippt Zeilenumbrüche als Leerzeichen, sonst führte Umschalt+Enter die Zeile aus), `profiles` (App-Profile, siehe unten) | Android liest ihn nicht, speichert ihn beim Import und gibt ihn beim Export unverändert zurück |
-| `local` | Desktop (`LocalSettings`): `ollamaModel`, `ollamaUrl` (gerätebezogen), `backend` (`auto`/`cpu`), `idleMinutes`; W2: `textEngine` (`ollama` Standard, `bundled`, `server`), `bundledModel` (ID, `""` = Empfehlung), `servers` (Liste `{name, kind: stt\|text, baseUrl, model}`, gerätebezogen), W2-LOCAL: `textServer` (Name des Text-Servers bei `textEngine = "server"`, `""` = erster; gerätebezogen) | Android liest ihn nicht |
+| `local` | Desktop (`LocalSettings`): `ollamaModel`, `ollamaUrl` (gerätebezogen), `ollamaMaxContext` (Obergrenze für `num_ctx` der lokalen Ollama-Verbesserung, 4096–262144, Standard 16384, gerätebezogen), `backend` (`auto`/`cpu`), `idleMinutes`; W2: `textEngine` (`ollama` Standard, `bundled`, `server`), `bundledModel` (ID, `""` = Empfehlung), `servers` (Liste `{name, kind: stt\|text, baseUrl, model}`, gerätebezogen), W2-LOCAL: `textServer` (Name des Text-Servers bei `textEngine = "server"`, `""` = erster; gerätebezogen) | Android liest ihn nicht |
 | `android` | Android-eigene Felder (Inhalt bestimmt die Android-App) | Desktop liest ihn nicht, zeigt ihn nicht in der Vorschau, prüft ihn nicht und gibt ihn unverändert weiter |
 
 ### App-Profile (`desktop.profiles`, Windows)

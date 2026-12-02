@@ -17,6 +17,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   has its own Delete button; history size is chosen with option buttons; messages say what to do (UX-6).
 
 ### Added
+- **Largest context for local Ollama** (`local.ollamaMaxContext`, Text → Local → Advanced): upper limit for `num_ctx`,
+  4096–262144 tokens, default 16384 as before; device-bound, an import does not take it over.
 - **“What's next” after setup** (#46): the last setup page shows where WhisperLoom now runs (Windows: small taskbar
   sketch with the ^ arrow), that the tray icon opens the stage and its menu the settings, and whether WhisperLoom starts
   by itself (autostart on, off or not available; Linux with neutral wording). The stage has a labelled **Settings**

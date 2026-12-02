@@ -137,4 +137,21 @@ public sealed class OllamaLocalRefinerTest : IAsyncLifetime
         Assert.Equal(" ", await Refiner().RefineAsync(" ", "de", new Refinement(RefineMode.Polish), Ct));
         Assert.Empty(_chats);
     }
+
+    // Todo 01a1ca1a-2b3b: die eingestellte Obergrenze kommt über TextRefiner als options.num_ctx beim Fake-Ollama an.
+    [Theory]
+    [InlineData(null, 16384)]
+    [InlineData(32768, 32768)]
+    [InlineData(262144, 65536)]
+    public async Task ObergrenzeAusDenEinstellungenKommtBeiOllamaAn(int? max, int expected)
+    {
+        var refiner = new OllamaLocalRefiner(_http, () => _model, new FakePromptBuilder(), new TextCleanup([]), () => _server.Base,
+            max is null ? null : () => max.Value);
+        var raw = string.Concat(Enumerable.Repeat("wort ", 8000)).TrimEnd();
+
+        await refiner.RefineAsync(raw, "de", new Refinement(RefineMode.Polish), Ct);
+
+        var call = Assert.Single(_chats);
+        Assert.Equal(expected, (int)call["options"]!["num_ctx"]!);
+    }
 }

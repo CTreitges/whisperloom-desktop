@@ -119,6 +119,12 @@
                   <ds:SettingRow Path="local.ollamaUrl" Error="{Binding Session.Errors[local.ollamaUrl]}">
                     <TextBox Classes="row" Text="{Binding OllamaUrl, UpdateSourceTrigger=LostFocus}" />
                   </ds:SettingRow>
+                  <ds:SettingRow Path="local.ollamaMaxContext" Error="{Binding Session.Errors[local.ollamaMaxContext]}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+                      <TextBox Width="96" Text="{Binding OllamaMaxContext, UpdateSourceTrigger=LostFocus}" />
+                      <TextBlock Text="{Binding [Unit_Tokens], Source={x:Static l:Loc.Instance}}" Classes="caption" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </ds:SettingRow>
                 </StackPanel>
               </Expander>
             </StackPanel>

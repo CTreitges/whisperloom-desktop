@@ -26,7 +26,8 @@ public sealed record ApiAccess(
     int ReadTimeoutMs,
     ProviderInfo Provider,
     ModelOption? ModelOption,
-    bool SameAsOffline = false)
+    bool SameAsOffline = false,
+    int OllamaMaxContext = OllamaApi.MaxNumCtx)
 {
     /// <summary>Warum dieser Zugang keinen Text verbessern kann; null = er kann es (soweit bekannt).</summary>
     public RefineBlock? RefineBlock

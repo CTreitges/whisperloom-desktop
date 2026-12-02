@@ -96,4 +96,18 @@ public sealed class OllamaContextTest : IAsyncLifetime
     {
         Assert.Equal(expected, OllamaApi.NumCtx(new string('s', systemChars), new string('u', userChars)));
     }
+
+    // Todo 01a1ca1a-2b3b: Obergrenze einstellbar (local.ollamaMaxContext), begrenzt auf 4096…262144.
+    [Theory]
+    [InlineData(0, 40000, 16384, 16384)] // Standard wie bisher
+    [InlineData(0, 40000, 32768, 32768)] // 13334 + 26667 + 256 = 40257 → 65536, gedeckelt
+    [InlineData(0, 40000, 262144, 65536)] // genug Platz: nächste Zweierpotenz
+    [InlineData(0, 40000, 20000, 20000)] // keine Zweierpotenz: Obergrenze selbst
+    [InlineData(0, 8000, 8192, 8192)] // kleiner als der Standard
+    [InlineData(0, 0, 1000, 4096)] // unter der Untergrenze → 4096
+    [InlineData(0, 400000, 999999, 262144)] // über der Grenze → 262144
+    public void FormelMitEigenerObergrenze(int systemChars, int userChars, int max, int expected)
+    {
+        Assert.Equal(expected, OllamaApi.NumCtx(new string('s', systemChars), new string('u', userChars), max));
+    }
 }

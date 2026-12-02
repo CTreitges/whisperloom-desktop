@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using WhisperLoom.App.Design;
 using WhisperLoom.App.Localization;
 using WhisperLoom.Core.Api;
@@ -128,6 +129,14 @@ public sealed class TextPageViewModel : SettingsPageViewModel
                 Local.OllamaUrl = url;
             }
         }
+    }
+
+    /// <summary>Obergrenze für num_ctx an Ollama: 4096–262144 Token (Standard 16384).</summary>
+    public string OllamaMaxContext
+    {
+        get => Local.OllamaMaxContext.ToString(CultureInfo.InvariantCulture);
+        set => SetNumber("local.ollamaMaxContext", value, OllamaApi.MinNumCtx, OllamaApi.MaxNumCtxLimit, zeroAllowed: false,
+            v => Local.OllamaMaxContext = v);
     }
 
     public override void Dispose()

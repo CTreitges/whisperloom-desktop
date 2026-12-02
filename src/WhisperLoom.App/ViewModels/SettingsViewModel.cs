@@ -112,7 +112,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             if (e.PropertyName is nameof(LocalViewModel.Engine) or nameof(LocalViewModel.Backend) or nameof(LocalViewModel.Rule)
                 or nameof(LocalViewModel.SelectedModel) or nameof(LocalViewModel.OllamaModel) or nameof(LocalViewModel.Accurate)
-                or nameof(LocalViewModel.IdleMinutes) or nameof(LocalViewModel.OllamaUrl) or nameof(LocalViewModel.TextEngine)
+                or nameof(LocalViewModel.IdleMinutes) or nameof(LocalViewModel.OllamaUrl) or nameof(LocalViewModel.OllamaMaxContext) or nameof(LocalViewModel.TextEngine)
                 or nameof(LocalViewModel.BundledModel) or nameof(LocalViewModel.TextServer))
             {
                 Touch();
