@@ -82,6 +82,29 @@ class PackTest(unittest.TestCase):
         self.assertNotIn("-p:PublishReadyToRunComposite=true", pack.publish_cmd("1.0.0", "win-x64", Path("pub")))
         self.assertIn("-p:PublishReadyToRunComposite=true", pack.publish_cmd("1.0.0", "linux-x64", Path("pub")))
 
+    def test_restore_gesperrt_ohne_rid_und_publish_ohne_restore(self):
+        # Lieferkette (Kompass 01a1ca1a-9607): publish -r stellte bisher ohne Lockfile-Prüfung wieder her. „-r“ beim
+        # Restore ergäbe NU1004 (Lockfile kennt die RIDs aus RuntimeIdentifiers); deshalb einmal gesperrt ohne -r
+        # mit denselben ReadyToRun-Schaltern, dann publish --no-restore.
+        for rid in pack.RIDS:
+            restore = pack.restore_cmd(rid)
+            self.assertEqual(restore[:2], ["dotnet", "restore"])
+            self.assertIn("--locked-mode", restore)
+            self.assertNotIn("-r", restore)
+            for arg in pack.readytorun_args(rid):
+                self.assertIn(arg, restore)
+            self.assertIn("--no-restore", pack.publish_cmd("1.0.0", rid, Path("pub")))
+
+    def test_runtime_identifiers_decken_die_rids_ab(self):
+        props = (pack.ROOT / "Directory.Build.props").read_text(encoding="utf-8")
+        self.assertIn("<RuntimeIdentifiers>" + ";".join(pack.RIDS) + "</RuntimeIdentifiers>", props)
+
+    def test_ci_publish_gesperrt(self):
+        ci = (pack.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        job = ci[ci.index("  publish:"):]
+        self.assertIn("dotnet restore src/WhisperLoom.App --locked-mode", job)
+        self.assertIn("--no-restore", job[job.index("dotnet publish"):])
+
     def test_version_muss_semver_sein(self):
         self.assertEqual(pack.check_version("0.0.1-dryrun.7"), "0.0.1-dryrun.7")
         for bad in ("v0.9.0", "0.9", "0.9.0+sha", ""):
@@ -129,16 +152,16 @@ class StartCheckTest(unittest.TestCase):
         code, calls, _ = self._main("win-x64", "win", ok)
         self.assertEqual(code, 0)
         kinds = [c[1] if c[0] == "dotnet" else Path(c[0]).name for c in calls]
-        self.assertEqual(kinds, ["publish", "WhisperLoom.exe", "tool", "vpk"])
-        exe = Path(calls[1][0])
+        self.assertEqual(kinds, ["restore", "publish", "WhisperLoom.exe", "tool", "vpk"])
+        exe = Path(calls[2][0])
         self.assertEqual(exe.parent.name, "win-x64-1.2.3")
-        self.assertEqual(calls[1][1:], ["--version"])
+        self.assertEqual(calls[2][1:], ["--version"])
 
     def test_linux_startet_die_binaerdatei_ohne_endung(self):
         ok = mock.Mock(returncode=0, stdout="WhisperLoom 1.2.3\n")
         code, calls, _ = self._main("linux-x64", "linux", ok)
         self.assertEqual(code, 0)
-        self.assertEqual(Path(calls[1][0]).name, "WhisperLoom")
+        self.assertEqual(Path(calls[2][0]).name, "WhisperLoom")
 
     def test_fehlschlag_bricht_vor_vpk_ab(self):
         for bad in (mock.Mock(returncode=1, stdout=""), mock.Mock(returncode=0, stdout="WhisperLoom 1.2.4\n"),

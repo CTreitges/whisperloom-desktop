@@ -158,6 +158,8 @@ test `win-test`/`linux-test`.
 | Beta | Tag `vX.Y.Z-beta.N` | `X.Y.Z-beta.N` | Pre-Release, sofort veröffentlicht |
 | Test | nur manuell: `gh workflow run release.yml --ref <branch> -f channel=test -f dry_run=false` | `X.Y.Z-test.<lauf>.<branch>` (X.Y.Z = nächste Minor nach dem letzten stabilen Tag oder `-f version=X.Y.Z`) | Pre-Release, sofort veröffentlicht |
 
+Download prüfen (SHA256SUMS, Herkunftsnachweis) und Repo-Einstellungen für Tag-Schutz/Immutable Releases: [`docs/release-security.md`](docs/release-security.md).
+
 Probelauf ohne Release: `-f dry_run=true` (Standard). Lokal: `py -3 -X utf8 build/pack.py --version <v> --rid win-x64
 --out <ordner> --channel stable|beta|test`.
 Velopack fragt in Versionen bis 1.0.x nur die letzten 10 GitHub-Releases ab: Vor dem nächsten stabilen Release höchstens
