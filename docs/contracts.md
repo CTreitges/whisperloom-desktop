@@ -52,6 +52,7 @@ Zweck: Spracherkennung über einen Anbieter oder lokal (Port von `TranscriptionB
 | Member | Verhalten |
 |---|---|
 | `string Label` | Anzeige ("OpenAI", "Lokal"); bei der Fallback-Kombination der zuletzt genutzte. |
+| `string Id` | WLD-INT-15 (additiv): fester Bezeichner fürs Log (Anbieter-ID wie `custom`, `openai`, `local`), ohne Leerraum; Standard = `Label`. |
 | `Task<TranscriptResult> TranscribeAsync(AudioBuffer, string language, CancellationToken)` | 16 kHz Mono PCM16. Wirft `ApiNotConfigured`, `ApiHttp`, `ApiNetwork`, lokal (`ILocalStt`) `LocalNotAvailable`. Nach Abbruch kein zweiter Upload beim Fallback. |
 
 Fallback-Regel (Phase 1, wie Android 3.9.1): scheitert der erste, erkennt der Fallback dieselbe Aufnahme und bleibt
@@ -130,7 +131,7 @@ Ablagefehler: `IOException`.
 |---|---|
 | `AudioBuffer` | `ReadOnlyMemory<short> Samples`, `SampleRate` (16 000), `DurationMs`, `IsEmpty`. |
 | `DictationRequest` | `Audio`, `Language`, `Refinement`. |
-| `DictationResult` | `Raw`, `Language` (wirksam), `DurationMs`, `Result` (`RefinedText`), `SttLabel`, `UsedSttFallback`, `Text`. |
+| `DictationResult` | `Raw`, `Language` (wirksam), `DurationMs`, `Result` (`RefinedText`), `SttLabel`, `UsedSttFallback`, `SttId` (WLD-INT-15, additiv: Anbieter-ID = `ITranscriptionBackend.Id` fürs Log, null = unbekannt), `Text`. |
 | `RefinedText` | `Refinement`, `Text`, `Model?`, `Skipped?`, `Note?`, `SkippedClass?` (Fehlerklasse zu `Skipped`, fürs Log; TS-WSTUFEN, additiv), `Refined` (= Model gesetzt). Port von `Refined`. |
 | `TranscriptResult` | `Text`, `DetectedLanguage?`. |
 | `ProviderInfo`, `ModelOption` | Katalogdaten eines Anbieters (Port der Daten von `Provider`/`ModelOption`), keine Keys. |
