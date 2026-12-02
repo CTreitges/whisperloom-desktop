@@ -92,7 +92,7 @@ public sealed class TextRefiner(
     private async Task<string?> OllamaAsync(string system, string user, CancellationToken ct)
     {
         var body = await Http.PostAsync(http, OllamaApi.ChatUrl(access.BaseUrl), access.ApiKey,
-            Encoding.UTF8.GetBytes(OllamaApi.ChatPayload(access.Model, system, user)), "application/json",
+            Encoding.UTF8.GetBytes(OllamaApi.ChatPayload(access.Model, system, user, access.OllamaMaxContext)), "application/json",
             new HttpCallOptions(access.ReadTimeoutMs, ConnectTimeoutMs: connectTimeoutMs), ct).ConfigureAwait(false);
         if (Text(JsonNode.Parse(body)?["done_reason"]) == Length) throw new RefineTruncatedException(MsgTruncated);
         return OllamaApi.ParseChat(body);

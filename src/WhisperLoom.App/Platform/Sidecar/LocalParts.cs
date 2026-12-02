@@ -25,7 +25,7 @@ public sealed class LocalParts : IAsyncDisposable
         Stt = new LocalStt(Bench.LocalDir(options), settings, _download, CoreText.VocabularyPrompt);
         var cleanup = TextCleanup.For(CoreText.Polisher);
         Refiner = new OllamaLocalRefiner(_ollamaHttp, () => LocalSettings.Of(settings()).OllamaModel, CoreText.Prompts, cleanup,
-            () => LocalSettings.Of(settings()).OllamaUrl);
+            () => LocalSettings.Of(settings()).OllamaUrl, () => LocalSettings.Of(settings()).OllamaMaxContext);
         Bundled = new BundledTextEngine(Bench.LocalDir(options), settings, CoreText.Prompts, cleanup, _download, options.TestTextModel);
         Server = new LocalServerRefiner(_ollamaHttp, () => LocalTextEngine.TextServer(LocalSettings.Of(settings())), CoreText.Prompts, cleanup);
         Text = new LocalTextEngine(Refiner, Bundled, Server, settings);

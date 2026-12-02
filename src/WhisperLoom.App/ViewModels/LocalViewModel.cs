@@ -229,6 +229,20 @@ public sealed partial class LocalViewModel : ObservableObject
         }
     }
 
+    /// <summary>Obergrenze für num_ctx an Ollama (Token).</summary>
+    public int OllamaMaxContext
+    {
+        get => _local.OllamaMaxContext;
+        set
+        {
+            if (_local.OllamaMaxContext != value)
+            {
+                _local.OllamaMaxContext = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     /// <summary>Adresse von Ollama; "" = Standard (127.0.0.1:11434).</summary>
     public string OllamaUrl
     {

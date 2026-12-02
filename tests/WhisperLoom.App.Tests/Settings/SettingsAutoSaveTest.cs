@@ -262,4 +262,30 @@ public sealed class SettingsAutoSaveTest
         Assert.False(merged.Llm.StageModels.ContainsKey("polish"));
         Assert.Equal("summarize", merged.Refine.Stage); // nicht übertragen
     }
+
+    // Todo 01a1ca1a-2b3b: „Größter Kontext für Ollama“ (local.ollamaMaxContext) nur 4096–262144, gespeichert in local.
+    [AvaloniaTheory]
+    [InlineData("4095", false)]
+    [InlineData("abc", false)]
+    [InlineData("0", false)]
+    [InlineData("4096", true)]
+    [InlineData("32768", true)]
+    [InlineData("262144", true)]
+    [InlineData("262145", false)]
+    public async Task Ollama_max_context_accepts_the_range_only(string text, bool valid)
+    {
+        using var f = new ControllerFixture();
+        var (window, shell, vm) = Open(f);
+        var page = (TextPageViewModel)shell.Page("text");
+        Assert.Equal("16384", page.OllamaMaxContext);
+
+        page.OllamaMaxContext = "8192";
+        page.OllamaMaxContext = text;
+        await vm.Pending;
+
+        var saved = WhisperLoom.App.Platform.Sidecar.LocalSettings.Of(f.Controller.Settings).OllamaMaxContext;
+        Assert.Equal(valid ? int.Parse(text) : 8192, saved);
+        Assert.Equal(valid, vm.Errors["local.ollamaMaxContext"] == "");
+        window.Close();
+    }
 }

@@ -74,6 +74,7 @@ public static class SettingsCatalog
         new("local.textServer", "text", "G_LocalText", "Set_TextServer", "Set_TextServer_Desc"),
         new("local.ollamaModel", "text", "G_LocalText", "Local_Ollama"),
         new("local.ollamaUrl", "text", "G_LocalText", "Set_OllamaUrl", "Set_OllamaUrl_Desc", Advanced: true),
+        new("local.ollamaMaxContext", "text", "G_LocalText", "Set_OllamaMaxContext", "Set_OllamaMaxContext_Desc", Advanced: true),
         new("llmFallback.enabled", "text", "G_Fallback", "Set_FallbackEnabled", "Set_LlmFallbackEnabled_Desc"),
         new("llmFallback.providerId", "text", "G_Fallback", "Settings_Provider"),
         new("secrets.llmFallback", "text", "G_Fallback", "Settings_ApiKey", "Set_ApiKey_Desc"),

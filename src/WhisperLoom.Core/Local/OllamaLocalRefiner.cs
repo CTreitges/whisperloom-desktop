@@ -15,7 +15,8 @@ public sealed class OllamaLocalRefiner(
     Func<string> model,
     IRefinePromptBuilder prompts,
     TextCleanup cleanup,
-    Func<string>? baseUrl = null) : ILocalRefiner
+    Func<string>? baseUrl = null,
+    Func<int>? maxContext = null) : ILocalRefiner
 {
     public const string DefaultBaseUrl = "http://127.0.0.1:11434";
 
@@ -47,7 +48,8 @@ public sealed class OllamaLocalRefiner(
         if (string.IsNullOrWhiteSpace(raw) || refinement.Mode == RefineMode.Off) return raw;
         var name = model().Trim();
         if (name.Length == 0) throw new LocalNotAvailableException(MsgNoModel);
-        var access = AccessResolver.ResolveLlm(AccessResolver.ResolveStt("openai", "", "", ""), "ollama", BaseUrl, "", name);
+        var access = AccessResolver.ResolveLlm(AccessResolver.ResolveStt("openai", "", "", ""), "ollama", BaseUrl, "", name)
+            with { OllamaMaxContext = maxContext?.Invoke() ?? OllamaApi.MaxNumCtx };
         try
         {
             return await new TextRefiner(access, http, prompts, cleanup).RefineAsync(raw, language, refinement, ct).ConfigureAwait(false);
