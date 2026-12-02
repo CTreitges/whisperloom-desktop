@@ -168,7 +168,11 @@ internal sealed class InstanceEndpoint
         }
     }
 
-    /// <summary>Für andere schreibbar nur mit Sticky-Bit: dann darf nur der Besitzer einen Eintrag umbenennen oder löschen.</summary>
+    /// <summary>
+    /// Für andere schreibbar nur mit Sticky-Bit: dann darf nur der Besitzer einen Eintrag umbenennen oder löschen.
+    /// Gruppen-Schreibrecht zählt bewusst nicht: übliche umask 002 mit eigener Gruppe je Benutzer; TMPDIR und
+    /// XDG_CACHE_HOME setzt der Benutzer selbst.
+    /// </summary>
     internal static bool ParentKeepsEntries(UnixFileMode mode) =>
         (mode & UnixFileMode.OtherWrite) == 0 || (mode & UnixFileMode.StickyBit) != 0;
 
@@ -178,8 +182,12 @@ internal sealed class InstanceEndpoint
     /// </summary>
     // Doku: man7.org/linux/man-pages/man2/open.2.html; Werte aus include/uapi/asm-generic/fcntl.h und
     // arch/arm64/include/uapi/asm/fcntl.h (abgerufen 2026-12-02; arm64 auf dem VPS mit Pythons os.O_DIRECTORY gegengeprüft).
-    internal static int? OpenDirNoFollowFlags(Architecture? arch = null)
+    internal static int? OpenDirNoFollowFlags(Architecture? arch = null, bool? isLinux = null)
     {
+        if (!(isLinux ?? OperatingSystem.IsLinux()))
+        {
+            return null; // macOS/BSD haben andere Werte (O_NOFOLLOW 0x100); kein Ziel der App
+        }
         const int CloExec = 0x80000; // 02000000, auf allen genannten Architekturen gleich
         return (arch ?? RuntimeInformation.ProcessArchitecture) switch
         {

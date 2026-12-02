@@ -149,7 +149,13 @@ public sealed class InstanceRuntimeDirRaceTest : IDisposable
     [InlineData(System.Runtime.InteropServices.Architecture.S390x, null)]
     public void Open_flags_per_architecture(System.Runtime.InteropServices.Architecture arch, int? flags)
     {
-        Assert.Equal(flags, InstanceEndpoint.OpenDirNoFollowFlags(arch));
+        Assert.Equal(flags, InstanceEndpoint.OpenDirNoFollowFlags(arch, isLinux: true));
+    }
+
+    [Fact]
+    public void Open_flags_only_for_linux()
+    {
+        Assert.Null(InstanceEndpoint.OpenDirNoFollowFlags(System.Runtime.InteropServices.Architecture.X64, isLinux: false));
     }
 
     // Echte Naht: die CLI ohne XDG_RUNTIME_DIR, TMPDIR und XDG_CACHE_HOME auf /usr (nicht beschreibbar) → kein privater
