@@ -41,7 +41,8 @@ public sealed class UxSidebarWordBreakTest
             UxStage.Settle(scene.Window);
             var names = scene.Window.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("sideItem"))
                 .SelectMany(b => b.GetVisualDescendants().OfType<TextBlock>()).ToList();
-            Assert.Equal(9, names.Count); // acht Seiten + „Hilfe“ (TS-WKLEIN)
+            var shell = ((WhisperLoom.App.Views.SettingsWindow)scene.Window).Shell!;
+            Assert.Equal(shell.Pages.Count + 1, names.Count); // alle Seiten + „Hilfe“ (TS-WKLEIN), ohne feste Zahl
             var broken = names.Select(MidWordBreak).OfType<string>().ToList();
             Assert.True(broken.Count == 0, $"{scale:P0} {theme} {lang}: " + string.Join(", ", broken));
         }
