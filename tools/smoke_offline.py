@@ -10,7 +10,9 @@ Prüfungen:
   auf 127.0.0.1 und endet mit der App (gespeicherte PID).
 - offline-refine-ollama: Stufe Glätten, Regel "lokal", Ollama-Fake (eigener Port über local.ollamaUrl): Ergebnis vom
   Fake, Modell = Fake-Modell. Ein echtes Ollama wird nur gelesen (/api/tags) und nur gemeldet.
-- raw-plus-rules: wie oben, aber kein Ollama erreichbar: Rohtext + Regeln, kein Textverlust, Hinweis gesetzt.
+- raw-plus-rules: wie oben, aber kein Ollama erreichbar: Rohtext + Regeln, kein Textverlust, kein Modell, kein Fehler.
+  Dass das Glätten übersprungen wurde (Log-Feld refineSkipped), prüfen die Unit-Tests (RefinePipelineTest,
+  FallbackPipelineTest), nicht dieser Smoke.
 - offline-refine-bundled (W2-LOCAL): Stufe Glätten, local.textEngine "bundled" mit dem Minimodell stories260K.gguf
   (--test-text-model, 1,2 MB, SHA256 geprüft) über das echte llama-server (offizielles Release, CPU, lädt die App beim
   ersten Lauf selbst nach): der Begleitprozess lief, endet mit der App, kein Textverlust.
