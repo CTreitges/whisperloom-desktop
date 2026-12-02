@@ -52,7 +52,18 @@ internal static class Program
         {
             AttachParentConsole();
         }
-        var endpoint = new InstanceEndpoint(request.Options.DataDir);
+        InstanceEndpoint endpoint;
+        try
+        {
+            endpoint = new InstanceEndpoint(request.Options.DataDir);
+        }
+        catch (IOException e)
+        {
+            // Kein privater Socket-Ordner (Linux, siehe InstanceEndpoint.RuntimeDir): klare Meldung statt Absturz.
+            AttachParentConsole();
+            Console.Error.WriteLine(e.Message);
+            return 1;
+        }
         if (request.IsLocal)
         {
             return request.Verb switch

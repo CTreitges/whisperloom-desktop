@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -126,33 +127,84 @@ internal sealed class InstanceEndpoint
     }
 
     /// <summary>
-    /// Legt <paramref name="dir"/> mit 700 an bzw. setzt ihn auf 700. Ein Symlink zählt nie (könnte auf einen fremden
-    /// Ordner zeigen); chmod gelingt nur dem Besitzer, ein fremder Ordner scheitert also hier.
+    /// Legt <paramref name="dir"/> mit 700 an bzw. setzt ihn auf 700. Prüfung und chmod laufen an EINEM Datei-Deskriptor
+    /// (open mit O_DIRECTORY|O_NOFOLLOW, dann fchmod): ein Symlink scheitert schon beim open, fchmod gelingt nur dem
+    /// Besitzer genau dieser Inode — ein Tausch des Eintrags zwischen Prüfen und chmod (TOCTOU) ändert nie ein Link-Ziel.
+    /// Der Elternordner darf für andere nur mit Sticky-Bit schreibbar sein (wie /tmp), sonst könnte ein anderer Benutzer
+    /// den geprüften Eintrag später umbenennen und ersetzen.
     /// </summary>
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     private static bool IsPrivateDir(string dir)
     {
+        if (OpenDirNoFollowFlags() is not { } flags)
+        {
+            return false;
+        }
         try
         {
             Directory.CreateDirectory(dir, OwnerOnly);
-            if (new DirectoryInfo(dir).LinkTarget is not null)
+            var parent = Path.GetDirectoryName(Path.GetFullPath(dir));
+            if (parent is null || !ParentKeepsEntries(File.GetUnixFileMode(parent)))
             {
                 return false;
             }
-            File.SetUnixFileMode(dir, OwnerOnly);
-            return File.GetUnixFileMode(dir) == OwnerOnly;
         }
         catch (Exception e) when (e is UnauthorizedAccessException or IOException)
         {
             return false;
         }
+        var fd = open(dir, flags);
+        if (fd < 0)
+        {
+            return false;
+        }
+        try
+        {
+            return fchmod(fd, (uint)OwnerOnly) == 0;
+        }
+        finally
+        {
+            _ = close(fd);
+        }
+    }
+
+    /// <summary>Für andere schreibbar nur mit Sticky-Bit: dann darf nur der Besitzer einen Eintrag umbenennen oder löschen.</summary>
+    internal static bool ParentKeepsEntries(UnixFileMode mode) =>
+        (mode & UnixFileMode.OtherWrite) == 0 || (mode & UnixFileMode.StickyBit) != 0;
+
+    /// <summary>
+    /// O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC je Architektur (Linux): arm/arm64 eigene Werte, sonst asm-generic.
+    /// Unbekannte Architektur → null: dann gilt kein Ordner als privat (lieber klare Meldung als ungeprüfter Ordner).
+    /// </summary>
+    // Doku: man7.org/linux/man-pages/man2/open.2.html; Werte aus include/uapi/asm-generic/fcntl.h und
+    // arch/arm64/include/uapi/asm/fcntl.h (abgerufen 2026-12-02; arm64 auf dem VPS mit Pythons os.O_DIRECTORY gegengeprüft).
+    internal static int? OpenDirNoFollowFlags(Architecture? arch = null)
+    {
+        const int CloExec = 0x80000; // 02000000, auf allen genannten Architekturen gleich
+        return (arch ?? RuntimeInformation.ProcessArchitecture) switch
+        {
+            Architecture.Arm or Architecture.Arm64 => 0x4000 | 0x8000 | CloExec, // O_DIRECTORY 040000, O_NOFOLLOW 0100000
+            Architecture.X64 or Architecture.X86 or Architecture.RiscV64 or Architecture.LoongArch64
+                => 0x10000 | 0x20000 | CloExec, // O_DIRECTORY 0200000, O_NOFOLLOW 0400000
+            _ => null,
+        };
     }
 
     private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
     // Doku: man7.org/linux/man-pages/man2/geteuid.2.html — kann nicht fehlschlagen (abgerufen 2026-11-11).
+    // Doku: man7.org/linux/man-pages/man2/fchmod.2.html — EPERM, wenn der Prozess nicht Besitzer ist (abgerufen 2026-12-02).
 #pragma warning disable SYSLIB1054 // DllImport reicht hier; LibraryImport bräuchte AllowUnsafeBlocks.
-    [System.Runtime.InteropServices.DllImport("libc", SetLastError = false)]
+    [DllImport("libc", SetLastError = false)]
     private static extern uint geteuid();
+
+    [DllImport("libc", SetLastError = false)]
+    private static extern int open([MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags);
+
+    [DllImport("libc", SetLastError = false)]
+    private static extern int fchmod(int fd, uint mode);
+
+    [DllImport("libc", SetLastError = false)]
+    private static extern int close(int fd);
 #pragma warning restore SYSLIB1054
 }
