@@ -12,7 +12,10 @@ man einen Download prüft und welche zwei Repo-Einstellungen nur der Repo-Inhabe
 | Herkunftsnachweis (SLSA-Provenance, Sigstore) | Job `release`, `actions/attest` mit `subject-checksums` | Bindet jede Datei aus `SHA256SUMS` an Repo, Workflow, Commit und Lauf; `id-token: write` nur in diesem Job |
 
 Nicht abgedeckt: Code-Signatur (`docs/signing.md`), Velopack prüft beim Update keine Attestation (es lädt aus dem
-GitHub-Release; dort schützen Immutable Releases die Dateien).
+GitHub-Release; dort schützen Immutable Releases die Dateien). Das Lockfile deckt nur PackageReferences ab: Runtime-,
+Crossgen- und AspNetCore-Packs (PackageDownload) und das vpk-Tool (`dotnet-tools.json`, nur Version) prüft NuGet über
+die Paketsignatur, nicht über einen Hash. `SHA256SUMS` selbst ist nicht attestiert: Hauptweg ist
+`gh attestation verify` je Datei; `sha256sum -c` schützt vor kaputten Downloads.
 
 ## Download prüfen
 ```bash

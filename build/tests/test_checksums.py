@@ -42,6 +42,13 @@ class ChecksumsTest(unittest.TestCase):
             checksums.write(d)
             self.assertNotIn("SHA256SUMS", path.read_text(encoding="utf-8"))
 
+    def test_punktdateien_werden_nicht_gelistet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = _release(tmp)
+            (d / ".DS_Store").write_bytes(b"x")
+            self.assertNotIn(".DS_Store", checksums.write(d).read_text(encoding="utf-8"))
+            self.assertEqual(checksums.verify(d), [])
+
     def test_pruefung_ok(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = _release(tmp)
@@ -112,8 +119,9 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn("needs: [meta, pack, checksums]", job)
         self.assertIn("actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6", job)  # v4.2.2, per SHA gepinnt
         self.assertIn("subject-checksums: Releases/SHA256SUMS", job)
-        for perm in ("contents: write", "id-token: write", "attestations: write", "artifact-metadata: write"):
+        for perm in ("contents: write", "id-token: write", "attestations: write"):
             self.assertIn(perm, job)
+        self.assertNotIn("artifact-metadata: write", job)  # nur für OCI-Images (push-to-registry)
         # Vor dem Attestieren noch einmal gegen die Dateien prüfen, Attestation vor dem Hochladen.
         self.assertLess(job.index("sha256sum -c SHA256SUMS"), job.index("actions/attest@"))
         self.assertLess(job.index("actions/attest@"), job.index("gh release create"))

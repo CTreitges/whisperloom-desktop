@@ -160,7 +160,8 @@ test `win-test`/`linux-test`.
 
 Download prüfen (SHA256SUMS, Herkunftsnachweis) und Repo-Einstellungen für Tag-Schutz/Immutable Releases: [`docs/release-security.md`](docs/release-security.md).
 
-Probelauf ohne Release: `-f dry_run=true` (Standard). Lokal: `py -3 -X utf8 build/pack.py --version <v> --rid win-x64
+Probelauf ohne Release: `-f dry_run=true` (Standard). Lokal nur auf x64-Rechnern (der gesperrte Restore mit
+ReadyToRun nimmt die RID des Rechners dazu; auf ARM meldet NuGet NU1004): `py -3 -X utf8 build/pack.py --version <v> --rid win-x64
 --out <ordner> --channel stable|beta|test`.
 Velopack fragt in Versionen bis 1.0.x nur die letzten 10 GitHub-Releases ab: Vor dem nächsten stabilen Release höchstens
 9 neuere Beta-/Test-Releases stehen lassen (alte Test-Releases löschen), sonst finden installierte 1.0.x ihn nicht.

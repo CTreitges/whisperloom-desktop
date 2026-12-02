@@ -18,7 +18,10 @@ NAME = "SHA256SUMS"
 
 
 def _files(folder: Path) -> list[Path]:
-    entries = sorted(p for p in folder.iterdir() if p.name != NAME)
+    # nach Namen sortiert (WindowsPath vergleicht ohne Groß-/Kleinschreibung); Punktdateien lädt
+    # gh release create (Releases/*) nicht hoch, also auch nicht listen
+    entries = sorted((p for p in folder.iterdir() if p.name != NAME and not p.name.startswith(".")),
+                     key=lambda p: p.name)
     if any(not p.is_file() for p in entries):
         raise ValueError(f"{folder}: nur Dateien erwartet, Unterordner gefunden")
     if not entries:
