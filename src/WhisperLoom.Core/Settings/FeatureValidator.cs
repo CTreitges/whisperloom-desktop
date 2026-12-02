@@ -79,7 +79,7 @@ internal static partial class FeatureValidator
         id.Contains(':', StringComparison.Ordinal) && ProviderDirectory.For(s).Find(id) is { IsEntry: true } p &&
         (stt ? p.HasStt : p.HasLlm);
 
-    /// <summary><c>local</c> gehört der App (<c>LocalSettings</c>, im Vertrag nur als JSON): <c>textEngine</c> und <c>servers</c>.</summary>
+    /// <summary><c>local</c> gehört der App (<c>LocalSettings</c>, im Vertrag nur als JSON): <c>textEngine</c>, <c>ollamaMaxContext</c> und <c>servers</c>.</summary>
     private static void Local(WhisperLoomSettings s, List<string> errors)
     {
         if (s.Extra?.LastOrDefault(e => e.Key.Equals("local", StringComparison.OrdinalIgnoreCase)).Value is not { ValueKind: JsonValueKind.Object } local)
@@ -92,6 +92,18 @@ internal static partial class FeatureValidator
                 && !(field.Value.ValueKind == JsonValueKind.String && TextEngines.Contains(field.Value.GetString())))
             {
                 errors.Add($"local.textEngine: eines von {string.Join(", ", TextEngines)}");
+            }
+            if (field.Name.Equals("ollamaMaxContext", StringComparison.OrdinalIgnoreCase)
+                && !(field.Value.ValueKind == JsonValueKind.Number && field.Value.TryGetInt32(out _)))
+            {
+                // Sonst scheitert LocalSettings beim Einlesen und der ganze Abschnitt fiele auf den Standard zurück.
+                errors.Add("local.ollamaMaxContext: ganze Zahl (4096–262144)");
+            }
+            if (field.Name.Equals("ollamaMaxContext", StringComparison.OrdinalIgnoreCase)
+                && !(field.Value.ValueKind == JsonValueKind.Number && field.Value.TryGetInt32(out _)))
+            {
+                // Sonst scheitert LocalSettings beim Einlesen und der ganze Abschnitt fiele auf den Standard zurück.
+                errors.Add("local.ollamaMaxContext: ganze Zahl (4096–262144)");
             }
             if (field.Name.Equals("servers", StringComparison.OrdinalIgnoreCase))
             {

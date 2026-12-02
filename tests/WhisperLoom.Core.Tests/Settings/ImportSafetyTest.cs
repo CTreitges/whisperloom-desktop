@@ -113,6 +113,36 @@ public class ImportSafetyTest
         Assert.DoesNotContain("angreifer", SettingsJson.Serialize(preview.Settings!), StringComparison.Ordinal);
     }
 
+    // Todo 01a1ca1a-2b3b: der größte Ollama-Kontext hängt vom Grafikspeicher ab → gerätebezogen, ein Import ändert ihn nie.
+    [Theory]
+    [InlineData("""{"local":{"ollamaMaxContext":262144}}""")]
+    [InlineData("""{"local":{"OllamaMaxContext":"abc"}}""")]
+    public void Import_with_an_ollama_max_context_changes_nothing(string json)
+    {
+        var current = SettingsJson.Deserialize("""{"local":{"ollamaModel":"gemma3","ollamaMaxContext":8192}}""");
+
+        var preview = SyncFixtures.Import(json, current);
+
+        Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
+        Assert.Empty(preview.Changes);
+        var saved = SettingsJson.Serialize(preview.Settings!);
+        Assert.Contains("8192", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("262144", saved, StringComparison.Ordinal);
+    }
+
+    // Provisioning/eigene Datei: kein Ganzzahl-Wert → Fehler statt still verworfenem local-Abschnitt.
+    [Theory]
+    [InlineData("""{"local":{"ollamaMaxContext":"abc"}}""", false)]
+    [InlineData("""{"local":{"ollamaMaxContext":16384.5}}""", false)]
+    [InlineData("""{"local":{"ollamaMaxContext":32768}}""", true)]
+    public void Validator_wants_an_integer_ollama_max_context(string json, bool valid)
+    {
+        var errors = new List<string>();
+        FeatureValidator.Validate(SettingsJson.Deserialize(json), errors);
+
+        Assert.Equal(valid, !errors.Any(e => e.StartsWith("local.ollamaMaxContext", StringComparison.Ordinal)));
+    }
+
     [Theory]
     [InlineData("""{"desktop":{"profiles":[{"name":"Terminal","process":"WindowsTerminal.exe","insertMode":"type","pressEnter":true}]}}""")]
     [InlineData("""{"desktop":{"Profiles":[{"name":"Terminal","Process":"WindowsTerminal.exe","PressEnter":true}]}}""")] // App liest case-insensitiv
