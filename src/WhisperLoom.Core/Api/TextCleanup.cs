@@ -70,7 +70,15 @@ public sealed partial class TextCleanup(IEnumerable<string> fillerSyllables, boo
     public string Finish(string raw, RefineMode mode, string? output)
     {
         var text = output is null ? null : StripThinking(output).Trim();
-        if (text is not null) text = keepShape ? CleanRewrite(raw, text) : mode == RefineMode.Prompt ? CleanPrompt(raw, text) : CleanText(raw, text);
+        if (text is not null)
+        {
+            text = keepShape ? CleanRewrite(raw, text) : mode switch
+            {
+                RefineMode.Prompt => CleanPrompt(raw, text),
+                RefineMode.Instruct => CleanGenerated(text),
+                _ => CleanText(raw, text),
+            };
+        }
         if (string.IsNullOrWhiteSpace(text)) throw new RefineRejectedException(TextRefiner.MsgEmpty);
         return text;
     }
@@ -87,6 +95,17 @@ public sealed partial class TextCleanup(IEnumerable<string> fillerSyllables, boo
         text = Unwrap(PromptLabel().Replace(text, "", 1).Trim());
         RequirePlausibleLength(raw, text, "Modell hat geantwortet, statt einen Prompt zu formulieren");
         return text;
+    }
+
+    /// <summary>
+    /// „Nach Anweisung“ und eigene Modi (Konzept §3): Vorrede und Anführungszeichen um alles weg wie bei „Prompt“, aber ohne
+    /// Längenprüfung — eine Anweisung darf stark kürzen oder verlängern.
+    /// </summary>
+    public static string CleanGenerated(string output)
+    {
+        var text = Marker().Replace(output, "").Trim();
+        text = StripPreamble(text, TextPreamble());
+        return Unwrap(text);
     }
 
     /// <summary>

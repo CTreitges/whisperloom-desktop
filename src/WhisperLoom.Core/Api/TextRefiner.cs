@@ -61,6 +61,8 @@ public sealed class TextRefiner(
     public static (string System, string User) Messages(IRefinePromptBuilder prompts, string raw, string language, Refinement refinement)
     {
         var german = language == "de";
+        // „Nach Anweisung“ und eigene Modi: eigene Vorlage und eigene Blöcke, unabhängig vom Stufen-Builder.
+        if (refinement.Mode == RefineMode.Instruct) return Prompts.InstructPrompt.Messages(raw, german, refinement);
         var system = prompts.Build(refinement.Mode, german, refinement.SmartFillers, refinement.Paragraphs, TextCleanup.IsShort(raw));
         return (system, prompts.UserText(raw, german));
     }

@@ -33,15 +33,20 @@ public static class SettingsAccess
         var mode = refine.Stage == LegacyParagraphs ? RefineMode.Polish : RefineModes.FromKey(refine.Stage);
         return mode switch
         {
-            RefineMode.Prompt when !refine.PromptEnabled => RefineMode.Polish,
+            // „Nach Anweisung“ ist freigeschaltet wie „Prompt“ (contract-slots.md).
+            RefineMode.Prompt or RefineMode.Instruct when !CustomModeRules.Unlocked(refine) => RefineMode.Polish,
             RefineMode.Readable => RefineMode.Polish,
             _ => mode,
         };
     }
 
-    /// <summary>Wirksame Verarbeitung der Diktat-Stufe (<see cref="Refinement.Of"/>, Weg Diktat).</summary>
+    /// <summary>
+    /// Wirksame Verarbeitung des Diktats: der aktive eigene Modus (<see cref="CustomModeRules.Active"/>, freigeschaltet und
+    /// vorhanden), sonst die Stufe (<see cref="Refinement.Of"/>, Weg Diktat).
+    /// </summary>
     public static Refinement DictationRefinement(RefineSettings refine)
     {
+        if (CustomModeRules.Active(refine) is { } custom) return Refinement.ForCustom(custom);
         var stage = DictationStage(refine);
         var paragraphs = stage switch
         {
@@ -66,6 +71,15 @@ public static class SettingsAccess
     public static string LlmModelFor(WhisperLoomSettings s, RefineMode? mode) =>
         mode?.ModelStage() is { } stage ? s.Llm.StageModels.GetValueOrDefault(stage.Key()) ?? "" : "";
 
+    /// <summary>Modell je Modus: ein eigener Modus nimmt sein <c>model</c>, leer das der Stufe „Glätten“ (Konzept §3).</summary>
+    public static string LlmModelFor(WhisperLoomSettings s, Refinement refinement) =>
+        refinement.Custom is { } custom
+            ? custom.Model.Trim() is { Length: > 0 } own ? own : LlmModelFor(s, RefineMode.Polish)
+            : LlmModelFor(s, refinement.Mode);
+
+    /// <summary>Die Stufe, nach der Empfehlung und Modell gewählt werden: ein eigener Modus rechnet wie „Glätten“.</summary>
+    public static RefineMode ModelMode(Refinement refinement) => refinement.Custom is null ? refinement.Mode : RefineMode.Polish;
+
     /// <summary>Katalog, eigene Anbieter und lokale Server dieser Einstellungen mit den Keys der Einträge.</summary>
     public static ProviderDirectory Providers(WhisperLoomSettings s, AccessKeys keys) =>
         ProviderDirectory.For(s).WithKeys(keys.Providers ?? new Dictionary<string, string>());
@@ -75,8 +89,15 @@ public static class SettingsAccess
 
     /// <summary>Zugang der Textverbesserung; mit <paramref name="mode"/> gilt das Modell dieser Stufe.</summary>
     public static ApiAccess Llm(WhisperLoomSettings s, AccessKeys keys, IServerModelLookup? lookup = null, RefineMode? mode = null) =>
+        Llm(s, keys, lookup, mode, LlmModelFor(s, mode));
+
+    /// <summary>Zugang der Textverbesserung für <paramref name="refinement"/>, mit dem Modell des eigenen Modus.</summary>
+    public static ApiAccess Llm(WhisperLoomSettings s, AccessKeys keys, IServerModelLookup? lookup, Refinement refinement) =>
+        Llm(s, keys, lookup, ModelMode(refinement), LlmModelFor(s, refinement));
+
+    private static ApiAccess Llm(WhisperLoomSettings s, AccessKeys keys, IServerModelLookup? lookup, RefineMode? mode, string stageModel) =>
         AccessResolver.ResolveLlm(Stt(s, keys, lookup), s.Llm.ProviderId, s.Llm.BaseUrl, keys.Llm, s.Llm.Model, lookup,
-            sttOffline: EngineOf(s) == Engine.Offline, stageModel: LlmModelFor(s, mode), stage: mode, providers: Providers(s, keys));
+            sttOffline: EngineOf(s) == Engine.Offline, stageModel: stageModel, stage: mode, providers: Providers(s, keys));
 
     /// <summary>Fallback der Erkennung; null = Schalter aus. Bereit: <see cref="SetupState.SttFallbackReady"/>.</summary>
     public static ApiAccess? SttFallback(WhisperLoomSettings s, AccessKeys keys, IServerModelLookup? lookup = null) =>
@@ -87,9 +108,16 @@ public static class SettingsAccess
 
     /// <summary>Fallback der Textverbesserung für die Stufe von <paramref name="mode"/>; null = Schalter aus.</summary>
     public static ApiAccess? LlmFallback(WhisperLoomSettings s, AccessKeys keys, IServerModelLookup? lookup = null, RefineMode? mode = null) =>
+        LlmFallback(s, keys, lookup, mode, Llm(s, keys, lookup, mode));
+
+    /// <summary>Fallback für <paramref name="refinement"/> (ein eigener Modus wählt wie „Glätten“).</summary>
+    public static ApiAccess? LlmFallback(WhisperLoomSettings s, AccessKeys keys, IServerModelLookup? lookup, Refinement refinement) =>
+        LlmFallback(s, keys, lookup, ModelMode(refinement), Llm(s, keys, lookup, refinement));
+
+    private static ApiAccess? LlmFallback(WhisperLoomSettings s, AccessKeys keys, IServerModelLookup? lookup, RefineMode? mode, ApiAccess primary) =>
         !s.LlmFallback.Enabled
             ? null
-            : AccessResolver.ResolveLlmFallback(Stt(s, keys, lookup), Llm(s, keys, lookup, mode), s.LlmFallback.ProviderId,
+            : AccessResolver.ResolveLlmFallback(Stt(s, keys, lookup), primary, s.LlmFallback.ProviderId,
                 s.LlmFallback.BaseUrl, keys.LlmFallback, s.LlmFallback.Model, lookup, EngineOf(s) == Engine.Offline, mode, Providers(s, keys));
 
     /// <summary>Die vier Zugangs-Keys; mit <paramref name="settings"/> auch die Keys der eigenen Anbieter.</summary>
