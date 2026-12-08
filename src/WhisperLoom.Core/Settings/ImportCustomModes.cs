@@ -30,6 +30,8 @@ internal static class ImportCustomModes
         var known = current.Refine.CustomModes.GroupBy(m => m.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
         var fileModes = ((JsonArray)Last(withModes, "customModes")!).OfType<JsonObject>().ToList();
         var changes = new List<CustomModeChange>();
+        // Nachtrag V3: Modi, deren Anweisung die Datei ändert (ID → Name nach dem Import).
+        var newInstruction = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var mode in fileModes)
         {
             var (id, name, instruction, model) = (KeyRoutes.Field(mode, "id"), KeyRoutes.Field(mode, "name"),
@@ -38,6 +40,10 @@ internal static class ImportCustomModes
             if (isNew || old!.Name != name || old.Instruction != instruction || old.Model != model)
             {
                 changes.Add(new CustomModeChange(id, name, FirstLine(instruction), isNew));
+            }
+            if (!isNew && old!.Instruction != instruction && id.Length > 0)
+            {
+                newInstruction[id] = name;
             }
         }
         var touched = changes.Select(c => c.Id).Where(id => id.Length > 0).ToHashSet(StringComparer.Ordinal);
@@ -50,14 +56,30 @@ internal static class ImportCustomModes
         {
             Reset(refine, touched, previous, fallback, "refine.customActive", warnings);
         }
+        // Wirksam nach dem Import: der Wert der Datei (letzte Schreibweise), sonst die bisherige Wahl.
+        var active = refines.LastOrDefault(r => Last(r, ActiveField) is not null) is { } withActive ? KeyRoutes.Field(withActive, ActiveField) : previous;
+        WarnChangedActive(active, previous, newInstruction, "refine.customActive", warnings);
         var oldProfiles = (ImportProfiles.Profiles(currentTree) ?? []).OfType<JsonObject>()
             .GroupBy(ImportProfiles.Identity).ToDictionary(g => g.Key, g => KeyRoutes.Field(g.Last(), ActiveField));
         foreach (var profile in (ImportProfiles.Profiles(incoming) ?? []).OfType<JsonObject>())
         {
             var was = oldProfiles.GetValueOrDefault(ImportProfiles.Identity(profile), "");
             Reset(profile, touched, was, remaining.Contains(was) ? was : "", "desktop.profiles[].customActive", warnings);
+            WarnChangedActive(KeyRoutes.Field(profile, ActiveField), was, newInstruction, "desktop.profiles[].customActive", warnings);
         }
         return changes;
+    }
+
+    /// <summary>
+    /// Nachtrag V3: Bleibt der bisher aktive Modus aktiv und die Datei ändert seine Anweisung, warnt der Import — sonst
+    /// gälte nach einem Import ohne Vorschau (Sync) still die neue Anweisung.
+    /// </summary>
+    private static void WarnChangedActive(string active, string previous, Dictionary<string, string> newInstruction, string path, List<string> warnings)
+    {
+        if (active.Length > 0 && active == previous && newInstruction.TryGetValue(active, out var name))
+        {
+            warnings.Add($"{path}: Anweisung des aktiven Modus „{name}“ wurde durch den Import geändert.");
+        }
     }
 
     /// <summary>Setzt jede Schreibweise von <c>customActive</c> zurück, die auf einen berührten Modus zeigt und neu gewählt wäre.</summary>

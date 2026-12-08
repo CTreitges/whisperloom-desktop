@@ -86,7 +86,10 @@ public sealed partial class DictationController
             var text = KeepEdges(selection, refined.Text);
             try
             {
-                await _output.WriteAsync(text, CancellationToken.None);
+                // Eigener Modus: in Konsolen ohne Enter und einzeilig, wie beim Diktat (Vertrag Nachtrag V2, F9).
+                await (_output is ICustomModeAwareOutput aware
+                    ? aware.WriteAsync(text, refinement.Custom is not null, CancellationToken.None)
+                    : _output.WriteAsync(text, CancellationToken.None));
             }
             catch (IOException)
             {
