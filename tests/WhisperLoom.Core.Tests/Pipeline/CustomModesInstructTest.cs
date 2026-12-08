@@ -84,6 +84,16 @@ public sealed class CustomModesInstructTest : IAsyncLifetime
         Assert.DoesNotContain(TemplateStartDe, CustomModesFake.System(_f.Last), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Gerne, hier ist die E-Mail:\n\nSehr geehrte Frau Roth,\nvielen Dank.", "Sehr geehrte Frau Roth,\nvielen Dank.")]
+    [InlineData("Here's your list:\n- Milk\n- Bread", "- Milk\n- Bread")]
+    [InlineData("Hiermit kündige ich: den Vertrag zum 31.12.\nMit freundlichen Grüßen", "Hiermit kündige ich: den Vertrag zum 31.12.\nMit freundlichen Grüßen")]
+    [InlineData("Treffpunkt:\nBahnhof", "Treffpunkt:\nBahnhof")]
+    public void Generated_cleanup_drops_a_short_opener_line_but_keeps_real_text(string output, string expected)
+    {
+        Assert.Equal(expected, Core.Api.TextCleanup.CleanGenerated(output));
+    }
+
     [Fact]
     public void Key_reads_and_the_import_accepts_instruct()
     {
