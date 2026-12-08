@@ -252,6 +252,7 @@ Vertrag für Format, Plätze und Vorlage: `contract-slots.md` des Runs (gleich a
 | `SettingsAccess.LlmModelFor(s, Refinement)`, `ModelMode(Refinement)`, `Llm(s, keys, lookup, Refinement)`, `LlmFallback(s, keys, lookup, Refinement)` | Modell je Modus: `model` des Modus, leer = Stufe `polish`; Empfehlung wie Glätten |
 | `InstructPrompt.Messages(raw, german, refinement)` | `instruct`: System = `Prompts/<lang>/instruct.txt`, Nutzer = `<anweisung>`-Block (beide Sprachen); eigener Modus: System = `Prompts/<lang>/custom.txt` (wortgleich Android `RefinePrompt.custom`) mit der Anweisung im Block `<auftrag>`/`<task>`, Nutzer = Diktat in `<diktat>`/`<dictation>`; Block-Tags im Text entschärft (`Neutralize`) |
 | `TextCleanup.CleanGenerated(output)` | Nacharbeit für `Instruct`: Vorrede und Verpackung weg, ohne Längenprüfung |
+| `ImportPreview.CustomModeChanges` (`CustomModeChange(Id, Name, FirstLine, IsNew)`) | Nachtrag V2: neue und geänderte eigene Modi einer Import-Datei; `SyncImport.Preview` setzt `refine.customActive`/`desktop.profiles[].customActive` nie auf sie (Warnung, bisherige Wahl bleibt); Provisioning ausgenommen |
 | `RefinedText.Skipped` = `CustomModeRules.MsgNoInstruction`, `SkippedClass` = `EmptyInstruction` | eigener Modus mit leerer Anweisung: kein Aufruf, Rohtext mit Regeln |
 | `SyncValidator` | zusätzlich `refine.customModes[i].id` (Muster, doppelt) und `refine.customActive`; `refine.slots` nie ein Fehler |
 
