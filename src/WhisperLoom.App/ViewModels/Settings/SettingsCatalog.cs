@@ -115,6 +115,10 @@ public static class SettingsCatalog
         ["offline.localLlmModel"] = "LiteRT-Modell der Android-App; der Desktop nutzt local.ollamaModel",
         ["serverModelsEnabled"] = "Vom Desktop nicht ausgewertet; Modelllisten vom Server kommen mit W2-LOCAL",
         ["desktop.output"] = "Nur ein Wert (clipboard); die Ausgabe-Art steht in desktop.insertMode",
+        // WD-MODES-CORE: Format und Core zuerst; die Seite „Modi“ baut WD-MODES-UI und ersetzt diese drei Ausnahmen.
+        ["refine.customModes"] = "Eigene Modi: Seite „Modi“ kommt mit WD-MODES-UI, bis dahin nur Format und Core",
+        ["refine.customActive"] = "Eigene Modi: Seite „Modi“ kommt mit WD-MODES-UI, bis dahin nur Format und Core",
+        ["refine.slots"] = "Eigene Modi: Seite „Modi“ kommt mit WD-MODES-UI, bis dahin nur Format und Core",
     };
 
     public static SettingEntry? Find(string path) =>
