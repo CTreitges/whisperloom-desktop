@@ -24,6 +24,36 @@ public sealed class ModesUiRoutesTest
     private static List<string> Headers(NativeMenu menu) =>
         [.. menu.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header ?? "")];
 
+    /// <summary>Menümodell als Bild (Bedienweg Tray): Einrückung = Untermenü, ◉/○ = Optionsfeld an/aus, Linie = Trenner.</summary>
+    private static void TrayShot(NativeMenuItem root)
+    {
+        var lines = new StackPanel { Margin = new Avalonia.Thickness(16), Spacing = 2 };
+        void Add(NativeMenuItemBase item, int depth)
+        {
+            var text = item switch
+            {
+                NativeMenuItemSeparator => "──────────",
+                NativeMenuItem { ToggleType: MenuItemToggleType.Radio } radio => (radio.IsChecked ? "◉ " : "○ ") + radio.Header,
+                NativeMenuItem plain => "   " + plain.Header + (plain.Menu is not null ? "  ▸" : ""),
+                _ => "",
+            };
+            lines.Children.Add(new TextBlock { Text = text, Margin = new Avalonia.Thickness(depth * 28, 0, 0, 0), FontSize = 15,
+                Foreground = Avalonia.Media.Brushes.Black });
+            if (item is NativeMenuItem { Menu: { } sub })
+            {
+                foreach (var child in sub.Items)
+                {
+                    Add(child, depth + 1);
+                }
+            }
+        }
+        Add(root, 0);
+        var window = new Window { Width = 420, Height = 620, Content = new Border { Background = Avalonia.Media.Brushes.White, Child = lines } };
+        window.Show();
+        ModesUiKit.Shot(window, "tray-menue");
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void Tray_shows_off_slots_custom_submenu_and_edit_and_picks_through_the_controller()
     {
@@ -40,6 +70,7 @@ public sealed class ModesUiRoutesTest
         menu = ModeMenu(tray);
         Assert.Equal("Stufe: Modus 3", menu.Header);
         Assert.True(menu.Menu!.Items.OfType<NativeMenuItem>().Single(i => i.Header == "Eigene: Modus 3").IsChecked);
+        TrayShot(menu);
 
         menu.Menu.Items.OfType<NativeMenuItem>().Single(i => i.Header == "Nach Anweisung").Command!.Execute(null);
         var saved = f.Store.Load().Refine;
@@ -67,6 +98,14 @@ public sealed class ModesUiRoutesTest
         var seen = Enumerable.Range(0, 6).Select(_ => f.Controller.NextMode()).ToList();
         Assert.Equal(["polish", "beautify", "prompt", "instruct", "custom:m1", "off"], seen);
         Assert.Equal(("off", ""), (f.Store.Load().Refine.Stage, f.Store.Load().Refine.CustomActive));
+
+        // Bild: Bühne nach fünfmal „Nächster Modus“ — der Chip nennt den eigenen Modus.
+        Enumerable.Range(0, 5).ToList().ForEach(_ => f.Controller.NextMode());
+        var window = new Views.StageWindow(new StageViewModel(f.Controller)) { Width = 1000, Height = 300 };
+        window.Show();
+        Assert.Equal("Stufe: Modus 1", ((StageViewModel)window.DataContext!).StageChipText);
+        ModesUiKit.Shot(window, "hotkey-naechster-modus");
+        window.Close();
     }
 
     [AvaloniaFact]
