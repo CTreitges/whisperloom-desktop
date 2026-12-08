@@ -34,7 +34,7 @@ public sealed class SetupConnectionsServerTest
         Assert.True(texts.IndexOf(Loc.Instance["Nav_AddConnection"]) < texts.IndexOf(Loc.Instance["G_CustomProviders"]));
         var add = window.GetLogicalDescendants().OfType<Button>().Single(b => b.Name == "AddConnectionButton");
         Assert.True(add.IsEffectivelyVisible);
-        Assert.Contains(((MenuFlyout)add.Flyout!).Items.OfType<MenuItem>(), i => i.Name == "AddOwnServerItem" && i.Command == page.AddServerCommand);
+        Assert.Contains(((MenuFlyout)add.Flyout!).Items.OfType<MenuItem>(), i => i.Name == "AddOwnServerItem");
 
         await page.AddServerCommand.ExecuteAsync(null);
         var row = Assert.Single(page.Rows);

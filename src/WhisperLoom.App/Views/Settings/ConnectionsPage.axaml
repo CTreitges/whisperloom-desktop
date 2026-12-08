@@ -19,7 +19,7 @@
         API-Key braucht (eigener Anbieter), ein eigener Server mit optionalem Key ist (TP-WSETUP) oder ohne Key lokal läuft
         (lokaler Server). Darunter die beiden Listen.
       -->
-      <StackPanel x:Name="AddConnectionBlock" Spacing="{DynamicResource Loom.Space.2}">
+      <StackPanel x:Name="AddConnectionBlock" Spacing="{DynamicResource Loom.Space.2}" Margin="17,0,0,0">
         <Button x:Name="AddConnectionButton" Classes="accent" HorizontalAlignment="Left"
                 AutomationProperties.Name="{Binding [Nav_AddConnection], Source={x:Static l:Loc.Instance}}"
                 AutomationProperties.HelpText="{Binding [Nav_AddConnection_Help], Source={x:Static l:Loc.Instance}}">

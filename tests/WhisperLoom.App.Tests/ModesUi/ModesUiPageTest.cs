@@ -56,7 +56,10 @@ public sealed class ModesUiPageTest : IDisposable
         Assert.Equal(["dictation", "recognition", "modes", "text"], SettingsCatalog.Pages.Take(4));
         Assert.Equal("Modi", Page.Title);
         var paths = SettingsUi.Rows(_window).Select(r => r.Path).ToList();
-        Assert.Equal(["refine.slots", "refine.customActive", "refine.customModes"], paths);
+        // WD-MENU (R-4): dazu Freischaltung, Standard-Modus und eingebaute Modi (vorher auf „Text“).
+        Assert.Equal(["refine.slots", "refine.promptEnabled", "refine.stage", "refine.polishCleanup", "refine.paragraphsPolish", "llm.stageModels.polish",
+            "refine.paragraphsBeautify", "llm.stageModels.beautify", "refine.summarizeForm", "llm.stageModels.summarize", "llm.stageModels.prompt",
+            "refine.customActive", "refine.customModes"], paths);
         Assert.False(SettingsCatalog.Exceptions.ContainsKey("refine.slots"));
         Assert.Equal(77, SettingsCatalog.Entries.Count);
         ModesUiKit.Shot(_window, "seite-modi");

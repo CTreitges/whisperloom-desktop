@@ -194,7 +194,7 @@ public sealed class SettingsAutoSaveTest
         Loc.Instance.SetLanguage("de");
         using var f = new ControllerFixture();
         var (window, _, vm) = Open(f);
-        SettingsUi.Show(window, "dictation");
+        SettingsUi.Show(window, "system"); // WD-MENU (R-6): Bühne unter System › Oberfläche
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         var toggle = window.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "StageDarkToggle");
         Assert.False(toggle.IsChecked);

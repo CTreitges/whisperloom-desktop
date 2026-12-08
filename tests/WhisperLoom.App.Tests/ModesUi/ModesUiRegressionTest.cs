@@ -43,7 +43,7 @@ public sealed class ModesUiRegressionTest
     {
         using var f = new ControllerFixture(ModesUiKit.Settings(customs: 1));
         var tray = new TrayMenu(f.Controller, _ => { });
-        var menu = tray.Menu.Items.OfType<NativeMenuItem>().Single(i => i.Header?.StartsWith("Stufe:", StringComparison.Ordinal) == true);
+        var menu = tray.Menu.Items.OfType<NativeMenuItem>().Single(i => i.Header?.StartsWith("Modus:", StringComparison.Ordinal) == true); // WD-MENU (F3)
         var headers = menu.Menu!.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header).ToList();
         Assert.Equal(["Aus", "Glätten", "Verschönern", "Prompt", "Nach Anweisung", "Eigene", "Modi bearbeiten …"], headers);
     }

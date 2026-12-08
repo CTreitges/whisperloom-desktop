@@ -181,8 +181,9 @@ public class UiTest
         var headers = tray.Menu.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header).ToList();
         // HIG (W2-UI1, tray.html): Hauptaktion oben, Häufiges zuerst, „…“ bei Fenstern mit Eingaben, „App beenden“ zuletzt;
         // Einrichtung und Version wählen stehen in Einstellungen › System (Entscheidung 20).
-        Assert.Equal(["Aufnahme starten", "Stufe: Aus", "Letzte Diktate", "Verlauf", "Bühne", "Einstellungen …", "Hilfe", "WhisperLoom beenden"], headers);
-        // Gruppen durch Trenner: Hauptaktion | Stufe, Letzte | Verlauf, Bühne | Einstellungen, Hilfe (W2-HELP) | Beenden.
+        // WD-MENU: Bühne vor Verlauf, „Hilfe und Tour“, Kopf „Modus“ (F3).
+        Assert.Equal(["Aufnahme starten", "Modus: Aus", "Letzte Diktate", "Bühne", "Verlauf", "Einstellungen …", "Hilfe und Tour", "WhisperLoom beenden"], headers);
+        // Gruppen durch Trenner: Hauptaktion | Modus, Letzte | Bühne, Verlauf | Einstellungen, Hilfe (W2-HELP) | Beenden.
         var shape = tray.Menu.Items.Select(i => i is NativeMenuItemSeparator ? "|" : "x");
         Assert.Equal("x|xx|xx|xx|x", string.Concat(shape));
         var stages = tray.Menu.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).ElementAt(1).Menu!.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header);
