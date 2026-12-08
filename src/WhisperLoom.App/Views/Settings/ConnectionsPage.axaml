@@ -14,19 +14,29 @@
   -->
   <ds:SettingsPage TitleKey="Page_connections" IntroKey="PageIntro_connections">
     <StackPanel Spacing="{DynamicResource Loom.Space.5}">
-      <!-- TP-WSETUP: der eigene Server ganz oben und unter seinem Namen, statt nur als „Eigene Anbieter“ weiter unten. -->
-      <ds:SettingsGroup x:Name="OwnServerGroup" TitleKey="Setup_OwnServerTitle" IntroKey="Setup_OwnServerIntro">
-        <StackPanel Margin="16,4,16,12" Spacing="{DynamicResource Loom.Space.2}">
-          <Button x:Name="AddOwnServerButton" Classes="accent" HorizontalAlignment="Left" Command="{Binding AddServerCommand}"
-                  AutomationProperties.Name="{Binding [Setup_OwnServerAdd], Source={x:Static l:Loc.Instance}}">
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
-              <ds:LoomIcon Data="{DynamicResource Loom.Icon.Add}" Width="16" Height="16" VerticalAlignment="Center" />
-              <TextBlock Text="{Binding [Setup_OwnServerAdd], Source={x:Static l:Loc.Instance}}" />
-            </StackPanel>
-          </Button>
-          <TextBlock Text="{Binding [Setup_OwnServerNext], Source={x:Static l:Loc.Instance}}" Classes="caption" TextWrapping="Wrap" />
-        </StackPanel>
-      </ds:SettingsGroup>
+      <!--
+        WD-MENU (R-7): ein Hauptknopf „Server oder Anbieter hinzufügen …“ statt drei Knöpfen; er fragt, ob der Dienst einen
+        API-Key braucht (eigener Anbieter), ein eigener Server mit optionalem Key ist (TP-WSETUP) oder ohne Key lokal läuft
+        (lokaler Server). Darunter die beiden Listen.
+      -->
+      <StackPanel x:Name="AddConnectionBlock" Spacing="{DynamicResource Loom.Space.2}">
+        <Button x:Name="AddConnectionButton" Classes="accent" HorizontalAlignment="Left"
+                AutomationProperties.Name="{Binding [Nav_AddConnection], Source={x:Static l:Loc.Instance}}"
+                AutomationProperties.HelpText="{Binding [Nav_AddConnection_Help], Source={x:Static l:Loc.Instance}}">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+            <ds:LoomIcon Data="{DynamicResource Loom.Icon.Add}" Width="16" Height="16" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding [Nav_AddConnection], Source={x:Static l:Loc.Instance}}" />
+          </StackPanel>
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+              <MenuItem x:Name="AddWithKeyItem" Header="{Binding [Nav_AddWithKey], Source={x:Static l:Loc.Instance}}" Command="{Binding AddCommand}" />
+              <MenuItem x:Name="AddOwnServerItem" Header="{Binding [Nav_AddOwnServer], Source={x:Static l:Loc.Instance}}" Command="{Binding AddServerCommand}" />
+              <MenuItem x:Name="AddLocalItem" Header="{Binding [Nav_AddLocal], Source={x:Static l:Loc.Instance}}" Command="{Binding Local.AddServerCommand}" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+        <TextBlock Text="{Binding [Setup_OwnServerNext], Source={x:Static l:Loc.Instance}}" Classes="caption" TextWrapping="Wrap" />
+      </StackPanel>
 
       <ds:SettingsGroup TitleKey="G_CustomProviders" IntroKey="G_CustomProviders_Intro">
         <StackPanel>
@@ -97,13 +107,6 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock Text="{Binding Error}" IsVisible="{Binding Error.Length}" Foreground="{DynamicResource Loom.Error}" TextWrapping="Wrap" />
-              <Button x:Name="AddProviderButton" Classes="secondary" HorizontalAlignment="Left" Command="{Binding AddCommand}"
-                      AutomationProperties.Name="{Binding [Providers_Add], Source={x:Static l:Loc.Instance}}">
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
-                  <ds:LoomIcon Data="{DynamicResource Loom.Icon.Add}" Width="16" Height="16" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding [Providers_Add], Source={x:Static l:Loc.Instance}}" />
-                </StackPanel>
-              </Button>
             </StackPanel>
           </ds:SettingRow>
         </StackPanel>
@@ -172,13 +175,6 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <Button x:Name="AddServerButton" Classes="secondary" HorizontalAlignment="Left" Command="{Binding Local.AddServerCommand}"
-                      AutomationProperties.Name="{Binding [Server_Add], Source={x:Static l:Loc.Instance}}">
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
-                  <ds:LoomIcon Data="{DynamicResource Loom.Icon.Add}" Width="16" Height="16" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding [Server_Add], Source={x:Static l:Loc.Instance}}" />
-                </StackPanel>
-              </Button>
             </StackPanel>
           </ds:SettingRow>
         </StackPanel>

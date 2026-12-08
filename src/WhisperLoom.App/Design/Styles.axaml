@@ -291,6 +291,13 @@
     <Setter Property="Margin" Value="12,16,12,16" />
     <Setter Property="Background" Value="{DynamicResource Loom.Separator}" />
   </Style>
+  <!-- WD-MENU (R-5): Gruppenüberschrift der Seitenleiste („Diktieren“, „App“, „Konto“), klein und gedämpft wie eine Bildunterschrift. -->
+  <Style Selector="TextBlock.sideGroup">
+    <Setter Property="FontSize" Value="{DynamicResource Loom.Font.Caption}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Loom.TextSecondary}" />
+    <Setter Property="Margin" Value="21,10,12,4" />
+  </Style>
 
   <!-- Karte außerhalb einer SettingsGroup (Treffer der Suche, Listen): wie die Gruppenfläche. -->
   <Style Selector="Border.card">

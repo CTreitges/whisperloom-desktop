@@ -45,6 +45,11 @@ public abstract class SettingsPageViewModel : ObservableObject, IDisposable
     /// <summary>Konto-Eintrag am Ende der Seitenleiste (Firma), abgesetzt von den Aufgaben-Seiten.</summary>
     public bool IsAccount => Id == SettingsCatalog.AccountPage;
 
+    /// <summary>Überschrift der Gruppe in der Seitenleiste über dieser Seite (WD-MENU, R-5); leer = keine (nicht erste der Gruppe).</summary>
+    public string GroupTitle => SettingsCatalog.GroupStartingAt(Id) is { } key ? Loc.Instance[key] : "";
+
+    public bool StartsGroup => SettingsCatalog.GroupStartingAt(Id) is not null;
+
     /// <summary>Ressourcen-Schlüssel des Symbols.</summary>
     public string Icon { get; }
 
@@ -56,7 +61,11 @@ public abstract class SettingsPageViewModel : ObservableObject, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    protected virtual void OnLanguageChanged(object? sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(Title));
+    protected virtual void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(GroupTitle));
+    }
 
     /// <summary>Zahl in einem Textfeld: gültig → schreiben und speichern, sonst nur Fehler am Pfad.</summary>
     protected void SetNumber(string path, string text, int min, int max, bool zeroAllowed, Action<int> write)

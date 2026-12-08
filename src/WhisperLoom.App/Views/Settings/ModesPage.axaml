@@ -9,7 +9,8 @@
   <!--
     Seite „Modi“ (WD-MODES-UI, Nachtrag V1 F1; Aufbau WD-REVIEW „Seite Modi“): Sichtbare Plätze (vier Auswahlen, Vorschau,
     „Standard wiederherstellen“), aktiver eigener Modus, Liste der eigenen Modi (anlegen, bearbeiten, löschen mit
-    „Rückgängig“, sortieren). Gesperrt: Hinweis mit Sprung zu „Text“ (Schalter „Stufe „Prompt“ anbieten“, R-14).
+    „Rückgängig“, sortieren). WD-MENU (R-4): dazu die Freischaltung bei den Plätzen, „Standard-Modus“ und „Eingebaute
+    Modi“ (Optionen und Modell je Modus) – vorher auf „Text“.
   -->
   <ds:SettingsPage TitleKey="Modes_PageTitle" IntroKey="Modes_PageIntro">
     <StackPanel Spacing="{DynamicResource Loom.Space.5}">
@@ -33,12 +34,69 @@
                 <Button x:Name="ResetSlotsButton" Classes="secondary" Command="{Binding ResetSlotsCommand}"
                         Content="{Binding [Modes_ResetSlots], Source={x:Static l:Loc.Instance}}" />
               </StackPanel>
-              <StackPanel x:Name="LockedHint" IsVisible="{Binding IsLocked}" Spacing="{DynamicResource Loom.Space.1}">
-                <TextBlock Text="{Binding [Modes_LockedHint], Source={x:Static l:Loc.Instance}}" TextWrapping="Wrap" />
-                <Button Classes="text" Command="{Binding GoToText}" Content="{Binding [Modes_GoToText], Source={x:Static l:Loc.Instance}}" />
-              </StackPanel>
+              <TextBlock x:Name="LockedHint" IsVisible="{Binding IsLocked}" TextWrapping="Wrap"
+                         Text="{Binding [Nav_ModesLockedHint], Source={x:Static l:Loc.Instance}}" />
             </StackPanel>
           </ds:SettingRow>
+          <!-- WD-MENU (Zielstruktur „Seite Modi“ 1, R-14): die Freischaltung steht bei den Plätzen, nicht mehr auf „Text“. -->
+          <ds:SettingRow Path="refine.promptEnabled">
+            <ToggleSwitch x:Name="PromptEnabledToggle" IsChecked="{Binding Session.PromptEnabled}" OnContent="" OffContent="" />
+          </ds:SettingRow>
+        </StackPanel>
+      </ds:SettingsGroup>
+
+      <!-- WD-MENU (R-4): Standard-Modus, vorher Text › Stufe. -->
+      <ds:SettingsGroup TitleKey="Nav_G_DefaultMode">
+        <StackPanel>
+          <ds:SettingRow Path="refine.stage" Stacked="True" Bare="True">
+            <ds:OptionGroup x:Name="StageBox" ItemsSource="{Binding Session.Stages}" SelectedItem="{Binding Session.Stage}" />
+          </ds:SettingRow>
+        </StackPanel>
+      </ds:SettingsGroup>
+
+      <!-- WD-MENU (R-4): je eingebautem Modus seine Optionen und sein Modell (vorher Text › Stufen-Optionen und KI-Anbieter › Erweitert). -->
+      <ds:SettingsGroup TitleKey="Nav_G_BuiltinModes" IntroKey="Nav_G_BuiltinModes_Intro">
+        <StackPanel Spacing="{DynamicResource Loom.Space.2}" Margin="12">
+          <Expander x:Name="PolishExpander" Classes="item" Header="{Binding [Stage_polish], Source={x:Static l:Loc.Instance}}">
+            <StackPanel>
+              <ds:SettingRow Path="refine.polishCleanup" Stacked="True">
+                <ds:OptionGroup x:Name="PolishCleanupBox" ItemsSource="{Binding CleanupChoices}" SelectedItem="{Binding PolishCleanup}" />
+              </ds:SettingRow>
+              <ds:SettingRow Path="refine.paragraphsPolish">
+                <ToggleSwitch x:Name="ParagraphsPolishToggle" IsChecked="{Binding ParagraphsPolish}" OnContent="" OffContent="" />
+              </ds:SettingRow>
+              <ds:SettingRow Path="llm.stageModels.polish">
+                <ds:CustomChoiceBox x:Name="ModelPolishBox" DataContext="{Binding StagePolish}" />
+              </ds:SettingRow>
+            </StackPanel>
+          </Expander>
+          <Expander x:Name="BeautifyExpander" Classes="item" Header="{Binding [Stage_beautify], Source={x:Static l:Loc.Instance}}">
+            <StackPanel>
+              <ds:SettingRow Path="refine.paragraphsBeautify">
+                <ToggleSwitch x:Name="ParagraphsBeautifyToggle" IsChecked="{Binding ParagraphsBeautify}" OnContent="" OffContent="" />
+              </ds:SettingRow>
+              <ds:SettingRow Path="llm.stageModels.beautify">
+                <ds:CustomChoiceBox x:Name="ModelBeautifyBox" DataContext="{Binding StageBeautify}" />
+              </ds:SettingRow>
+            </StackPanel>
+          </Expander>
+          <Expander x:Name="SummarizeExpander" Classes="item" Header="{Binding [Stage_summarize], Source={x:Static l:Loc.Instance}}">
+            <StackPanel>
+              <ds:SettingRow Path="refine.summarizeForm" Stacked="True">
+                <ds:OptionGroup x:Name="SummarizeFormBox" ItemsSource="{Binding FormChoices}" SelectedItem="{Binding SummarizeForm}" />
+              </ds:SettingRow>
+              <ds:SettingRow Path="llm.stageModels.summarize">
+                <ds:CustomChoiceBox x:Name="ModelSummarizeBox" DataContext="{Binding StageSummarize}" />
+              </ds:SettingRow>
+            </StackPanel>
+          </Expander>
+          <Expander x:Name="PromptExpander" Classes="item" Header="{Binding [Stage_prompt], Source={x:Static l:Loc.Instance}}">
+            <StackPanel>
+              <ds:SettingRow Path="llm.stageModels.prompt">
+                <ds:CustomChoiceBox x:Name="ModelPromptBox" DataContext="{Binding StagePrompt}" />
+              </ds:SettingRow>
+            </StackPanel>
+          </Expander>
         </StackPanel>
       </ds:SettingsGroup>
 

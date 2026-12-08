@@ -40,7 +40,7 @@ public sealed partial class ModesPageViewModel : SettingsPageViewModel
 {
     public ModesPageViewModel(SettingsViewModel session) : base("modes", "TextStage", session)
     {
-        GoToText = new RelayCommand(() => Navigate?.Invoke("text"));
+        BuildBuiltin();
         Rebuild();
         session.PropertyChanged += (_, e) =>
         {
@@ -49,6 +49,13 @@ public sealed partial class ModesPageViewModel : SettingsPageViewModel
                 Rebuild();
             }
         };
+        session.PropertyChanged += OnBuiltinSessionChanged;
+    }
+
+    public override void Dispose()
+    {
+        Session.PropertyChanged -= OnBuiltinSessionChanged;
+        base.Dispose();
     }
 
     public override string TitleKey => "Modes_PageTitle";
@@ -62,10 +69,8 @@ public sealed partial class ModesPageViewModel : SettingsPageViewModel
     /// <summary>Vorschau „Leiste: Aus · … · Eigene“ in der Reihenfolge der Wähler.</summary>
     public string Preview => Loc.Instance.Format("Modes_Preview", string.Join(" · ", ModeSlots.Dictation(Refine).Select(e => e.Label)));
 
-    /// <summary>„Prompt“, „Nach Anweisung“ und eigene Modi sind aus (wie „Prompt“, R-14): Hinweis mit Sprung zu „Text“.</summary>
+    /// <summary>„Prompt“, „Nach Anweisung“ und eigene Modi sind aus (wie „Prompt“, R-14): Hinweis auf den Schalter darunter.</summary>
     public bool IsLocked => !CustomModeRules.Unlocked(Refine);
-
-    public IRelayCommand GoToText { get; }
 
     /// <summary>Platz-Auswahlen und Liste neu (nach jeder Änderung der eigenen Modi bzw. der Freischaltung).</summary>
     private void Rebuild()

@@ -99,20 +99,6 @@
           </ds:SettingRow>
         </StackPanel>
       </ds:SettingsGroup>
-
-      <ds:SettingsGroup TitleKey="G_Stage" FooterKey="Stage_Footer">
-        <StackPanel>
-          <ds:SettingRow Path="desktop.stageFontSize" Error="{Binding Session.Errors[desktop.stageFontSize]}">
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
-              <TextBox x:Name="StageFontSizeBox" Width="72" Text="{Binding StageFontSize, UpdateSourceTrigger=LostFocus}" />
-              <TextBlock Text="{Binding [Unit_Point], Source={x:Static l:Loc.Instance}}" Classes="caption" VerticalAlignment="Center" />
-            </StackPanel>
-          </ds:SettingRow>
-          <ds:SettingRow Path="desktop.stageDark">
-            <ToggleSwitch x:Name="StageDarkToggle" IsChecked="{Binding StageDark}" OnContent="" OffContent="" />
-          </ds:SettingRow>
-        </StackPanel>
-      </ds:SettingsGroup>
     </StackPanel>
   </ds:SettingsPage>
 </UserControl>

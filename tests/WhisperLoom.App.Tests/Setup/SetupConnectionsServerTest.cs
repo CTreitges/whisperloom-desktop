@@ -29,11 +29,12 @@ public sealed class SetupConnectionsServerTest
         SettingsUi.Show(window, "connections");
         Dispatcher.UIThread.RunJobs();
         var page = (ConnectionsPageViewModel)window.Shell!.SelectedPage!;
+        // WD-MENU (R-7): der eigene Server ist eine Wahl des einen Knopfs „Server oder Anbieter hinzufügen …“ oben auf der Seite.
         var texts = UiTest.TextsOf(window).ToList();
-        Assert.Contains(Loc.Instance["Setup_OwnServerTitle"], texts);
-        Assert.True(texts.IndexOf(Loc.Instance["Setup_OwnServerTitle"]) < texts.IndexOf(Loc.Instance["G_CustomProviders"]));
-        var add = window.GetLogicalDescendants().OfType<Button>().Single(b => b.Name == "AddOwnServerButton");
+        Assert.True(texts.IndexOf(Loc.Instance["Nav_AddConnection"]) < texts.IndexOf(Loc.Instance["G_CustomProviders"]));
+        var add = window.GetLogicalDescendants().OfType<Button>().Single(b => b.Name == "AddConnectionButton");
         Assert.True(add.IsEffectivelyVisible);
+        Assert.Contains(((MenuFlyout)add.Flyout!).Items.OfType<MenuItem>(), i => i.Name == "AddOwnServerItem" && i.Command == page.AddServerCommand);
 
         await page.AddServerCommand.ExecuteAsync(null);
         var row = Assert.Single(page.Rows);

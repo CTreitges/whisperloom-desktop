@@ -218,6 +218,11 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
             page.Navigate = id => SelectedPage = Page(id);
             Pages.Add(page);
         }
+        // WD-MENU (R-4): Modelle vom Server lädt die Seite „Text“, die Modellwahl je Modus steht auf „Modi“.
+        if (Pages.OfType<TextPageViewModel>().FirstOrDefault() is { } text && Pages.OfType<ModesPageViewModel>().FirstOrDefault() is { } modes)
+        {
+            text.LlmModelsChanged = modes.RefreshStagePickers;
+        }
         OnPropertyChanged(nameof(Session));
         OnPropertyChanged(nameof(Managed));
         SelectedPage = Pages.FirstOrDefault(p => p.Id == pageId) ?? Pages[0];
