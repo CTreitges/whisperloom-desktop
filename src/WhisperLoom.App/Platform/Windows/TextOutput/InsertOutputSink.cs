@@ -10,7 +10,7 @@ namespace WhisperLoom.App.Platform.Windows.TextOutput;
 /// </summary>
 /// <param name="output">Aktuelle Ausgabe-Einstellungen; null = beides aus.</param>
 public sealed class InsertOutputSink(IOutputSink inner, TextInserter inserter, Func<InsertMode> mode, Func<OutputSettings>? output = null)
-    : IOutputSink, IPrivateAwareOutput, Services.IBindableOutput
+    : IOutputSink, IPrivateAwareOutput, ICustomModeAwareOutput, Services.IBindableOutput
 {
     private IntPtr _target;
     private bool? _pressEnter;
@@ -77,15 +77,17 @@ public sealed class InsertOutputSink(IOutputSink inner, TextInserter inserter, F
         return new BoundSink(this, arming);
     }
 
-    public async Task WriteAsync(string text, CancellationToken ct)
+    public Task WriteAsync(string text, CancellationToken ct) => WriteAsync(text, customMode: false, ct);
+
+    public async Task WriteAsync(string text, bool customMode, CancellationToken ct)
     {
         var arming = _armed ? new Arming(_target, _pressEnter, _mode, _keepCopy, _trailingSpace, _leadingSpace, _guard) : null;
         _armed = false;
-        await WriteCoreAsync(arming, text, ct).ConfigureAwait(false);
+        await WriteCoreAsync(arming, text, customMode, ct).ConfigureAwait(false);
     }
 
     /// <returns>Die Ausgabe ging in ein Passwortfeld.</returns>
-    private async Task<bool> WriteCoreAsync(Arming? a, string text, CancellationToken ct)
+    private async Task<bool> WriteCoreAsync(Arming? a, string text, bool customMode, CancellationToken ct)
     {
         LastWasPrivate = false;
         if (a is null)
@@ -96,7 +98,7 @@ public sealed class InsertOutputSink(IOutputSink inner, TextInserter inserter, F
         var settings = output?.Invoke();
         var outcome = await inserter.InsertAsync(
             a.Target, Core.Output.OutputDecision.WithTrailingSpace(text, a.TrailingSpace), a.Mode ?? mode(), EffectivePressEnter(a.PressEnter, settings), ct,
-            a.KeepCopy || (settings?.AlwaysCopy ?? false), a.LeadingSpace, a.Guard).ConfigureAwait(false);
+            a.KeepCopy || (settings?.AlwaysCopy ?? false), a.LeadingSpace, a.Guard, customMode).ConfigureAwait(false);
         LastOutcome = outcome;
         LastWasPrivate = outcome == InsertOutcome.PasswordField;
         Inserted?.Invoke(outcome);
@@ -106,7 +108,7 @@ public sealed class InsertOutputSink(IOutputSink inner, TextInserter inserter, F
     private sealed record Arming(IntPtr Target, bool? PressEnter, InsertMode? Mode, bool KeepCopy, bool TrailingSpace, bool LeadingSpace, InsertGuard? Guard);
 
     /// <summary>Ausgabe eines Diktats mit dem beim Stopp gebundenen Ziel (<see cref="Bind"/>); einmalig wie <see cref="Arm"/>.</summary>
-    private sealed class BoundSink(InsertOutputSink owner, Arming? arming) : IOutputSink, IPrivateAwareOutput
+    private sealed class BoundSink(InsertOutputSink owner, Arming? arming) : IOutputSink, IPrivateAwareOutput, ICustomModeAwareOutput
     {
         private Arming? _arming = arming;
 
@@ -114,11 +116,13 @@ public sealed class InsertOutputSink(IOutputSink inner, TextInserter inserter, F
 
         public bool LastWasPrivate { get; private set; }
 
-        public async Task WriteAsync(string text, CancellationToken ct)
+        public Task WriteAsync(string text, CancellationToken ct) => WriteAsync(text, customMode: false, ct);
+
+        public async Task WriteAsync(string text, bool customMode, CancellationToken ct)
         {
             var a = _arming;
             _arming = null;
-            LastWasPrivate = await owner.WriteCoreAsync(a, text, ct).ConfigureAwait(false);
+            LastWasPrivate = await owner.WriteCoreAsync(a, text, customMode, ct).ConfigureAwait(false);
         }
     }
 }
