@@ -9,7 +9,7 @@
     { "name": "history", "section": "history", "scene": "history", "markers": ["name:SearchBox", "name:Entries", "name:CopyButton@top", "name:ReprocessButton@top"] },
     { "name": "output", "section": "output", "scene": "settings:output", "markers": ["path:desktop.insertMode", "path:output.alwaysCopy", "path:output.pressEnter", "path:desktop.profiles"], "height": 760 },
     { "name": "recognition", "section": "recognition", "scene": "settings:recognition", "markers": ["path:engine", "path:stt.providerId", "path:secrets.stt", "path:stt.model"] },
-    { "name": "providers", "section": "providers", "scene": "settings:connections", "markers": ["name:AddProviderButton"] },
+    { "name": "providers", "section": "providers", "scene": "settings:connections", "markers": ["name:AddConnectionButton"] },
     { "name": "localmodels", "section": "providers", "scene": "settings:recognition:local", "markers": ["name:ModelList", "name:AddFileButton"], "height": 900 },
     { "name": "company", "section": "company", "scene": "settings:company", "markers": ["name:ServerBox", "name:CodeBox", "name:JoinButton"] },
     { "name": "network", "section": "network", "scene": "settings:connections:proxy", "markers": ["path:desktop.proxyMode", "path:desktop.proxyUrl"], "height": 420 },

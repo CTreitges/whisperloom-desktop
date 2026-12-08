@@ -194,7 +194,7 @@ public class UiTest
         {
             item.Command!.Execute(null);
         }
-        Assert.Equal(["history", "stage", "settings", "help", "quit"], opened);
+        Assert.Equal(["stage", "history", "settings", "help", "quit"], opened);
 
         f.Controller.Start();
         Assert.Equal("Aufnahme beenden", tray.Menu.Items.OfType<NativeMenuItem>().First().Header);
