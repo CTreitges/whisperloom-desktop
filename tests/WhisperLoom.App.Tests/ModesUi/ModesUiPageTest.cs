@@ -104,7 +104,7 @@ public sealed class ModesUiPageTest : IDisposable
     {
         ModesUiKit.Click(_window, ModesUiKit.Named<Button>(_window, "AddModeButton"));
         ModesUiKit.Click(_window, ModesUiKit.Named<Button>(_window, "ApplyModeButton"));
-        Assert.Equal("Bitte einen Namen eingeben.", Page.EditError);
+        Assert.Equal("Gib einen Namen ein.", Page.EditError);
         await _window.Settings!.Pending;
         Assert.False(File.Exists(_f.Store.FilePath)); // nichts gespeichert
         Assert.Equal(2, _f.Controller.Settings.Refine.CustomModes.Count);

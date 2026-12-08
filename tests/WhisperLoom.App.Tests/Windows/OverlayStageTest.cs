@@ -36,13 +36,14 @@ public sealed class OverlayStageTest : IDisposable
         _flow.Overlay.ToggleStagesCommand.Execute(null);
         Assert.True(_flow.Overlay.IsStagePickerOpen);
 
-        picker.Pick(picker.Options.Single(o => o.Key == "summarize"));
-        Assert.Equal(RefineMode.Summarize, _f.Controller.Stage);
-        Assert.Equal(Loc.Instance["Stage_summarize"], _flow.Overlay.Stage);
+        // WD-MODES-UI (N-UI-2): der Wähler zeigt die Plätze (Standard: Glätten, Verschönern, Prompt, Nach Anweisung).
+        picker.Pick(picker.Options.Single(o => o.Key == "beautify"));
+        Assert.Equal(RefineMode.Beautify, _f.Controller.Stage);
+        Assert.Equal(Loc.Instance["Stage_beautify"], _flow.Overlay.Stage);
         Assert.False(_flow.Overlay.IsStagePickerOpen);
 
         await _flow.HandleAsync(HotkeyAction.OverlaySend);
-        Assert.StartsWith("[summarize]", _rig.Keys.Target, StringComparison.Ordinal);
+        Assert.StartsWith("[beautify]", _rig.Keys.Target, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

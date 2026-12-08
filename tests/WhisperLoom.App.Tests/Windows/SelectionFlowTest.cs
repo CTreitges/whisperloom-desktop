@@ -73,7 +73,8 @@ public sealed class SelectionFlowTest : IDisposable
         await _flow.HandleAsync(HotkeyAction.Selection);
 
         var picker = Assert.IsType<Design.StagePickerViewModel>(_picker.Picker);
-        Assert.Equal(["polish", "beautify", "summarize", InputFlow.InstructionKey], picker.Options.Select(o => o.Key));
+        // WD-MODES-UI: die vier Plätze (Standard), „Nach Anweisung“ = Umschreiben nach gesprochener Anweisung.
+        Assert.Equal(["polish", "beautify", "prompt", "instruct"], picker.Options.Select(o => o.Key));
         Assert.Equal(new PixelPoint(300, 200), _picker.PickerAt); // an der Schreibmarke
         Assert.Contains("picker-keys-on", _log);
         Assert.Equal("alt", _rig.Clipboard.Text); // Erfassung hat die Zwischenablage zurückgestellt
@@ -98,12 +99,12 @@ public sealed class SelectionFlowTest : IDisposable
         _uia.Next = new UiaSelection(true, "aus UIA");
 
         await _flow.HandleAsync(HotkeyAction.Selection);
-        _flow.PickerKey(Key('3'));
+        _flow.PickerKey(Key('2')); // WD-MODES-UI: Platz 2 = Verschönern (Platz 3 „Prompt“ ist ohne Freischaltung gesperrt)
         await WaitIdleAsync();
 
         Assert.DoesNotContain("ctrl-c", _rig.Steps.TakeWhile(s => s != "ctrl-v"));
         Assert.Equal(1, _rig.Steps.Count(s => s == "save")); // nur das Einfügen sichert
-        Assert.Equal("[summarize] aus UIA", _rig.Keys.Target);
+        Assert.Equal("[beautify] aus UIA", _rig.Keys.Target);
         Assert.Equal("alt", _rig.Clipboard.Text);
     }
 
