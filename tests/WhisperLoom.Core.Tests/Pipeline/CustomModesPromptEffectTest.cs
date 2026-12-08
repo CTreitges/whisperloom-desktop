@@ -59,7 +59,7 @@ public sealed class CustomModesPromptEffectTest
         }
         else
         {
-            Assert.Contains($"\n{instruction}\n</anweisung>", CustomModesFake.System(chat), StringComparison.Ordinal);
+            Assert.Contains($"\n{instruction}\n</auftrag>", CustomModesFake.System(chat), StringComparison.Ordinal);
         }
         Assert.Equal(RefineMode.Instruct, after.Refinement.Mode);
         Assert.Equal(expected, after.Text.Trim());

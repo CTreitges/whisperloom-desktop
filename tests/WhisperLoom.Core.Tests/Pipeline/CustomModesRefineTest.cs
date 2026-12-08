@@ -25,8 +25,8 @@ public sealed class CustomModesRefineTest : IAsyncLifetime
 
         var chat = Assert.Single(_f.Chats);
         Assert.Equal("mode-model", CustomModesFake.Model(chat));
-        Assert.Contains("<anweisung>\nSchreib das als freundliche Kunden-E-Mail.\n</anweisung>", CustomModesFake.System(chat), StringComparison.Ordinal);
-        Assert.StartsWith("Du bearbeitest einen diktierten Text nach einer festen Anweisung", CustomModesFake.System(chat), StringComparison.Ordinal);
+        Assert.Contains("<auftrag>\nSchreib das als freundliche Kunden-E-Mail.\n</auftrag>", CustomModesFake.System(chat), StringComparison.Ordinal);
+        Assert.StartsWith("Du bearbeitest diktierten Text nach der Anweisung des Nutzers", CustomModesFake.System(chat), StringComparison.Ordinal);
         Assert.Equal("<diktat>\nalso äh das Angebot kommt morgen\n</diktat>", CustomModesFake.User(chat));
         Assert.Equal("Fertiger Text.", result.Result.Text.TrimEnd());
         Assert.Equal("mode-model", result.Result.Model);
@@ -56,7 +56,7 @@ public sealed class CustomModesRefineTest : IAsyncLifetime
 
         await _f.DictateAsync();
 
-        Assert.Contains("<instruction>\nWrite this as a friendly customer email.\n</instruction>", CustomModesFake.System(_f.Last), StringComparison.Ordinal);
+        Assert.Contains("<task>\nWrite this as a friendly customer email.\n</task>", CustomModesFake.System(_f.Last), StringComparison.Ordinal);
         Assert.Equal("<dictation>\nuh the offer comes tomorrow\n</dictation>", CustomModesFake.User(_f.Last));
     }
 
