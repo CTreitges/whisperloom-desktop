@@ -14,7 +14,7 @@ public static class SettingsCatalog
 {
     /// <summary>Seiten in Reihenfolge der Seitenleiste; „company“ steht abgesetzt am Ende (Konto-Eintrag).</summary>
     public static readonly IReadOnlyList<string> Pages =
-        ["dictation", "recognition", "text", "output", "connections", "privacy", "system", "company"];
+        ["dictation", "recognition", "modes", "text", "output", "connections", "privacy", "system", "company"];
 
     /// <summary>Der Konto-Eintrag am Ende der Seitenleiste (Entscheidung 17: „Konto-Eintrag unten“).</summary>
     public const string AccountPage = "company";
@@ -53,6 +53,10 @@ public static class SettingsCatalog
         new("secrets.sttFallback", "recognition", "G_Fallback", "Settings_ApiKey", "Set_ApiKey_Desc"),
         new("sttFallback.model", "recognition", "G_Fallback", "Set_Model"),
         new("sttFallback.baseUrl", "recognition", "G_Fallback", "Set_BaseUrl", "Set_BaseUrl_Desc", Advanced: true),
+        // Modi (WD-MODES-UI, Nachtrag V1 F1: eigene Seite nach „Erkennung“): Sichtbare Plätze, eigene Modi
+        new("refine.slots", "modes", "Modes_SlotsGroup", "Modes_SlotsTitle", "Modes_SlotsDesc"),
+        new("refine.customActive", "modes", "Modes_CustomGroup", "Modes_ActiveTitle", "Modes_ActiveDesc"),
+        new("refine.customModes", "modes", "Modes_CustomGroup", "Modes_CustomTitle", "Modes_CustomDesc"),
         // Text: Stufe, Stufen-Optionen, KI-Anbieter, Bei lokaler Erkennung, Ersatzanbieter, Bereinigung
         new("refine.stage", "text", "G_StageChoice", "Stage_Label", "Set_Stage_Desc"),
         new("refine.promptEnabled", "text", "G_StageChoice", "Settings_PromptEnabled", "Settings_PromptEnabled_Desc"),
@@ -115,10 +119,6 @@ public static class SettingsCatalog
         ["offline.localLlmModel"] = "LiteRT-Modell der Android-App; der Desktop nutzt local.ollamaModel",
         ["serverModelsEnabled"] = "Vom Desktop nicht ausgewertet; Modelllisten vom Server kommen mit W2-LOCAL",
         ["desktop.output"] = "Nur ein Wert (clipboard); die Ausgabe-Art steht in desktop.insertMode",
-        // WD-MODES-CORE: Format und Core zuerst; die Seite „Modi“ baut WD-MODES-UI und ersetzt diese drei Ausnahmen.
-        ["refine.customModes"] = "Eigene Modi: Seite „Modi“ kommt mit WD-MODES-UI, bis dahin nur Format und Core",
-        ["refine.customActive"] = "Eigene Modi: Seite „Modi“ kommt mit WD-MODES-UI, bis dahin nur Format und Core",
-        ["refine.slots"] = "Eigene Modi: Seite „Modi“ kommt mit WD-MODES-UI, bis dahin nur Format und Core",
     };
 
     public static SettingEntry? Find(string path) =>

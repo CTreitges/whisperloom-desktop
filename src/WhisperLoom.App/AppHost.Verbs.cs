@@ -29,7 +29,8 @@ public sealed partial class AppHost
             case "stage":
                 try
                 {
-                    message = "stage=" + Controller.SetStage(args.Count > 0 ? args[0] : "next").Key();
+                    // WD-MODES-UI: auch custom:<id> bzw. "custom" (Platz „Eigene“); "next" schaltet über die Plätze.
+                    message = "stage=" + Controller.SelectMode(args.Count > 0 ? args[0] : "next");
                 }
                 catch (ArgumentException)
                 {

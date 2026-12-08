@@ -198,6 +198,8 @@ public partial class App : Application
         {
             _input = input;
             _flow = input.Flow;
+            // „Bearbeiten …“ in den Modus-Wählern (WD-MODES-UI): Einstellungen auf der Seite „Modi“.
+            input.Flow.OpenModes = () => Open(Tray.TrayModes.OpenTarget);
             host.InputStatus = () =>
             {
                 var status = input.Flow.Status();
@@ -250,7 +252,7 @@ public partial class App : Application
     /// <summary>Rekorder für die Einstellungen (nur mit laufendem Hook).</summary>
     internal Func<Task<string?>>? RecordHotkey { get; private set; }
 
-    /// <summary>"stage", "history", "settings", "setup", "help" oder "quit".</summary>
+    /// <summary>"stage", "history", "settings", "settings:modes" (Seite „Modi“), "setup", "help" oder "quit".</summary>
     private void Open(string what)
     {
         var host = _host;
@@ -266,7 +268,7 @@ public partial class App : Application
                 if (_stage is null)
                 {
                     // Knopf „Einstellungen“ im Bühnenkopf: dieselbe Öffnen-Logik wie das Tray-Menü.
-                    _stage = new StageWindow(new StageViewModel(host.Controller, () => Open("settings")));
+                    _stage = new StageWindow(new StageViewModel(host.Controller, () => Open("settings"), () => Open(Tray.TrayModes.OpenTarget)));
                     _stage.Closed += (_, _) => _stage = null;
                 }
                 Activate(_stage);
@@ -280,6 +282,13 @@ public partial class App : Application
                     _ = vm.LoadAsync();
                 }
                 Activate(_historyWindow);
+                break;
+            case Tray.TrayModes.OpenTarget:
+                Open("settings");
+                if (_settingsWindow?.Shell is { } shell)
+                {
+                    shell.SelectedPage = shell.Page("modes");
+                }
                 break;
             case "settings":
                 if (_settingsWindow is null)

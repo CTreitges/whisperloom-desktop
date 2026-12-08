@@ -44,7 +44,10 @@ internal sealed class LinuxSelectionFlow(
         }
         if (stage is null)
         {
-            var picker = new StagePickerViewModel(stages.Select(m => (m.Key(), Loc.Instance["Stage_" + m.Key()])), controller.Stage.Key());
+            // WD-MODES-UI: Plätze + „Eigene“ wie beim Diktat. „Nach Anweisung“ braucht eine gesprochene Anweisung, die es unter
+            // Linux für Markierungen nicht gibt: dieser Platz fehlt hier.
+            var picker = new StagePickerViewModel(controller.SelectionModes().Where(e => e.Key != "instruct"), controller.ActiveModeKey,
+                ModeSlots.Customs(controller.Settings.Refine));
             stage = await pick(picker);
             if (stage is null)
             {

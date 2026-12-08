@@ -52,6 +52,11 @@ public partial class StageWindow : Window
         {
             _applyTheme?.Invoke();
         }
+        else if (e.PropertyName == nameof(StageViewModel.IsStagePickerOpen) && ViewModel is { IsStagePickerOpen: true })
+        {
+            // Wähler offen: Fokus hinein, damit ↑/↓, 0–9, Enter und Esc dort ankommen.
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => StagePickerView.Focus(), Avalonia.Threading.DispatcherPriority.Loaded);
+        }
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

@@ -70,7 +70,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         EnsureChoice(LlmProviders, _s.Llm.ProviderId);
         EnsureChoice(LlmFallbackProviders, _s.LlmFallback.ProviderId);
         Languages = [.. RecognitionLanguages.Select(l => new Choice(l, LanguageLabel(l)))];
-        Stages = [.. RefineModes.SettingsFor(true).Select(m => new Choice(m.Key(), loc["Stage_" + m.Key()], loc["Stage_" + m.Key() + "_Desc"]))];
+        Stages = [.. RefineModes.SettingsFor(true).Select(m => new Choice(m.Key(), loc["Stage_" + m.Key()], loc["Stage_" + m.Key() + "_Desc"])),
+            // WD-MODES-UI: „Nach Anweisung“ ist wählbar (Platz 4 im Standard); fehlte es, schriebe jede Änderung „Aus“ zurück.
+            new Choice(RefineMode.Instruct.Key(), loc["Stage_instruct"], loc["Modes_InstructDesc"])];
         ProxyModes = [.. new[] { "system", "off", "manual" }.Select(m => new Choice(m, loc["Proxy_" + m], loc["Proxy_" + m + "_Desc"]))];
         HistorySizes = [.. HistorySettings.Sizes];
         Outputs = [new Choice("clipboard", loc["Output_clipboard"])];
@@ -273,7 +275,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         Touch();
     }
     partial void OnLanguageChanged(Choice value) => Touch();
-    partial void OnStageChanged(Choice value) => Touch();
+    partial void OnStageChanged(Choice value)
+    {
+        EndCustomOnStageChange();
+        Touch();
+    }
     partial void OnProxyModeChanged(Choice value) => Touch();
     partial void OnHistorySizeChanged(int value)
     {

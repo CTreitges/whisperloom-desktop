@@ -35,12 +35,12 @@ public abstract class SettingsPageViewModel : ObservableObject, IDisposable
 
     public string Id { get; }
 
-    public string TitleKey => "Page_" + Id;
+    public virtual string TitleKey => "Page_" + Id;
 
     public string Title => Loc.Instance[TitleKey];
 
     /// <summary>Lokalisierungs-Schlüssel des Einleitungssatzes unter dem Titel (<c>PageIntro_&lt;Seite&gt;</c>).</summary>
-    public string IntroKey => "PageIntro_" + Id;
+    public virtual string IntroKey => "PageIntro_" + Id;
 
     /// <summary>Konto-Eintrag am Ende der Seitenleiste (Firma), abgesetzt von den Aufgaben-Seiten.</summary>
     public bool IsAccount => Id == SettingsCatalog.AccountPage;

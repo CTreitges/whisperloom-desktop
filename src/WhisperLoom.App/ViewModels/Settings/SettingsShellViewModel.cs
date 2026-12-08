@@ -227,7 +227,8 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
     /// <summary>Reihenfolge wie <see cref="SettingsCatalog.Pages"/>.</summary>
     private IEnumerable<SettingsPageViewModel> CreatePages(SettingsViewModel s) =>
     [
-        new DictationPageViewModel(s, _toggleCommand), new RecognitionPageViewModel(s), new TextPageViewModel(s), new OutputPageViewModel(s),
+        new DictationPageViewModel(s, _toggleCommand), new RecognitionPageViewModel(s), new ModesPageViewModel(s), new TextPageViewModel(s),
+        new OutputPageViewModel(s),
         new ConnectionsPageViewModel(s), new PrivacyPageViewModel(s), new SystemPageViewModel(s), new CompanyPageViewModel(s),
     ];
 
