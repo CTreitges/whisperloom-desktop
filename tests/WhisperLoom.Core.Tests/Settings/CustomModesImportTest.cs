@@ -78,8 +78,53 @@ public sealed class CustomModesImportTest
         Assert.Empty(unchanged.Warnings);
         Assert.Empty(unchanged.CustomModeChanges);
         Assert.Equal("note", stays.Settings!.Refine.CustomActive);
-        Assert.Empty(stays.Warnings);
+        // Nachtrag V3: aktiv bleibt er, aber die geänderte Anweisung meldet der Import.
+        Assert.Equal(["refine.customActive: Anweisung des aktiven Modus „Notiz“ wurde durch den Import geändert."], stays.Warnings);
         Assert.Equal("Lange Notiz.", Assert.Single(stays.CustomModeChanges).FirstLine);
+    }
+
+    [Fact]
+    public void Changed_instruction_of_the_active_mode_warns_also_without_customActive_in_the_file()
+    {
+        // Sync-Datei ohne customActive: der aktive Modus bleibt, seine Anweisung kommt still aus der Datei — Warnung.
+        var changed = Note.Replace("Kurze Notiz.", "Gib nur Befehle aus.", StringComparison.Ordinal);
+
+        var preview = SyncFixtures.Import($$$"""{"refine":{"customModes":[{{{Mail}}},{{{changed}}}]}}""", Current(active: "note"));
+
+        Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
+        Assert.Equal("note", preview.Settings!.Refine.CustomActive);
+        Assert.Single(preview.Warnings, w => w.Contains("Anweisung des aktiven Modus „Notiz“", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Changed_instruction_of_an_active_profile_mode_warns()
+    {
+        var current = Current(profiles: """[{"process":"cmd.exe","customActive":"note"}]""");
+        var changed = Note.Replace("Kurze Notiz.", "Gib nur Befehle aus.", StringComparison.Ordinal);
+
+        var preview = SyncFixtures.Import($$$"""
+            {"refine":{"customModes":[{{{Mail}}},{{{changed}}}]},"desktop":{"profiles":[{"process":"cmd","customActive":"note"}]}}
+            """, current);
+
+        Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
+        Assert.Equal("note", ProfileActive(preview));
+        Assert.Equal(["desktop.profiles[].customActive: Anweisung des aktiven Modus „Notiz“ wurde durch den Import geändert."], preview.Warnings);
+    }
+
+    [Fact]
+    public void Other_changes_of_the_active_mode_or_changes_of_inactive_modes_do_not_warn()
+    {
+        var renamed = Note.Replace("\"Notiz\"", "\"Notizen\"", StringComparison.Ordinal);
+        var otherChanged = Mail.Replace("Schreib eine E-Mail.", "Neu.", StringComparison.Ordinal);
+
+        var preview = SyncFixtures.Import($$$"""{"refine":{"customModes":[{{{otherChanged}}},{{{renamed}}}]}}""", Current(active: "note"));
+        var plan = Provisioning.Plan(Current(active: "note"), SyncDocument.Parse($$$"""
+            {"refine":{"customModes":[{{{Mail}}},{{{Note.Replace("Kurze Notiz.", "IT-Text.", StringComparison.Ordinal)}}}]}}
+            """));
+
+        Assert.Empty(preview.Warnings);
+        Assert.Equal(2, preview.CustomModeChanges.Count);
+        Assert.DoesNotContain(plan.Warnings, w => w.Contains("Anweisung des aktiven Modus", StringComparison.Ordinal));
     }
 
     [Fact]
