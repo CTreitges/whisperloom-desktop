@@ -49,6 +49,10 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
   Export enthält ihn, auch nicht in anderer Schreibweise (`Management`).
 - **W2, `output.pressEnter`:** `true` übernimmt ein Import nur, wenn es schon `true` war; sonst kommt `false` an
   (`ImportPreview.EnterDisabled` enthält dann `output.pressEnter`), wie bei App-Profilen.
+- **Eigene Modi (Vertrag Nachtrag V2):** Ein Datei-Import setzt `refine.customActive` und `desktop.profiles[].customActive`
+  nie auf einen Modus, den dieselbe Datei neu anlegt oder ändert (Name, Anweisung oder Modell); es bleibt die bisherige
+  Wahl (gibt es sie nach dem Import nicht mehr: `""`), dazu eine Warnung. `ImportPreview.CustomModeChanges` nennt neue
+  und geänderte Modi mit Name und erster Zeile der Anweisung. Nur das Provisioning darf einen Modus vorgeben.
 
 ## Felder
 

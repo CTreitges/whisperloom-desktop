@@ -63,7 +63,7 @@ internal static class ImportProfiles
         return true;
     }
 
-    private static JsonArray? Profiles(JsonObject root) =>
+    internal static JsonArray? Profiles(JsonObject root) =>
         root[SyncDocument.DesktopSection] is JsonObject desktop
             ? desktop.LastOrDefault(p => p.Key.Equals("profiles", StringComparison.OrdinalIgnoreCase)).Value as JsonArray
             : null;
@@ -85,7 +85,7 @@ internal static class ImportProfiles
         v.GetValueKind() != JsonValueKind.False;
 
     /// <summary>Wie <c>AppProfiles</c> vergleicht: Prozess ohne „.exe“ und ohne Groß-/Kleinschreibung, Titel-Regex wörtlich.</summary>
-    private static (string Process, string Title) Identity(JsonObject profile)
+    internal static (string Process, string Title) Identity(JsonObject profile)
     {
         var process = KeyRoutes.Field(profile, "process").Trim().ToLowerInvariant();
         return (process.EndsWith(".exe", StringComparison.Ordinal) ? process[..^4] : process, KeyRoutes.Field(profile, "titlePattern"));

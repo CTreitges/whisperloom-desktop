@@ -302,7 +302,10 @@ public sealed partial class DictationController : ObservableObject
             LastRefined = job.Refined = result.Result;
             try
             {
-                await job.Output.WriteAsync(result.Text, CancellationToken.None);
+                // Eigener Modus: die Senke gibt in Konsolen ohne Enter und einzeilig aus (Vertrag Nachtrag V2).
+                await (job.Output is ICustomModeAwareOutput aware
+                    ? aware.WriteAsync(result.Text, refinement.Custom is not null, CancellationToken.None)
+                    : job.Output.WriteAsync(result.Text, CancellationToken.None));
             }
             catch (IOException)
             {
