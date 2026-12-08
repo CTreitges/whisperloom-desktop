@@ -53,6 +53,8 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
   nie auf einen Modus, den dieselbe Datei neu anlegt oder ändert (Name, Anweisung oder Modell); es bleibt die bisherige
   Wahl (gibt es sie nach dem Import nicht mehr: `""`), dazu eine Warnung. `ImportPreview.CustomModeChanges` nennt neue
   und geänderte Modi mit Name und erster Zeile der Anweisung. Nur das Provisioning darf einen Modus vorgeben.
+  Nachtrag V3: Ändert die Datei die Anweisung des aktiven Modus, bleibt er aktiv, mit der Warnung „Anweisung des aktiven
+  Modus „<Name>“ wurde durch den Import geändert.“
 
 ## Felder
 
