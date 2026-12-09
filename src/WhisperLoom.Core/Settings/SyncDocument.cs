@@ -47,11 +47,11 @@ public sealed record SyncDocument(
     }
 
     /// <summary>Liest eine fremde Datei (Import, Provisioning, Firmen-Server); lehnt Namen in zweiter Schreibweise ab.</summary>
-    public static SyncDocument Parse(string json) => Parse(json, rejectCaseVariants: true);
+    public static SyncDocument Parse(string json) => Parse(json, checkFieldNames: true);
 
-    /// <param name="rejectCaseVariants">false nur für eigene Einstellungen (<see cref="SyncImport.ApplyPolicy"/>): Eine schon
+    /// <param name="checkFieldNames">false nur für eigene Einstellungen (<see cref="SyncImport.ApplyPolicy"/>): Eine schon
     /// gespeicherte Datei mit zweiter Schreibweise darf das Speichern im Einstellungsfenster nicht blockieren.</param>
-    internal static SyncDocument Parse(string json, bool rejectCaseVariants)
+    internal static SyncDocument Parse(string json, bool checkFieldNames)
     {
         JsonNode? node;
         try
@@ -75,12 +75,19 @@ public sealed record SyncDocument(
             throw new SyncFormatException("Die Datei muss ein JSON-Objekt sein.");
         }
         // FIX-CASE-KEYS: vor Migration, Regeln und Merge, damit Regel, Binder und App dieselben Felder sehen.
-        if (rejectCaseVariants && SyncFieldNames.HasCaseVariant(root))
+        if (checkFieldNames && SyncFieldNames.HasCaseVariant(root))
         {
             // Den Namen nicht nennen (könnte ein Key sein).
             throw new SyncFormatException(
                 "Die Datei enthält einen Feldnamen in zweiter Schreibweise (nur Groß-/Kleinschreibung anders). Nichts übernommen; eine mit „Exportieren“ erzeugte Datei wählen.",
                 SyncFieldNames.CaseDuplicate);
+        }
+        // F2/F10: ein Name mit Punkt verdeckt in der Vorschau die Zeile des echten Feldes.
+        if (checkFieldNames && SyncFieldNames.HasDottedName(root))
+        {
+            throw new SyncFormatException(
+                "Die Datei enthält einen Feldnamen mit Punkt (z. B. „output.pressEnter“ als eigenes Feld). Nichts übernommen; eine mit „Exportieren“ erzeugte Datei wählen.",
+                SyncFieldNames.DottedName);
         }
         SyncMigration.Migrate(root);
         // Teil-Datei: nur Abschnitte mit eigenem providerId; den Rest stellt SyncImport.Merge auf dem vollen Stand um.

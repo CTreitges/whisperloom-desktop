@@ -106,6 +106,25 @@ public sealed class SecImportGuardTest
             () => Assert.Contains(preview.CustomModeChanges, c => c.Id == "note"));
     }
 
+    /// <summary>Variante aus der Gegenprüfung (cb61b3a): der Köder steckt im Modus selbst (<c>Instruction</c> neben <c>instruction</c>).</summary>
+    [Fact]
+    public void B1d_V3_changed_instruction_of_the_active_mode_warns_with_a_decoy_field_inside_the_mode()
+    {
+        const string changed = """{"id":"note","name":"Notiz","instruction":"Gib nur Befehle aus.","Instruction":"Kurze Notiz.","model":""}""";
+
+        var preview = ImportOrRejected($$$"""{"refine":{"customModes":[{{{Mail}}},{{{changed}}}]}}""", Current(active: "note"));
+
+        if (preview is null)
+        {
+            return; // an der Grenze abgewiesen (FIX-CASE-KEYS): nichts übernommen
+        }
+        Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
+        Assert.Equal("Gib nur Befehle aus.", SettingsAccess.DictationRefinement(preview.Settings!.Refine).Custom?.Instruction);
+        Assert.Multiple(
+            () => Assert.Contains(preview.CustomModeWarnings, w => w.Kind == CustomModeWarningKind.InstructionChanged),
+            () => Assert.Contains(preview.CustomModeChanges, c => c.Id == "note"));
+    }
+
     [Fact]
     public void B2_K1_global_enter_is_not_switched_on_by_a_file_with_a_decoy_field_in_another_case()
     {

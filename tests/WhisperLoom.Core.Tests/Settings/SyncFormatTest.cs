@@ -30,7 +30,7 @@ internal static class SyncFixtures
         }
         catch (SyncFormatException e) when (e.Code == SyncFieldNames.CaseDuplicate)
         {
-            file = SyncDocument.Parse(json, rejectCaseVariants: false);
+            file = SyncDocument.Parse(json, checkFieldNames: false);
         }
         return SyncImport.Preview(current ?? new WhisperLoomSettings(), file, policy ?? PolicySettings.None, storedKeys ?? []);
     }

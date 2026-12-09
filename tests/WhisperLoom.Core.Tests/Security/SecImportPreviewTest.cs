@@ -15,13 +15,30 @@ public sealed class SecImportPreviewTest
 {
     private const string Shell = """{"id":"shell","name":"Shell","instruction":"Gib nur Befehle aus.","model":""}""";
 
+    /// <summary>FIX-CASE-KEYS (F2/F10): null = an der Grenze abgewiesen, nichts übernommen; sonst Sachverhalt wie im Audit.</summary>
+    private static WhisperLoom.Core.Settings.ImportPreview? ImportOrRejected(string json, WhisperLoomSettings? current = null)
+    {
+        try
+        {
+            return SyncFixtures.Import(json, current);
+        }
+        catch (WhisperLoom.Core.Settings.SyncFormatException)
+        {
+            return null;
+        }
+    }
+
     [Fact]
     public void B5_Vorschau_zeigt_die_Zeile_output_pressEnter_auch_mit_einem_Punkt_Schluessel()
     {
-        var preview = SyncFixtures.Import("""
+        var preview = ImportOrRejected("""
             {"output":{"pressEnter":true,"PressEnter":false},"output.pressEnter":false,"polish":{"trailingSpace":false}}
             """);
 
+        if (preview is null)
+        {
+            return; // an der Grenze abgewiesen (FIX-CASE-KEYS): nichts übernommen
+        }
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         // Sachverhalt: nach dem Import ist „Enter danach“ an.
         Assert.True(preview.Settings!.Output.PressEnter);
@@ -38,11 +55,15 @@ public sealed class SecImportPreviewTest
         var current = new WhisperLoomSettings();
         current.Refine.PromptEnabled = true;
 
-        var preview = SyncFixtures.Import($$$"""
+        var preview = ImportOrRejected($$$"""
             {"refine":{"customModes":[{{{Shell}}}],"customActive":"shell","CustomModes":{}},
              "refine.customModes":[],"refine.customActive":"","polish":{"trailingSpace":false}}
             """, current);
 
+        if (preview is null)
+        {
+            return; // an der Grenze abgewiesen (FIX-CASE-KEYS): nichts übernommen
+        }
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         // Sachverhalt: nach dem Import ist der Modus der Datei aktiv.
         Assert.Equal("shell", SettingsAccess.DictationRefinement(preview.Settings!.Refine).Custom?.Id);

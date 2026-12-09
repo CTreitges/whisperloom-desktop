@@ -17,6 +17,12 @@ public static class SyncFieldNames
     /// <summary>Grund der Ablehnung (<see cref="SyncFormatException.Code"/>, Log <c>import.rejected reason=…</c>).</summary>
     public const string CaseDuplicate = "field-case-duplicate";
 
+    /// <summary>Grund der Ablehnung: Name mit Punkt (F2/F10), trifft in der Vorschau den Pfad eines echten Feldes.</summary>
+    public const string DottedName = "field-dotted-name";
+
+    /// <summary>Abschnitte, deren Schlüssel Punkte tragen dürfen: Pfade der Richtlinie, Key-Namen, Android (nicht in der Vorschau).</summary>
+    private static readonly string[] DotsAllowed = [SyncDocument.PolicySection, SyncDocument.SecretsSection, SyncDocument.AndroidSection];
+
     /// <summary>
     /// Namen der Abschnitte, die der Core nicht typisiert (die App liest sie mit eigenen Klassen): <c>desktop</c> samt
     /// App-Profilen, <c>local</c>, <c>android</c>, dazu <c>secrets</c>/<c>policy</c> des Provisionings. Ein App-Test
@@ -65,6 +71,21 @@ public static class SyncFieldNames
                 return false;
         }
     }
+
+    /// <summary>
+    /// Trägt ein Name (auf jeder Ebene, außer unter <c>policy</c>, <c>secrets</c>, <c>android</c>) einen Punkt? Die Vorschau
+    /// führt Pfade als Text mit Punkten (<see cref="SyncTree.Leaves"/>): <c>"output.pressEnter"</c> auf oberster Ebene oder
+    /// <c>"a.b"</c> neben dem Objekt <c>a</c> trifft denselben Pfad wie das echte Feld und verdeckt dessen Zeile.
+    /// </summary>
+    public static bool HasDottedName(JsonObject root) =>
+        root.Any(p => !DotsAllowed.Contains(p.Key, StringComparer.Ordinal) && (p.Key.Contains('.', StringComparison.Ordinal) || HasDot(p.Value)));
+
+    private static bool HasDot(JsonNode? node) => node switch
+    {
+        JsonObject o => o.Any(p => p.Key.Contains('.', StringComparison.Ordinal) || HasDot(p.Value)),
+        JsonArray a => a.Any(HasDot),
+        _ => false,
+    };
 
     /// <summary>Namen aus den Vertragstypen (wie der Binder sie schreibt) plus <see cref="Untyped"/>.</summary>
     private static HashSet<string> Collect()

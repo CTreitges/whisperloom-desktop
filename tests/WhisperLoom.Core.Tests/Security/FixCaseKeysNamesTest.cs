@@ -53,5 +53,6 @@ public sealed class FixCaseKeysNamesTest
         Assert.Equal(SyncFieldNames.CaseDuplicate, e.Code);
         Assert.Equal("field-case-duplicate", e.Code);
         Assert.Null(Assert.Throws<SyncFormatException>(() => SyncDocument.Parse("[]")).Code);
+        Assert.Equal("field-dotted-name", Assert.Throws<SyncFormatException>(() => SyncDocument.Parse("""{"output.pressEnter":false}""")).Code);
     }
 }

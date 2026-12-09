@@ -29,11 +29,11 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
                 _ => throw new ArgumentOutOfRangeException(nameof(verb), verb, null),
             };
         }
-        catch (SyncFormatException e) when (e.Code == SyncFieldNames.CaseDuplicate)
+        catch (SyncFormatException e) when (RejectionText(e.Code) is { } text)
         {
-            // FIX-CASE-KEYS: Köder-Schreibweise; Erkennung nur mit Metadaten.
+            // FIX-CASE-KEYS: Köder-Name (Schreibweise, Punkt); Erkennung nur mit Metadaten.
             new AppLog(dataDir).Event("import.rejected", ("reason", e.Code), ("verb", verb));
-            errors.WriteLine($"error {Localization.Loc.Instance["Fix_SyncFieldCase"]}");
+            errors.WriteLine($"error {text}");
             return 1;
         }
         catch (Exception e) when (e is SyncFormatException or NotSupportedException or IOException or UnauthorizedAccessException or JsonException)
@@ -42,6 +42,14 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
             return 1;
         }
     }
+
+    /// <summary>Übersetzte Meldung zu einem Ablehnungsgrund der Feldnamen-Prüfung; null = anderer Fehler.</summary>
+    internal static string? RejectionText(string? code) => code switch
+    {
+        SyncFieldNames.CaseDuplicate => Localization.Loc.Instance["Fix_SyncFieldCase"],
+        SyncFieldNames.DottedName => Localization.Loc.Instance["Fix_SyncFieldDot"],
+        _ => null,
+    };
 
     private async Task<int> ProvisionAsync(string path, CancellationToken ct)
     {

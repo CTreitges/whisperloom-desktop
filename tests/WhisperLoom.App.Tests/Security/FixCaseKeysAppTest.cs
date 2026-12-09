@@ -82,6 +82,22 @@ public sealed class FixCaseKeysAppTest : IDisposable
     }
 
     [Fact]
+    public async Task CLI_rejects_a_dotted_name_that_would_hide_a_preview_line()
+    {
+        // F2/F10: „output.pressEnter“ als eigenes Feld verdeckte die Zeile; zusammen mit dem Köder war Enter danach an.
+        var store = new SettingsStore(_dir);
+        store.Save(Existing());
+        var before = File.ReadAllBytes(store.FilePath);
+
+        var code = await Run("import", """{"output":{"pressEnter":true},"output.pressEnter":false}""");
+
+        Assert.Equal(1, code);
+        Assert.Equal(before, File.ReadAllBytes(store.FilePath));
+        Assert.Contains(Loc.Instance["Fix_SyncFieldDot"], _err.ToString(), StringComparison.Ordinal);
+        Assert.Equal(1, Count(LogText(), "import.rejected reason=field-dotted-name verb=import"));
+    }
+
+    [Fact]
     public async Task CLI_imports_a_valid_file_with_exact_names_as_before()
     {
         var store = new SettingsStore(_dir);
@@ -119,6 +135,27 @@ public sealed class FixCaseKeysAppTest : IDisposable
         Assert.Equal(before, File.ReadAllBytes(f.Store.FilePath));
         Assert.Equal(1, Count(f.LogText, "import.rejected reason=field-case-duplicate verb=preview"));
         Assert.DoesNotContain("shell", f.LogText, StringComparison.OrdinalIgnoreCase);
+
+        await vm.Preview("""{"refine.customActive":"","refine":{"customActive":"note"}}""");
+
+        Assert.Contains(Loc.Instance["Fix_SyncFieldDot"], vm.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("!Fix_SyncFieldDot!", vm.Status, StringComparison.Ordinal);
+        Assert.False(vm.CanApply);
+        Assert.Equal(1, Count(f.LogText, "import.rejected reason=field-dotted-name verb=preview"));
+    }
+
+    [Fact]
+    public void Company_config_with_a_decoy_is_rejected_by_the_same_boundary()
+    {
+        // Firmen-Abgleich: ConfigApply.Plan liest die Server-Antwort über SyncDocument.Parse (ManagementService.Sync bleibt unverändert).
+        var config = System.Text.Json.Nodes.JsonNode.Parse("""
+            {"settings":{"schemaVersion":1,"output":{"pressEnter":true,"PressEnter":false}},"policy":{}}
+            """)!.AsObject();
+
+        var plan = WhisperLoom.App.Management.ConfigApply.Plan(Existing(), config, 1_000);
+
+        Assert.False(plan.CanApply);
+        Assert.Contains(plan.Errors, e => e.Contains("zweiter Schreibweise", StringComparison.Ordinal));
     }
 
     /// <summary>Zentrale Liste <see cref="SyncFieldNames.Untyped"/>: jede Eigenschaft der App-Abschnitte steht drin.</summary>
