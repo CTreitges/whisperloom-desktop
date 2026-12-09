@@ -57,6 +57,10 @@ public sealed class ExtraDetailsKeyNamesTest
     [AvaloniaFact]
     public async Task Einstellungen_Diktat_zeigt_alle_Kuerzel_auf_Deutsch_und_speichert_sie_unveraendert()
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Globale Tastenkürzel zeigt „Diktat“ nur unter Windows (Linux: Befehl für ein Desktop-Kürzel)");
+        }
         Loc.Instance.SetLanguage("de");
         using var scene = await UxSettingsScenes.PageAsync("dictation", ThemeVariant.Light);
         var w = (SettingsWindow)scene.Window;

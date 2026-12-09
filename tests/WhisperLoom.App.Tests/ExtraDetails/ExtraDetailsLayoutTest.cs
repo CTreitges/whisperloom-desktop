@@ -62,6 +62,10 @@ public sealed class ExtraDetailsLayoutTest
     [AvaloniaFact]
     public async Task Fokusrahmen_des_Textknopfs_Rueckgaengig_hat_Abstand_zum_Text()
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("App-Profile (mit „Rückgängig“) gibt es nur unter Windows");
+        }
         Loc.Instance.SetLanguage("de");
         using var scene = await UxSettingsScenes.PageAsync("output", ThemeVariant.Light, new UxSettingsScenes.PageSetup(UxSettingsScenes.WithProfiles, Act: w =>
         {
@@ -90,6 +94,10 @@ public sealed class ExtraDetailsLayoutTest
     [AvaloniaFact]
     public async Task App_Profile_Pfeile_stehen_in_festen_Spalten()
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("App-Profile gibt es nur unter Windows");
+        }
         Loc.Instance.SetLanguage("de");
         using var scene = await UxSettingsScenes.PageAsync("output", ThemeVariant.Light, new UxSettingsScenes.PageSetup(UxSettingsScenes.WithProfiles));
         var w = scene.Window;
