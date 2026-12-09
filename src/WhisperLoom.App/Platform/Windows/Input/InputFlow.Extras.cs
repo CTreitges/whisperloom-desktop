@@ -93,20 +93,52 @@ public sealed partial class InputFlow
     private static InsertMode? InsertModeOf(ProfileMatch? match) =>
         match is { Profile.InsertMode.Length: > 0 } ? InsertModes.FromKey(match.Profile.InsertMode) : null;
 
-    /// <summary>Stufen-Wähler im Overlay (W2-OUT): Stufen wie im Tray, aktuelle = Stufe des laufenden Diktats.</summary>
+    /// <summary>Öffnet Einstellungen › Modi („Bearbeiten …“ im Wähler); null ohne App (Tests).</summary>
+    public Action? OpenModes { get; set; }
+
+    /// <summary>Modus-Wähler im Overlay (W2-OUT, WD-MODES-UI): „Aus“ (0) + 4 Plätze + „Eigene“ wie im Tray.</summary>
     private Design.StagePickerViewModel CreateStagePicker()
     {
-        var picker = new Design.StagePickerViewModel(
-            RefineModes.SettingsFor(_controller.Settings.Refine.PromptEnabled).Select(m => (m.Key(), Loc.Instance["Stage_" + m.Key()])),
-            _controller.EffectiveStage.Key());
+        var picker = new Design.StagePickerViewModel(ModeSlots.Dictation(_controller.Settings.Refine), PickerActive(),
+            ModeSlots.Customs(_controller.Settings.Refine), zeroForOff: true);
         picker.Chosen += ChooseStage;
         picker.Cancelled += () => Overlay.IsStagePickerOpen = false;
+        picker.EditRequested += () =>
+        {
+            Overlay.IsStagePickerOpen = false;
+            OpenModes?.Invoke();
+        };
         return picker;
     }
 
-    /// <summary>Gewählte Stufe gilt wie der Stufen-Hotkey: fürs Profil des Ziels, sonst als Standard-Stufe.</summary>
+    /// <summary>Wirksamer Modus fürs Häkchen: mit Profil-Stufe die des Profils, sonst der aktive (eigener vor Stufe).</summary>
+    private string PickerActive() =>
+        _controller.ActiveProfile is { Profile.Stage.Length: > 0 } ? _controller.EffectiveStage.Key() : _controller.ActiveModeKey;
+
+    /// <summary>
+    /// Gewählter Modus gilt wie der Hotkey: eingebaute Stufe fürs Profil des Ziels, sonst als Standard; eigene Modi gelten
+    /// allgemein (Profile kennen keine eigenen Modi). „Eigene“ lässt den Wähler offen: erneuter Tipp schaltet weiter.
+    /// </summary>
     internal void ChooseStage(string key)
     {
+        if (ModeSlots.IsCustom(key))
+        {
+            try
+            {
+                _controller.SelectMode(key);
+            }
+            catch (ArgumentException)
+            {
+                return;
+            }
+            Overlay.Stage = StageLabel();
+            if (Overlay.StagePicker is { } own)
+            {
+                own.Update(ModeSlots.Dictation(_controller.Settings.Refine), PickerActive(), ModeSlots.Customs(_controller.Settings.Refine));
+            }
+            Overlay.IsStagePickerOpen = key == ModeSlots.OwnKey;
+            return;
+        }
         if (_controller.ActiveProfile is { } match)
         {
             _controller.SetProfileStage(match.Index, key);
@@ -125,7 +157,7 @@ public sealed partial class InputFlow
         Overlay.Stage = StageLabel();
         if (Overlay.StagePicker is { } picker)
         {
-            picker.Current = _controller.EffectiveStage.Key();
+            picker.Update(ModeSlots.Dictation(_controller.Settings.Refine), PickerActive(), ModeSlots.Customs(_controller.Settings.Refine));
         }
         Overlay.IsStagePickerOpen = false;
     }
@@ -144,7 +176,7 @@ public sealed partial class InputFlow
         {
             try
             {
-                _controller.SetStage("next");
+                _controller.NextMode();
             }
             catch (ArgumentException)
             {

@@ -185,8 +185,9 @@ public class UiTest
         // Gruppen durch Trenner: Hauptaktion | Stufe, Letzte | Verlauf, Bühne | Einstellungen, Hilfe (W2-HELP) | Beenden.
         var shape = tray.Menu.Items.Select(i => i is NativeMenuItemSeparator ? "|" : "x");
         Assert.Equal("x|xx|xx|xx|x", string.Concat(shape));
-        var stages = tray.Menu.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).ElementAt(1).Menu!.Items.OfType<NativeMenuItem>().Select(i => i.Header);
-        Assert.Equal(["Aus", "Glätten", "Verschönern", "Zusammenfassen"], stages);
+        var stages = tray.Menu.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).ElementAt(1).Menu!.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header);
+        // WD-MODES-UI (N-UI-2): „Aus“ + die vier Plätze; „Prompt“ und „Nach Anweisung“ ohne Freischaltung gesperrt.
+        Assert.Equal(["Aus", "Glätten", "Verschönern", "Prompt – gesperrt", "Nach Anweisung – gesperrt", "Modi bearbeiten …"], stages);
 
         foreach (var item in tray.Menu.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Skip(3))
         {

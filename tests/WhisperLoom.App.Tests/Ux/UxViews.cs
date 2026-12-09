@@ -30,6 +30,7 @@ internal static class UxViews
         new("settings-recognition-keytarget", Settings, Pages + "RecognitionPage.axaml", t => PageAsync("recognition", t, CompanyTargetKey())),
         new("settings-text", Settings, Pages + "TextPage.axaml", t => PageAsync("text", t)),
         new("settings-text-local", Settings, Pages + "TextPage.axaml", t => PageAsync("text", t, new PageSetup(LocalDemo))),
+        new("settings-modes", Settings, Pages + "ModesPage.axaml", t => PageAsync("modes", t, new PageSetup(() => ModesUi.ModesUiKit.Settings()))),
         new("settings-output", Settings, Pages + "OutputPage.axaml", t => PageAsync("output", t, new PageSetup(WithProfiles))),
         // K2: Profil 1 offen mit Fenstertitel (Vorrang, „Nur bestimmte Fenster“ offen), Programmliste offen, schwebender Knopf an;
         // Outlook gelöscht → Statuszeile mit „Rückgängig“ und Vorschlag für Outlook.

@@ -230,7 +230,11 @@ public sealed partial class DictationController : ObservableObject
     /// <summary>Die Stufe ist von IT festgelegt (<c>refine.stage</c> gesperrt).</summary>
     public bool StageLocked => Policy.IsLocked("refine.stage");
 
-    /// <summary><c>next</c> oder ein Stufen-Schlüssel; „prompt“ nur, wenn freigeschaltet. Gesperrt: bleibt, wie sie ist.</summary>
+    /// <summary>
+    /// <c>next</c> (= <see cref="NextMode"/> über die Plätze) oder ein Stufen-Schlüssel; „prompt“ und „instruct“ nur, wenn
+    /// freigeschaltet. Eine eingebaute Stufe beendet einen aktiven eigenen Modus (<c>customActive</c> = "", N-UI-4). Gesperrt:
+    /// bleibt, wie sie ist.
+    /// </summary>
     /// <exception cref="ArgumentException">Unbekannte oder nicht wählbare Stufe.</exception>
     public RefineMode SetStage(string name)
     {
@@ -240,21 +244,17 @@ public sealed partial class DictationController : ObservableObject
             _log.Event("stage.locked");
             return Stage;
         }
-        var choices = RefineModes.SettingsFor(Settings.Refine.PromptEnabled);
-        RefineMode target;
         if (name == "next")
         {
-            var index = choices.ToList().IndexOf(Stage);
-            target = choices[(index + 1) % choices.Count];
+            NextMode();
+            return Stage;
         }
-        else
+        var target = RefineModes.FromKey(name);
+        if (target.Key() != name || !ModeSlots.Stages(Settings.Refine).Contains(target))
         {
-            target = RefineModes.FromKey(name);
-            if (target.Key() != name || !choices.Contains(target))
-            {
-                throw new ArgumentException($"Stufe nicht wählbar: {name}", nameof(name));
-            }
+            throw new ArgumentException($"Stufe nicht wählbar: {name}", nameof(name));
         }
+        Settings.Refine.CustomActive = "";
         Settings.Refine.Stage = target.Key();
         _saveSettings(Settings);
         OnPropertyChanged(nameof(Stage));

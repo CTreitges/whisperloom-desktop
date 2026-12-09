@@ -114,9 +114,10 @@
               <TextBlock Text="{Binding [Stage_Settings], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button x:Name="StageButton" Classes="text" Command="{Binding NextStageCommand}" VerticalAlignment="Center"
-                  AutomationProperties.Name="{Binding StageChipText}" AutomationProperties.HelpText="{Binding [Stage_NextHelp], Source={x:Static l:Loc.Instance}}"
-                  ToolTip.Tip="{Binding [Stage_NextHelp], Source={x:Static l:Loc.Instance}}">
+          <!-- WD-MODES-UI (R-27): der Chip öffnet denselben Modus-Wähler wie im Overlay, statt still weiterzuschalten. -->
+          <Button x:Name="StageButton" Classes="text" Command="{Binding ToggleStagePickerCommand}" VerticalAlignment="Center"
+                  AutomationProperties.Name="{Binding StageChipText}" AutomationProperties.HelpText="{Binding [Modes_ChipHelp], Source={x:Static l:Loc.Instance}}"
+                  ToolTip.Tip="{Binding [Modes_ChipHelp], Source={x:Static l:Loc.Instance}}">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
               <ds:LoomIcon Data="{DynamicResource Loom.Icon.TextStage}" VerticalAlignment="Center" />
               <TextBlock x:Name="StageRun" Text="{Binding StageChipText}" FontSize="{DynamicResource Loom.Font.Title}" />
@@ -126,6 +127,12 @@
             <TextBlock x:Name="LanguageRun" Text="{Binding LanguageChipText}" Foreground="{DynamicResource Loom.Text}" />
           </Border>
         </WrapPanel>
+        <Border x:Name="StagePickerPanel" IsVisible="{Binding IsStagePickerOpen}" Width="300" HorizontalAlignment="Right" Padding="6"
+                Background="{DynamicResource Loom.Surface}" BorderBrush="{DynamicResource Loom.Separator}" BorderThickness="1"
+                CornerRadius="{DynamicResource Loom.Radius.Control}">
+          <ds:StagePicker x:Name="StagePickerView" DataContext="{Binding StagePicker}"
+                          AutomationProperties.Name="{Binding [Stage_Label], Source={x:Static l:Loc.Instance}}" />
+        </Border>
         <WrapPanel ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Right">
           <Button x:Name="ZoomOutButton" Classes="icon" Command="{Binding ZoomOutCommand}"
                   AutomationProperties.Name="{Binding [Stage_Smaller], Source={x:Static l:Loc.Instance}}"

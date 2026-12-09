@@ -215,7 +215,8 @@ public sealed partial class InputFlow
         {
             return "no-selection";
         }
-        if (key == InstructionKey)
+        // Platz „Nach Anweisung“ (WD-MODES-UI) ist auf einer Markierung das Umschreiben nach gesprochener Anweisung.
+        if (key is InstructionKey or "instruct")
         {
             if (!Begin(Mode.Rewrite, _target))
             {
@@ -332,12 +333,21 @@ public sealed partial class InputFlow
     private void OpenPicker(PixelPoint? at)
     {
         var s = Selection!;
-        var stages = _controller.SelectionStages().Select(m => (m.Key(), Loc.Instance["Stage_" + m.Key()])).ToList();
-        stages.Add((InstructionKey, Loc.Instance["Selection_Instruction"]));
-        var current = ProfileFor(_target) is { } match ? _controller.ProfileStage(match.Profile) : _controller.Stage;
-        var picker = new StagePickerViewModel(stages, current.Key());
+        // WD-MODES-UI (R-15): dieselben 4 Plätze + „Eigene“ wie beim Diktat; mit IT-Sperre wie bisher Stufe + Umschreiben.
+        var entries = _controller.SelectionModes().ToList();
+        if (_controller.StageLocked)
+        {
+            entries.Add(new ModeEntry(InstructionKey, Loc.Instance["Selection_Instruction"]));
+        }
+        var current = ProfileFor(_target) is { Profile.Stage.Length: > 0 } match ? _controller.ProfileStage(match.Profile).Key() : _controller.ActiveModeKey;
+        var picker = new StagePickerViewModel(entries, current, ModeSlots.Customs(_controller.Settings.Refine));
         picker.Chosen += key => _ = ChooseSelectionAsync(key);
         picker.Cancelled += CancelPicker;
+        picker.EditRequested += () =>
+        {
+            CancelPicker();
+            OpenModes?.Invoke();
+        };
         _picker = picker;
         _mode = Mode.Picker;
         _pickerSince = s.Now();

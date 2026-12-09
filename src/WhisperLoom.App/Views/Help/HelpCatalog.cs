@@ -71,6 +71,8 @@ public static class HelpCatalog
         // UX-2: sieben Aufgaben-Seiten plus Firma. „Verbindungen“ führt zu den Anbietern (der Proxy-Abschnitt verweist von dort).
         ["dictation"] = "hotkeys",
         ["recognition"] = "recognition",
+        // WD-MODES-UI: Seite „Modi“ führt vorerst zum Stufen-Abschnitt; einen eigenen Abschnitt schreibt WD-HELP.
+        ["modes"] = "stages",
         ["text"] = "stages",
         ["output"] = "output",
         ["connections"] = "providers",

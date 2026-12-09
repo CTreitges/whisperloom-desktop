@@ -52,7 +52,7 @@ public sealed partial class DictationController
         {
             return Stage;
         }
-        var choices = RefineModes.SettingsFor(Settings.Refine.PromptEnabled);
+        var choices = ProfileCycle();
         var next = choices[(choices.ToList().IndexOf(ProfileStage(desktop.Profiles[index])) + 1) % choices.Count];
         return SetProfileStage(index, next.Key());
     }
@@ -68,7 +68,7 @@ public sealed partial class DictationController
         }
         var profile = desktop.Profiles[index];
         var target = RefineModes.FromKey(stage);
-        if (StageLocked || target.Key() != stage || !RefineModes.SettingsFor(Settings.Refine.PromptEnabled).Contains(target))
+        if (StageLocked || target.Key() != stage || !ModeSlots.Stages(Settings.Refine).Contains(target))
         {
             if (StageLocked)
             {

@@ -1,12 +1,16 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ds="using:WhisperLoom.App.Design"
+             xmlns:l="using:WhisperLoom.App.Localization"
              x:Class="WhisperLoom.App.Design.StagePicker"
              x:DataType="ds:StagePickerViewModel"
              Focusable="True">
   <!-- Stufen-Wähler (W2-OUT, markierung.html): Zeilen sind nicht fokussierbar, damit der Fokus beim Wähler bleibt und ↑/↓, Tab,
        1–9, Enter und Esc hier ankommen; Klick wählt sofort. Markierte Zeile = Auswahlfläche mit 3-px-Akzentbalken, aktuelle
        Stufe = Häkchen-Symbol aus dem eigenen Set; Ziffer und Name stehen in festen Spalten (eine Textkante). -->
+  <!-- WD-MODES-UI: gesperrte Zeilen tragen „– gesperrt“ und zeigen bei Wahl den Hinweis; Rechtsklick auf „Eigene“ öffnet
+       darunter die Liste aller eigenen Modi (rollt, filtert beim Tippen, „Bearbeiten …“). -->
+  <StackPanel>
   <ItemsControl x:Name="List" ItemsSource="{Binding Options}">
     <ItemsControl.ItemTemplate>
       <DataTemplate x:DataType="ds:StageOption">
@@ -14,10 +18,11 @@
                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                 Command="{Binding $parent[ItemsControl].((ds:StagePickerViewModel)DataContext).PickCommand}"
                 CommandParameter="{Binding}"
+                Classes.locked="{Binding Locked}"
                 AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.ControlTypeOverride="ListItem">
           <Grid ColumnDefinitions="24,*,Auto">
             <TextBlock Text="{Binding NumberText}" Classes="caption" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="1" Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <ds:LoomIcon Grid.Column="2" Data="{DynamicResource Loom.Icon.Check}" Width="16" Height="16" IsVisible="{Binding IsCurrent}"
                          VerticalAlignment="Center" Margin="8,0,0,0" />
           </Grid>
@@ -25,6 +30,37 @@
       </DataTemplate>
     </ItemsControl.ItemTemplate>
   </ItemsControl>
+  <TextBlock x:Name="HintText" Text="{Binding Hint}" IsVisible="{Binding HasHint}" TextWrapping="Wrap" Classes="caption"
+             Margin="10,6,10,4" Foreground="{DynamicResource Loom.TextSecondary}" />
+  <Border x:Name="OwnList" IsVisible="{Binding IsOwnListOpen}" Margin="0,6,0,0" Padding="6"
+          BorderThickness="1" BorderBrush="{DynamicResource Loom.Separator}" CornerRadius="{DynamicResource Loom.Radius.Control}">
+    <StackPanel Spacing="6">
+      <TextBox x:Name="OwnFilterBox" Text="{Binding OwnFilter}"
+               Watermark="{Binding [Modes_Filter], Source={x:Static l:Loc.Instance}}"
+               AutomationProperties.Name="{Binding [Modes_Filter], Source={x:Static l:Loc.Instance}}" />
+      <ScrollViewer x:Name="OwnScroll" MaxHeight="240" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl x:Name="OwnItems" ItemsSource="{Binding OwnModes}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="ds:StageOption">
+              <Button Classes="stageOption" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      Command="{Binding $parent[ItemsControl].((ds:StagePickerViewModel)DataContext).PickOwnCommand}"
+                      CommandParameter="{Binding}"
+                      AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.ControlTypeOverride="ListItem">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <ds:LoomIcon Grid.Column="1" Data="{DynamicResource Loom.Icon.Check}" Width="16" Height="16" IsVisible="{Binding IsCurrent}"
+                               VerticalAlignment="Center" Margin="8,0,0,0" />
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <Button x:Name="EditModesButton" Classes="text" Command="{Binding EditOwnCommand}"
+              Content="{Binding [Modes_EditList], Source={x:Static l:Loc.Instance}}" />
+    </StackPanel>
+  </Border>
+  </StackPanel>
   <UserControl.Styles>
     <Style Selector="Button.stageOption">
       <Setter Property="Background" Value="Transparent" />
@@ -46,6 +82,9 @@
       <Setter Property="Background" Value="{DynamicResource Loom.Selection}" />
       <Setter Property="Foreground" Value="{DynamicResource Loom.OnSelection}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Loom.Accent}" />
+    </Style>
+    <Style Selector="Button.stageOption.locked">
+      <Setter Property="Foreground" Value="{DynamicResource Loom.TextSecondary}" />
     </Style>
     <Style Selector="Button.stageOption TextBlock.caption">
       <Setter Property="Foreground" Value="{DynamicResource Loom.TextSecondary}" />

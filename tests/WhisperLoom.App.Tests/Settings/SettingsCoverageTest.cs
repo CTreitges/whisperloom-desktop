@@ -90,7 +90,8 @@ public sealed class SettingsCoverageTest
     public void Sidebar_has_seven_task_pages_and_company_last()
     {
         // UX-2 (zielstruktur.md §1): Reihenfolge eines Diktats, dann Infrastruktur; „Firma“ als Konto-Eintrag am Ende (Entscheidung 17).
-        Assert.Equal(["dictation", "recognition", "text", "output", "connections", "privacy", "system", "company"], SettingsCatalog.Pages);
+        // WD-MODES-UI (Nachtrag V1, F1): Seite „Modi“ nach „Erkennung“.
+        Assert.Equal(["dictation", "recognition", "modes", "text", "output", "connections", "privacy", "system", "company"], SettingsCatalog.Pages);
         Assert.Equal(SettingsCatalog.AccountPage, SettingsCatalog.Pages[^1]);
         Assert.All(SettingsCatalog.Entries, e => Assert.Contains(e.Page, SettingsCatalog.Pages));
     }

@@ -94,7 +94,8 @@ public sealed class LinuxSelectionTest
         using (f)
         {
             Assert.Equal("cancelled", await flow.RunAsync(null));
-            Assert.Equal(["polish", "beautify", "summarize"], shown!.Options.Select(o => o.Key));
+            // WD-MODES-UI: dieselben Plätze wie beim Diktat; „Nach Anweisung“ fehlt unter Linux (keine gesprochene Anweisung).
+            Assert.Equal(["polish", "beautify", "prompt"], shown!.Options.Select(o => o.Key));
             Assert.Empty(f.Sink.Written);
         }
     }

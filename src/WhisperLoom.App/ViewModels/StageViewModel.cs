@@ -19,10 +19,12 @@ public sealed partial class StageViewModel : ObservableObject, IDisposable
     public const double ZoomStep = 4;
 
     /// <param name="openSettings">Öffnet die Einstellungen wie das Tray-Menü; null = Knopf „Einstellungen“ ausgeblendet.</param>
-    public StageViewModel(DictationController controller, Action? openSettings = null)
+    /// <param name="openModes">„Bearbeiten …“ im Modus-Wähler: Einstellungen › Modi (WD-MODES-UI).</param>
+    public StageViewModel(DictationController controller, Action? openSettings = null, Action? openModes = null)
     {
         Controller = controller;
         _openSettings = openSettings;
+        _openModes = openModes;
         var desktop = SettingsStore.Desktop(controller.Settings);
         _fontSize = Math.Clamp(desktop.StageFontSize, MinFontSize, MaxFontSize);
         _darkForProjector = desktop.StageDark;
@@ -78,7 +80,8 @@ public sealed partial class StageViewModel : ObservableObject, IDisposable
 
     public string ResultText => Controller.LastResult;
 
-    public string StageText => Loc.Instance["Stage_" + Controller.Stage.Key()];
+    /// <summary>Wirksamer Modus; ein aktiver eigener Modus steht vor der Stufe (Nachtrag V1, F2: auch ohne Platz).</summary>
+    public string StageText => Controller.ActiveModeLabel;
 
     public string LanguageText => SettingsViewModel.LanguageLabel(Controller.Language);
 

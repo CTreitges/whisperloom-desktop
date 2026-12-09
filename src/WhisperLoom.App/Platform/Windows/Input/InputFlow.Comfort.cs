@@ -223,10 +223,16 @@ public sealed partial class InputFlow
         _ => Pill.HintTone.Info,
     };
 
-    /// <summary>Stufe des laufenden Diktats; mit Profil als „Profil · Stufe“.</summary>
+    /// <summary>
+    /// Modus des laufenden Diktats; mit Profil als „Profil · Stufe“. Ohne eigene Profil-Stufe gilt der aktive eigene Modus
+    /// (WD-MODES-UI: Chip nennt ihn, auch ohne Platz).
+    /// </summary>
     private string StageLabel()
     {
-        var stage = Loc.Instance["Stage_" + _controller.EffectiveStage.Key()];
-        return _controller.ActiveProfile is { } m ? $"{AppProfiles.DisplayName(m.Profile)} · {stage}" : stage;
+        var m = _controller.ActiveProfile;
+        var stage = m is { Profile.Stage.Length: > 0 } || _controller.StageLocked
+            ? Loc.Instance["Stage_" + _controller.EffectiveStage.Key()]
+            : _controller.ActiveModeLabel;
+        return m is not null ? $"{AppProfiles.DisplayName(m.Profile)} · {stage}" : stage;
     }
 }

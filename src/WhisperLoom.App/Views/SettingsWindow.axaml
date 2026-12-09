@@ -18,6 +18,7 @@
   <Window.DataTemplates>
     <DataTemplate DataType="vm:DictationPageViewModel"><vs:DictationPage /></DataTemplate>
     <DataTemplate DataType="vm:RecognitionPageViewModel"><vs:RecognitionPage /></DataTemplate>
+    <DataTemplate DataType="vm:ModesPageViewModel"><vs:ModesPage /></DataTemplate>
     <DataTemplate DataType="vm:TextPageViewModel"><vs:TextPage /></DataTemplate>
     <DataTemplate DataType="vm:OutputPageViewModel"><vs:OutputPage /></DataTemplate>
     <DataTemplate DataType="vm:ConnectionsPageViewModel"><vs:ConnectionsPage /></DataTemplate>
