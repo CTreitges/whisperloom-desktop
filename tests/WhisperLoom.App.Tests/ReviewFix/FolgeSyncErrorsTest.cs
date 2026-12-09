@@ -164,6 +164,8 @@ public sealed class FolgeSyncErrorsTest
         Assert.DoesNotContain("nichts geändert", text, StringComparison.Ordinal);
         Assert.Contains("schon gelöscht: stt.", text, StringComparison.Ordinal);
         Assert.Contains("importiere die Datei erneut", text, StringComparison.Ordinal);
+        Named<HintRow>(window, "SyncStatus").BringIntoView();
+        HelpButtonTest.Snap(window, "FOLGE-SYNC-ERRORS-keys.png");
         window.Close();
     }
 
