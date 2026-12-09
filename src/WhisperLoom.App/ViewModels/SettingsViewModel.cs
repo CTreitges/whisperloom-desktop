@@ -30,11 +30,23 @@ public sealed partial class SettingsViewModel : ObservableObject
     public static readonly IReadOnlyList<string> RecognitionLanguages =
         ["auto", "de", "en", WhisperLoomSettings.LanguageDeEn, "fr", "es", "it", "nl", "pl", "pt", "tr"];
 
-    /// <summary>Anzeige einer Erkennungssprache: „Automatisch“, „Deutsch + Englisch“, sonst der Code in Großbuchstaben.</summary>
+    /// <summary>
+    /// Anzeige einer Erkennungssprache in der Sprache der Oberfläche: „Automatisch“, „Deutsch“, „Deutsch + Englisch“ (R-26,
+    /// EXTRA-DETAILS); ein unbekannter Code bleibt in Großbuchstaben.
+    /// </summary>
     public static string LanguageLabel(string code) => code switch
     {
         "auto" => Loc.Instance["Language_auto"],
         WhisperLoomSettings.LanguageDeEn => Loc.Instance["Language_deEn"],
+        "de" => Loc.Instance["Extra_Lang_de"],
+        "en" => Loc.Instance["Extra_Lang_en"],
+        "fr" => Loc.Instance["Extra_Lang_fr"],
+        "es" => Loc.Instance["Extra_Lang_es"],
+        "it" => Loc.Instance["Extra_Lang_it"],
+        "nl" => Loc.Instance["Extra_Lang_nl"],
+        "pl" => Loc.Instance["Extra_Lang_pl"],
+        "pt" => Loc.Instance["Extra_Lang_pt"],
+        "tr" => Loc.Instance["Extra_Lang_tr"],
         _ => code.ToUpperInvariant(),
     };
 

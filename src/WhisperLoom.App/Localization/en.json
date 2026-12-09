@@ -1204,5 +1204,14 @@
   "Extra_Key_Shift": "Shift",
   "Extra_Key_Space": "Space",
   "Extra_Key_Win": "Win",
-  "Extra_Key_Delete": "Del"
+  "Extra_Key_Delete": "Del",
+  "Extra_Lang_de": "German",
+  "Extra_Lang_en": "English",
+  "Extra_Lang_fr": "French",
+  "Extra_Lang_es": "Spanish",
+  "Extra_Lang_it": "Italian",
+  "Extra_Lang_nl": "Dutch",
+  "Extra_Lang_pl": "Polish",
+  "Extra_Lang_pt": "Portuguese",
+  "Extra_Lang_tr": "Turkish"
 }

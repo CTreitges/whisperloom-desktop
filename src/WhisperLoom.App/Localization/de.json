@@ -1204,5 +1204,14 @@
   "Extra_Key_Shift": "Umschalt",
   "Extra_Key_Space": "Leertaste",
   "Extra_Key_Win": "Win",
-  "Extra_Key_Delete": "Entf"
+  "Extra_Key_Delete": "Entf",
+  "Extra_Lang_de": "Deutsch",
+  "Extra_Lang_en": "Englisch",
+  "Extra_Lang_fr": "Französisch",
+  "Extra_Lang_es": "Spanisch",
+  "Extra_Lang_it": "Italienisch",
+  "Extra_Lang_nl": "Niederländisch",
+  "Extra_Lang_pl": "Polnisch",
+  "Extra_Lang_pt": "Portugiesisch",
+  "Extra_Lang_tr": "Türkisch"
 }
