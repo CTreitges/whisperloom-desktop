@@ -1200,5 +1200,6 @@
   "Fix_SyncModeNotActivated": "Mode “{0}” is new or changed in the file and is not activated; the previous choice stays.",
   "Fix_SyncModeInstructionChanged": "The instruction of the active mode “{0}” was changed by the import",
   "Fix_SyncModeActiveMissing": "Custom mode “{0}” is missing from the settings; no custom mode is active.",
-  "Extra_Short_WhereLinux": "Linux: assign a shortcut to the command in your desktop environment. Settings › Dictation shows the full command to copy."
+  "Extra_Short_WhereLinux": "Linux: assign a shortcut to the command in your desktop environment. Settings › Dictation shows the full command to copy.",
+  "Extra_Selection_SpeakInstruction": "Speak the instruction now, then press your “dictation” shortcut again. The result goes to the clipboard."
 }

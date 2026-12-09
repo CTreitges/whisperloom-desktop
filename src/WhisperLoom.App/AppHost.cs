@@ -211,6 +211,12 @@ public sealed partial class AppHost
     /// </summary>
     public Func<string?, bool, Task<string>>? ProcessSelection { get; set; }
 
+    /// <summary>
+    /// Linux (EXTRA-UI-SMALL, U2): <c>toggle</c> beendet zuerst eine laufende Anweisung für „Nach Anweisung“ auf einer Markierung;
+    /// null-Ergebnis bzw. null = normal umschalten.
+    /// </summary>
+    public Func<Task<string?>>? FinishInstruction { get; set; }
+
     /// <summary>Windows mit Hotkeys: wie der Hotkey „erneut einfügen“ (Vordergrundfenster); null = kopieren.</summary>
     public Func<Task<string>>? Reinsert { get; set; }
 

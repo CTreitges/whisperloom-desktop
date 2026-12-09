@@ -17,7 +17,7 @@ namespace WhisperLoom.App.Platform.Windows.Input;
 public sealed partial class InputFlow
 {
     /// <summary>Schlüssel des Wähler-Eintrags „Nach Anweisung umschreiben …“.</summary>
-    public const string InstructionKey = "instruction";
+    public const string InstructionKey = DictationController.InstructionKey;
 
     /// <summary>Nach dieser Zeit ohne Wahl schließt der Wähler von selbst.</summary>
     public static readonly TimeSpan PickerTimeout = TimeSpan.FromSeconds(60);
@@ -216,7 +216,7 @@ public sealed partial class InputFlow
             return "no-selection";
         }
         // Platz „Nach Anweisung“ (WD-MODES-UI) ist auf einer Markierung das Umschreiben nach gesprochener Anweisung.
-        if (key is InstructionKey or "instruct")
+        if (DictationController.IsInstruction(key))
         {
             if (!Begin(Mode.Rewrite, _target))
             {
@@ -334,11 +334,7 @@ public sealed partial class InputFlow
     {
         var s = Selection!;
         // WD-MODES-UI (R-15): dieselben 4 Plätze + „Eigene“ wie beim Diktat; mit IT-Sperre wie bisher Stufe + Umschreiben.
-        var entries = _controller.SelectionModes().ToList();
-        if (_controller.StageLocked)
-        {
-            entries.Add(new ModeEntry(InstructionKey, Loc.Instance["Selection_Instruction"]));
-        }
+        var entries = _controller.SelectionPickerModes();
         var current = ProfileFor(_target) is { Profile.Stage.Length: > 0 } match ? _controller.ProfileStage(match.Profile).Key() : _controller.ActiveModeKey;
         var picker = new StagePickerViewModel(entries, current, ModeSlots.Customs(_controller.Settings.Refine));
         picker.Chosen += key => _ = ChooseSelectionAsync(key);

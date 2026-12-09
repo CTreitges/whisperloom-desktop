@@ -1200,5 +1200,6 @@
   "Fix_SyncModeNotActivated": "Modus „{0}“ ist in der Datei neu oder geändert und wird nicht aktiviert; die bisherige Wahl bleibt.",
   "Fix_SyncModeInstructionChanged": "Anweisung des aktiven Modus „{0}“ wurde durch den Import geändert",
   "Fix_SyncModeActiveMissing": "Eigener Modus „{0}“ fehlt in den Einstellungen; es gilt kein eigener Modus.",
-  "Extra_Short_WhereLinux": "Linux: Lege in deiner Desktop-Umgebung ein Kürzel auf den Befehl. Den vollständigen Befehl zum Kopieren zeigt Einstellungen › Diktat."
+  "Extra_Short_WhereLinux": "Linux: Lege in deiner Desktop-Umgebung ein Kürzel auf den Befehl. Den vollständigen Befehl zum Kopieren zeigt Einstellungen › Diktat.",
+  "Extra_Selection_SpeakInstruction": "Sprich jetzt die Anweisung und drück dann dein Kürzel für „Diktat“ erneut. Das Ergebnis kommt in die Zwischenablage."
 }

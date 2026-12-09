@@ -187,6 +187,7 @@ public partial class App : Application
                 new Platform.Linux.PrimarySelection(Secrets.ProcessRunner.Instance, Environment.GetEnvironmentVariable),
                 Features.Selection.LinuxSelectionFlow.PickInWindowAsync, text => _ = Output.DesktopNotify.ShowAsync(text));
             host.ProcessSelection = (stage, _) => flow.RunAsync(stage);
+            host.FinishInstruction = flow.FinishInstructionAsync;
         }
         if (OperatingSystem.IsLinux() && host.Options.OutputFile is null)
         {
