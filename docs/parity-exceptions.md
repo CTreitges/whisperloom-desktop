@@ -63,6 +63,9 @@ Geprüft von `tools/check_prompt_parity.py`. Fragment exakt wie in der Ausgabe d
 | `</task>` | desktop | Rahmen für eigene Modi (`custom`, wortgleich Android `RefinePrompt.custom` auf `feat/wa-modes-core` cfb1617, Vertrag Nachtrag V2); Android `main` hat ihn erst nach dem Android-Sammel-PR `feat/wl-android-pkg` (NACHTRAG N3.3) |
 | `Reply only with the finished text, without an introduction, explanation, quotation marks or the <dictation> markers.` | desktop | Rahmen für eigene Modi (`custom`, wortgleich Android `RefinePrompt.custom` auf `feat/wa-modes-core` cfb1617, Vertrag Nachtrag V2); Android `main` hat ihn erst nach dem Android-Sammel-PR `feat/wl-android-pkg` (NACHTRAG N3.3) |
 
+Hinweis zu den Zeilen „Vorlage „Nach Anweisung“ (`instruct`)“: Sie gelten, solange die CI gegen Android `main` ohne `instruct` prüft, und fallen mit dem Android-Sammel-PR (`feat/wl-android-pkg` → `main`) weg — ungenutzte Zeilen sind dann ein CI-Fehler. Danach braucht diese Tabelle zwei Zeilen Seite `android` (Nutzer-Nachricht von „Nach Anweisung“, `instructUserText`; Desktop baut sie im Code, `InstructPrompt.Block`):
+`<anweisung>` und `</anweisung>` (Vorlage: `parity-exceptions-cfb1617.md` aus WD-MODES-CORE).
+
 ## Anbieter
 
 Geprüft von `tools/check_provider_parity.py` (`ProviderCatalog.kt` ↔ `src/WhisperLoom.Core/Api/providers.json`).
