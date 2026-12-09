@@ -1193,5 +1193,6 @@
   "Tour_help_Text": "Hilfe findest du oben rechts in jedem Fenster, im Tray-Menü und mit F1. Diese Tour startest du von dort jederzeit neu. Viel Spaß beim Diktieren.",
   "Tour_help_1": "In den Einstellungen steht „Tour“ direkt neben „Hilfe“.",
   "Tour_help_2": "„Hilfe“ erklärt den Bereich, in dem du gerade bist.",
-  "Fix_SetupStageNoTextModel": "„Aus“ ist vorgewählt, weil der gewählte Anbieter kein Textmodell hat. Glätten und die anderen Modi gehen, sobald ein Textmodell eingerichtet ist."
+  "Fix_SetupStageNoTextModel": "„Aus“ ist vorgewählt, weil der gewählte Anbieter kein Textmodell hat. Glätten und die anderen Modi gehen, sobald ein Textmodell eingerichtet ist.",
+  "Fix_PickerCustomInProfile": "Hier gilt ein App-Profil mit eigenem Modus. Eigene Modi wirken in diesem Programm nicht; wähle einen eingebauten Modus oder ändere das Profil in den Einstellungen."
 }
