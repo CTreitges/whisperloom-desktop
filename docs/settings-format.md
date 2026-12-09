@@ -184,7 +184,7 @@ Ein weiteres Feld im Abschnitt `desktop` (ohne eigene Zeile in den Einstellungen
 
 | Feld | Typ | Standard | Bedeutung |
 |---|---|---|---|
-| `tourSeenVersion` | Zahl | `0` | Zuletzt gesehene Version der Einstiegs-Tour; `0` oder fehlend = nie gesehen. Die App schreibt die aktuelle Tour-Version (derzeit `1`), sobald das Tour-Fenster schließt (durchgeblättert, übersprungen oder geschlossen) |
+| `tourSeenVersion` | Zahl | `0` | Zuletzt gesehene Version der Einstiegs-Tour; `0` oder fehlend = nie gesehen. Die App schreibt die aktuelle Tour-Version (derzeit `1`), sobald das Tour-Fenster schließt (durchgeblättert, übersprungen oder geschlossen). Gerätelokal: Export, Sync und Provisioning lassen das Feld weg, ein Import überschreibt den Wert dieses Geräts nicht |
 
 Start von selbst: nach der ersten Einrichtung die ganze Tour; ist die Einrichtung schon erledigt und der Wert kleiner als
 die Tour-Version der App (auch: Datei einer älteren Version ohne das Feld), fragt die App beim Start einmal „Neu: Tour
