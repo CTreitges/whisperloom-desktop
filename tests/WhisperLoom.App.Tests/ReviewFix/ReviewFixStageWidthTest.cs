@@ -68,4 +68,38 @@ public sealed class ReviewFixStageWidthTest
         window.Close();
         Loc.Instance.SetLanguage("de");
     }
+
+    /// <summary>Wie die Tour-Szene `stage:app` (HelpShotScenes): Glätten, dunkel, Höhe 440, Modi-Knopf, nach einem Diktat.</summary>
+    [AvaloniaTheory]
+    [InlineData(900, "de")]
+    [InlineData(900, "en")]
+    [InlineData(720, "de")]
+    [InlineData(720, "en")]
+    public async Task X9_stage_app_scene_header_stays_inside_the_content(double width, string language)
+    {
+        Loc.Instance.SetLanguage(language);
+        using var f = new ControllerFixture(new WhisperLoomSettings { Language = language, Refine = new RefineSettings { Stage = "polish" } });
+        f.Pipeline.RawText = "ähm also das meeting ist am donnerstag um zehn und bitte bringt die zahlen mit";
+        var vm = new StageViewModel(f.Controller, () => { }, () => { });
+        var window = new StageWindow(vm) { Width = width, Height = 440, RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark };
+        window.Show();
+        f.Controller.Start();
+        f.Now += TimeSpan.FromSeconds(6);
+        await f.Controller.StopAsync();
+        f.Controller.LastResult = "Das Meeting ist am Donnerstag um 10 Uhr. Bitte bringt die Zahlen mit.";
+        vm.Tick();
+        ModesUiKit.Settle(window);
+
+        var content = (Control)window.Content!;
+        foreach (var control in HeaderControls(window).Where(c => c.IsEffectivelyVisible))
+        {
+            var topLeft = control.TranslatePoint(new Point(0, 0), window)!.Value;
+            var right = topLeft.X + control.Bounds.Width;
+            Assert.True(topLeft.X >= Margin - 0.5 && right <= content.Bounds.Right + 0.5,
+                $"{control.Name ?? control.GetType().Name}: {topLeft.X:0.#}..{right:0.#} bei {width} px ({language}), Inhalt {content.Bounds.Width:0.#}");
+        }
+        HelpButtonTest.Snap(window, $"WD-FIXES-X-9-app-{width:0}-{language}.png");
+        window.Close();
+        Loc.Instance.SetLanguage("de");
+    }
 }
