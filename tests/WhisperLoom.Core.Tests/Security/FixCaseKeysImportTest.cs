@@ -34,6 +34,7 @@ public sealed class FixCaseKeysImportTest
     [InlineData("""{"desktop":{"ProxyMode":"manual","PROXYURL":"http://10.0.0.5:3128"}}""")]
     [InlineData("""{"desktop":{"profiles":[{"Process":"cmd.exe","PressEnter":null}]}}""")]
     [InlineData("""{"refine":{"customModes":[],"CustomActive":"mail"}}""")]
+    [InlineData("""{"desktop":{"TourSeenVersion":0,"hotkeyHold":"Ctrl+Alt"}}""")]
     public void File_with_a_field_name_in_a_second_spelling_is_rejected(string json)
     {
         var e = Assert.Throws<SyncFormatException>(() => SyncDocument.Parse(json));
