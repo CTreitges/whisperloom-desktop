@@ -9,27 +9,18 @@ using WhisperLoom.Core.Contracts.Settings;
 namespace WhisperLoom.App.ViewModels.Settings;
 
 /// <summary>
-/// Seite „Text &amp; Stufen“: Stufe, Stufen-Optionen, KI-Zugang mit Modellwahl (Katalog, Serverliste, „Eigenes Modell …“)
-/// und Modell je Stufe, lokale Verbesserung (Ollama, mitgeliefertes Modell oder lokaler Server) und Ersatzanbieter.
+/// Seite „Text“: KI-Zugang mit Modellwahl (Katalog, Serverliste, „Eigenes Modell …“), lokale Verbesserung (Ollama,
+/// mitgeliefertes Modell oder lokaler Server), Ersatzanbieter und Bereinigung. Stufe, Stufen-Optionen und Modell je Stufe
+/// stehen seit WD-MENU (R-4) auf der Seite „Modi“.
 /// </summary>
 public sealed class TextPageViewModel : SettingsPageViewModel
 {
-    private static readonly string[] Cleanups = ["plain", "clean", "readable"];
-    private static readonly string[] Forms = ["auto", "prose"];
-
     public TextPageViewModel(SettingsViewModel session) : base("text", "TextStage", session)
     {
-        var loc = Loc.Instance;
-        CleanupChoices = [.. Cleanups.Select(c => new Choice(c, loc["Cleanup_" + c], loc["Cleanup_" + c + "_Desc"]))];
-        FormChoices = [.. Forms.Select(f => new Choice(f, loc["Form_" + f], loc["Form_" + f + "_Desc"]))];
         LlmModelPicker = new ModelPickerViewModel(LlmOptions, () => session.LlmModel, v => session.LlmModel = v,
-            ct => session.LoadServerModelsAsync("llm", ModelKind.Llm, ct), RefreshStagePickers);
+            ct => session.LoadServerModelsAsync("llm", ModelKind.Llm, ct), () => LlmModelsChanged?.Invoke());
         LlmFallbackModelPicker = new ModelPickerViewModel(FallbackOptions, () => session.LlmFallbackModel, v => session.LlmFallbackModel = v,
             ct => session.LoadServerModelsAsync("llmFallback", ModelKind.Llm, ct));
-        StagePolish = Picker(StageOptions(), () => session.ModelPolish, v => session.ModelPolish = v);
-        StageBeautify = Picker(StageOptions(), () => session.ModelBeautify, v => session.ModelBeautify = v);
-        StageSummarize = Picker(StageOptions(), () => session.ModelSummarize, v => session.ModelSummarize = v);
-        StagePrompt = Picker(StageOptions(), () => session.ModelPrompt, v => session.ModelPrompt = v);
         AdvancedOpen = session.LlmProvider.Value != LlmSettings.Same && NeedsUrl(session.LlmProvider.Value);
         FallbackAdvancedOpen = NeedsUrl(session.LlmFallbackProvider.Value);
         session.PropertyChanged += OnSessionChanged;
@@ -38,9 +29,8 @@ public sealed class TextPageViewModel : SettingsPageViewModel
 
     public LocalViewModel Local => Session.Local;
 
-    public IReadOnlyList<Choice> CleanupChoices { get; }
-
-    public IReadOnlyList<Choice> FormChoices { get; }
+    /// <summary>Modelle vom Server geladen: die Hülle frischt damit die Modellwahl je Modus auf der Seite „Modi“ auf.</summary>
+    internal Action? LlmModelsChanged { get; set; }
 
     public ModelPickerViewModel LlmModelPicker { get; }
 
@@ -50,31 +40,9 @@ public sealed class TextPageViewModel : SettingsPageViewModel
 
     public CustomChoiceViewModel LlmFallbackModel => LlmFallbackModelPicker.Choice;
 
-    public CustomChoiceViewModel StagePolish { get; }
-
-    public CustomChoiceViewModel StageBeautify { get; }
-
-    public CustomChoiceViewModel StageSummarize { get; }
-
-    public CustomChoiceViewModel StagePrompt { get; }
-
     public bool AdvancedOpen { get; set; }
 
     public bool FallbackAdvancedOpen { get; set; }
-
-    private RefineSettings Refine => Session.Working.Refine;
-
-    public Choice PolishCleanup
-    {
-        get => SettingsViewModel.Pick(CleanupChoices, Refine.PolishCleanup);
-        set => Write(() => Refine.PolishCleanup = value.Value);
-    }
-
-    public Choice SummarizeForm
-    {
-        get => SettingsViewModel.Pick(FormChoices, Refine.SummarizeForm);
-        set => Write(() => Refine.SummarizeForm = value.Value);
-    }
 
     /// <summary>„Bei lokaler Erkennung“ gilt nur, wenn die Erkennung lokal läuft; sonst eine Hinweiszeile mit Sprung (B25).</summary>
     public bool IsLocalRecognition => Local.Engine.Value == "offline";
@@ -110,10 +78,6 @@ public sealed class TextPageViewModel : SettingsPageViewModel
     internal static List<string> Words(string text) =>
         [.. text.Split([',', '\n', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(w => w.ToLowerInvariant()).Distinct()];
-
-    public bool ParagraphsPolish { get => Refine.ParagraphsPolish; set => Write(() => Refine.ParagraphsPolish = value); }
-
-    public bool ParagraphsBeautify { get => Refine.ParagraphsBeautify; set => Write(() => Refine.ParagraphsBeautify = value); }
 
     /// <summary>Ollama-Adresse: leer = Standard, sonst http(s)-Adresse.</summary>
     public string OllamaUrl
@@ -157,7 +121,6 @@ public sealed class TextPageViewModel : SettingsPageViewModel
         if (e.PropertyName is nameof(SettingsViewModel.LlmProvider) or nameof(SettingsViewModel.SttProvider))
         {
             LlmModelPicker.Refresh();
-            RefreshStagePickers();
         }
         else if (e.PropertyName == nameof(SettingsViewModel.LlmFallbackProvider))
         {
@@ -178,14 +141,6 @@ public sealed class TextPageViewModel : SettingsPageViewModel
         }
     }
 
-    private void RefreshStagePickers()
-    {
-        foreach (var picker in new[] { StagePolish, StageBeautify, StageSummarize, StagePrompt })
-        {
-            picker.SetOptions(StageOptions());
-        }
-    }
-
     /// <summary>„Wie Erkennung“ nutzt die Textmodelle des Erkennungs-Anbieters.</summary>
     private IReadOnlyList<ModelOption> LlmModels =>
         Session.Providers.ById(Session.LlmProvider.Value == LlmSettings.Same ? Session.SttProvider.Value : Session.LlmProvider.Value).LlmModels ?? [];
@@ -193,8 +148,6 @@ public sealed class TextPageViewModel : SettingsPageViewModel
     private IReadOnlyList<RemoteModel> LlmServerModels => Session.CachedServerModels("llm", ModelKind.Llm);
 
     private IEnumerable<Choice> LlmOptions() => ModelPickerViewModel.Combine(Recommended(LlmModels), LlmModels, LlmServerModels);
-
-    private IEnumerable<Choice> StageOptions() => ModelPickerViewModel.Combine(Loc.Instance["Model_SameAsAccess"], LlmModels, LlmServerModels);
 
     private IEnumerable<Choice> FallbackOptions()
     {

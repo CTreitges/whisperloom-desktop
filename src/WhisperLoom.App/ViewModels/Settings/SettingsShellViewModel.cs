@@ -218,6 +218,11 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
             page.Navigate = id => SelectedPage = Page(id);
             Pages.Add(page);
         }
+        // WD-MENU (R-4): Modelle vom Server lädt die Seite „Text“, die Modellwahl je Modus steht auf „Modi“.
+        if (Pages.OfType<TextPageViewModel>().FirstOrDefault() is { } text && Pages.OfType<ModesPageViewModel>().FirstOrDefault() is { } modes)
+        {
+            text.LlmModelsChanged = modes.RefreshStagePickers;
+        }
         OnPropertyChanged(nameof(Session));
         OnPropertyChanged(nameof(Managed));
         SelectedPage = Pages.FirstOrDefault(p => p.Id == pageId) ?? Pages[0];
@@ -265,7 +270,8 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
                 continue;
             }
             var title = loc[entry.TitleKey];
-            var location = $"{loc["Page_" + entry.Page]} › {loc[entry.GroupKey]}";
+            // Seitenname wie in der Seitenleiste: Seiten mit eigenem Titelschlüssel (Modi) haben keinen „Page_<id>“.
+            var location = $"{Page(entry.Page).Title} › {loc[entry.GroupKey]}";
             var haystack = string.Join(' ', title, entry.DescriptionKey is { } d ? loc[d] : "", location, entry.Path);
             if (words.All(w => haystack.Contains(w, StringComparison.CurrentCultureIgnoreCase)))
             {

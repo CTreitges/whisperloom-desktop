@@ -164,7 +164,7 @@ public sealed partial class StagePickerViewModel : ObservableObject
         if (option.Locked)
         {
             // Wie „Prompt“: gesperrt heißt Hinweis statt Aufruf (Vertrag „Freischaltung“).
-            Hint = Localization.Loc.Instance["Modes_LockedHint"];
+            Hint = Localization.Loc.Instance["Nav_ModesLockedHint"];
             return;
         }
         Hint = null;

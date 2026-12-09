@@ -88,7 +88,7 @@ public sealed partial class StagePickerViewModel
         }
         if (option.Locked)
         {
-            Hint = Localization.Loc.Instance["Modes_LockedHint"];
+            Hint = Localization.Loc.Instance["Nav_ModesLockedHint"];
             return;
         }
         Hint = null;

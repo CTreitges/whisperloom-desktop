@@ -19,7 +19,7 @@ public sealed class ModesUiRoutesTest
     public ModesUiRoutesTest() => Loc.Instance.SetLanguage("de");
 
     private static NativeMenuItem ModeMenu(TrayMenu tray) =>
-        tray.Menu.Items.OfType<NativeMenuItem>().Single(i => i.Header?.StartsWith("Stufe:", StringComparison.Ordinal) == true);
+        tray.Menu.Items.OfType<NativeMenuItem>().Single(i => i.Header?.StartsWith("Modus:", StringComparison.Ordinal) == true); // WD-MENU (F3): Tray-Kopf „Modus“
 
     private static List<string> Headers(NativeMenu menu) =>
         [.. menu.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header ?? "")];
@@ -68,7 +68,7 @@ public sealed class ModesUiRoutesTest
         own.Menu!.Items.OfType<NativeMenuItem>().Single(i => i.Header == "Modus 3").Command!.Execute(null);
         Assert.Equal("m3", f.Store.Load().Refine.CustomActive);
         menu = ModeMenu(tray);
-        Assert.Equal("Stufe: Modus 3", menu.Header);
+        Assert.Equal("Modus: Modus 3", menu.Header);
         Assert.True(menu.Menu!.Items.OfType<NativeMenuItem>().Single(i => i.Header == "Eigene: Modus 3").IsChecked);
         TrayShot(menu);
 

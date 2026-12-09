@@ -11,8 +11,9 @@
         Icon="/Assets/whisperloom.ico"
         Width="920" Height="660" MinWidth="720" MinHeight="480">
   <!--
-    Hülle (UX-2, zielstruktur.md §1): links die Suche mit sichtbarer Beschriftung (D8) und die Seitenleiste – sieben Aufgaben-
-    Seiten, „Firma“ abgesetzt als Konto-Eintrag (Entscheidung 17) –, rechts die Seite bzw. die Treffer der Suche. Kein
+    Hülle (UX-2, zielstruktur.md §1): links die Suche mit sichtbarer Beschriftung (D8) und die Seitenleiste – acht Aufgaben-
+    Seiten in den Gruppen „Diktieren“ und „App“, „Firma“ abgesetzt in „Konto“ (Entscheidung 17, WD-MENU R-5) –, rechts die
+    Seite bzw. die Treffer der Suche. Kein
     Speichern-Knopf, jede Änderung gilt sofort. Esc leert zuerst die Suche, sonst schließt es; Strg+F springt in die Suche.
   -->
   <Window.DataTemplates>
@@ -85,6 +86,9 @@
               <StackPanel>
                 <!-- Konto-Eintrag: abgesetzt durch Abstand und Linie. -->
                 <Border Classes="accountGap" IsVisible="{Binding IsAccount}" />
+                <!-- WD-MENU (R-5): Überschrift der Gruppe („Diktieren“, „App“, „Konto“) über ihrer ersten Seite. -->
+                <TextBlock Classes="sideGroup" Text="{Binding GroupTitle}" IsVisible="{Binding StartsGroup}" TextWrapping="Wrap"
+                           AutomationProperties.HeadingLevel="2" />
                 <Border Classes="sideItem">
                   <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Loom.Space.3}">
                     <ds:LoomIcon Data="{Binding Icon, Converter={x:Static ds:ResourceKeyConverter.Instance}}" Width="20" Height="20" VerticalAlignment="Top" />

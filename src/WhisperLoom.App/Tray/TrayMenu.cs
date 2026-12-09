@@ -9,8 +9,9 @@ using WhisperLoom.Core.Contracts;
 namespace WhisperLoom.App.Tray;
 
 /// <summary>
-/// Tray-Menü nach HIG (W2-UI1, tray.html): zehn Einträge in fünf Gruppen, Häufiges zuerst – Aufnahme (danach „Erneut senden“
-/// nach einem Fehler) | Stufe, Letzte Diktate, Markierung | Verlauf, Bühne | Einstellungen, Hilfe | Beenden. „Einrichtung …“
+/// Tray-Menü nach HIG (W2-UI1, tray.html; Ordnung WD-MENU): zehn Einträge in fünf Gruppen, Häufiges zuerst – Aufnahme (danach
+/// „Erneut senden“ nach einem Fehler) | Modus, Markierung, Letzte Diktate | Bühne, Verlauf | Einstellungen, Hilfe und Tour |
+/// Beenden. „Einrichtung …“
 /// und „Version wählen …“ stehen in Einstellungen › System (Entscheidung 20). Texte folgen Zustand, Stufe und
 /// Oberflächensprache. Unter Linux exportiert Avalonia es als StatusNotifierItem; zeigt der Desktop kein Tray, reichen
 /// Bühnenansicht und CLI.
@@ -65,11 +66,13 @@ public sealed class TrayMenu
         _help = new NativeMenuItem { Command = new RelayCommand(() => open("help")) };
         _quit = new NativeMenuItem { Command = new RelayCommand(() => open("quit")) };
         Menu = new NativeMenu();
+        // WD-MENU (WD-REVIEW „Tray-Menü neu“, R-3): „Markierung verarbeiten …“ direkt unter dem Modus (dieselbe Aufgabe),
+        // „Bühne“ vor „Verlauf“ (Ziel des Linksklicks zuerst), „Hilfe und Tour“.
         foreach (var item in new NativeMenuItemBase[]
         {
             _toggle, new NativeMenuItemSeparator(),
-            _stage, _recent, _selection, new NativeMenuItemSeparator(),
-            _history, _show, new NativeMenuItemSeparator(),
+            _stage, _selection, _recent, new NativeMenuItemSeparator(),
+            _show, _history, new NativeMenuItemSeparator(),
             _settings, _help, new NativeMenuItemSeparator(),
             _quit,
         })
@@ -102,7 +105,7 @@ public sealed class TrayMenu
                 : _controller.ActiveModeLabel;
             return _controller.ActiveProfile is { } m
                 ? $"WhisperLoom · {AppProfiles.DisplayName(m.Profile)} · {stage}"
-                : $"WhisperLoom · {loc["Stage_Label"]}: {stage}";
+                : $"WhisperLoom · {loc["Menu_Mode"]}: {stage}";
         }
     }
 
@@ -141,7 +144,8 @@ public sealed class TrayMenu
         {
             Menu.Items.Remove(_retry);
         }
-        _stage.Header = $"{loc["Stage_Label"]}: {_controller.ActiveModeLabel}";
+        // Nachtrag V1 F3: sichtbar „Modus“ statt „Stufe“ (Schlüssel und Feldnamen bleiben).
+        _stage.Header = $"{loc["Menu_Mode"]}: {_controller.ActiveModeLabel}";
         _show.Header = loc["Tray_Stage"];
         _history.Header = loc["Tray_History"];
         _selection.Header = loc["Tray_Selection"];
