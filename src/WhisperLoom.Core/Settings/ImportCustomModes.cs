@@ -22,6 +22,12 @@ public enum CustomModeWarningKind
     /// Modus (Vertrag Nachtrag V6), ohne Namen seine ID.
     /// </summary>
     ActiveMissing,
+
+    /// <summary>
+    /// Vertrag Nachtrag V8: Der Import schaltet die Freischaltung (<c>refine.promptEnabled</c>: „Prompt“, „Nach Anweisung“,
+    /// eigene Modi) ein. Eigene, deutliche Warnung statt nur einer Feldänderung; <see cref="CustomModeWarning.Mode"/> ist leer.
+    /// </summary>
+    UnlockEnabled,
 }
 
 /// <summary>

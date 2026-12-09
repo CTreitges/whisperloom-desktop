@@ -188,7 +188,8 @@ public static class SyncImport
             return new ImportPreview(null, [], [$"Falscher Typ bei {e.Path ?? "?"}"], warnings);
         }
         policy.Enforce(merged);
-        var missing = ImportCustomModes.BringsActive(file.Settings) ? [] : DropMissingActive(merged, current, warnings);
+        List<CustomModeWarning> missing = [.. UnlockWarning(current, merged, warnings),
+            .. ImportCustomModes.BringsActive(file.Settings) ? [] : DropMissingActive(merged, current, warnings)];
         var errors = new List<string>(SyncValidator.Validate(merged));
         errors.AddRange(policy.Violations(merged));
 
@@ -199,6 +200,21 @@ public static class SyncImport
             new SettingsChange(p, SyncTree.Show(oldLeaves.GetValueOrDefault(p)), SyncTree.Show(newLeaves.GetValueOrDefault(p)), Locked: true)));
         changes.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
         return new ImportPreview(errors.Count == 0 ? merged : null, changes, errors, warnings) { RetiredModels = retired, CustomModeWarnings = missing };
+    }
+
+    /// <summary>
+    /// Vertrag Nachtrag V8: Ein Import darf die Freischaltung mitbringen; schaltet er sie ein, warnt die Vorschau eigens
+    /// (nicht nur als Feldänderung). Gilt für Import und Provisioning (beide über <see cref="Merge"/>).
+    /// </summary>
+    private static List<CustomModeWarning> UnlockWarning(WhisperLoomSettings current, WhisperLoomSettings merged, List<string> warnings)
+    {
+        if (current.Refine.PromptEnabled || !merged.Refine.PromptEnabled)
+        {
+            return [];
+        }
+        const string text = "Dieser Import schaltet ‚Nach Anweisung‘ frei.";
+        warnings.Add(text);
+        return [new CustomModeWarning(CustomModeWarningKind.UnlockEnabled, "", text)];
     }
 
     /// <summary>

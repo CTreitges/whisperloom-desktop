@@ -1199,5 +1199,6 @@
   "Fix_SyncModeChanged": "Geänderter eigener Modus „{0}“: {1}",
   "Fix_SyncModeNotActivated": "Modus „{0}“ ist in der Datei neu oder geändert und wird nicht aktiviert; die bisherige Wahl bleibt.",
   "Fix_SyncModeInstructionChanged": "Anweisung des aktiven Modus „{0}“ wurde durch den Import geändert",
-  "Fix_SyncModeActiveMissing": "Eigener Modus „{0}“ fehlt in den Einstellungen; es gilt kein eigener Modus."
+  "Fix_SyncModeActiveMissing": "Eigener Modus „{0}“ fehlt in den Einstellungen; es gilt kein eigener Modus.",
+  "Fix_SyncUnlockEnabled": "Achtung: Dieser Import schaltet ‚Nach Anweisung‘ frei."
 }
