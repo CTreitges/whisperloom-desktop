@@ -43,7 +43,10 @@ public static class ModeSlots
     /// unter IT-Sperre der Stufe, ohne Ausnahme (Vertrag Nachtrag V7).
     /// </summary>
     public static bool IsLocked(RefineSettings refine, string key) =>
-        !CustomModeRules.Unlocked(refine) && (ProKeys.Contains(key, StringComparer.OrdinalIgnoreCase) || IsCustom(key));
+        !CustomModeRules.Unlocked(refine) && (NeedsUnlock(key) || IsCustom(key));
+
+    /// <summary>Eingebaute Stufe aus der Freischaltliste (<see cref="ProKeys"/>), z. B. für die Einrichtung (FOLGE-IMPORT-V6 M3).</summary>
+    public static bool NeedsUnlock(string key) => ProKeys.Contains(key, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Sichtbarer Name: eingebaute über <c>Stage_&lt;key&gt;</c>, eigene über ihren Namen (leer → ID).</summary>
     public static string Label(RefineSettings refine, string key)
