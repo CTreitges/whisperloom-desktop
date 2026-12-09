@@ -19,7 +19,8 @@ public enum CustomModeWarningKind
     /// <summary>
     /// G1 (WD-FIXES): <c>refine.customActive</c> zeigt nach dem Zusammenführen auf einen Modus, den es nicht gibt; es gilt
     /// kein eigener Modus (statt die ganze Datei abzulehnen). <see cref="CustomModeWarning.Mode"/> ist der Name des entfernten
-    /// Modus (Vertrag Nachtrag V6), ohne Namen seine ID.
+    /// Modus (Vertrag Nachtrag V6), ohne Namen seine ID. Ebenso, wenn V2 den Modus der Datei nicht aktiviert und der bisher
+    /// aktive Modus aus der Datei fehlt (FOLGE-IMPORT-V6).
     /// </summary>
     ActiveMissing,
 
@@ -28,6 +29,12 @@ public enum CustomModeWarningKind
     /// eigene Modi) ein. Eigene, deutliche Warnung statt nur einer Feldänderung; <see cref="CustomModeWarning.Mode"/> ist leer.
     /// </summary>
     UnlockEnabled,
+
+    /// <summary>
+    /// Vertrag Nachtrag V9: Die Datei bringt ausdrücklich <c>refine.customActive: ""</c> mit und beendet so den aktiven eigenen
+    /// Modus, der in ihr noch vorkommt. <see cref="CustomModeWarning.Mode"/> ist sein Name (fehlt er, gilt <see cref="ActiveMissing"/>).
+    /// </summary>
+    ActiveEnded,
 }
 
 /// <summary>
@@ -80,7 +87,7 @@ internal static class ImportCustomModes
         var touched = changes.Select(c => c.Id).Where(id => id.Length > 0).ToHashSet(StringComparer.Ordinal);
         var names = changes.Where(c => c.Id.Length > 0).GroupBy(c => c.Id, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Last().Name, StringComparer.Ordinal);
-        var sink = new Warnings(warnings, modeWarnings ?? [], names);
+        var sink = new Warnings(warnings, modeWarnings ?? [], names, current.Refine);
         var remaining = fileModes.Select(m => KeyRoutes.Field(m, "id")).ToHashSet(StringComparer.Ordinal);
         var previous = current.Refine.CustomActive;
         // Bisherige Wahl, wenn es den Modus nach dem Import noch gibt; sonst keiner (der Validator verlangt eine vorhandene ID).
@@ -88,7 +95,8 @@ internal static class ImportCustomModes
 
         foreach (var refine in refines)
         {
-            Reset(refine, touched, previous, fallback, "refine.customActive", sink);
+            // Beendet der Rückfall den aktiven Modus, warnt SyncImport.Merge einmal für jeden Import (Nachtrag V9).
+            Reset(refine, touched, previous, fallback, "refine.customActive", sink, warnEnded: false);
         }
         // Wirksam nach dem Import: der Wert der Datei (letzte Schreibweise), sonst die bisherige Wahl.
         var active = refines.LastOrDefault(r => Last(r, ActiveField) is not null) is { } withActive ? KeyRoutes.Field(withActive, ActiveField) : previous;
@@ -98,7 +106,7 @@ internal static class ImportCustomModes
         foreach (var profile in (ImportProfiles.Profiles(incoming) ?? []).OfType<JsonObject>())
         {
             var was = oldProfiles.GetValueOrDefault(ImportProfiles.Identity(profile), "");
-            Reset(profile, touched, was, remaining.Contains(was) ? was : "", "desktop.profiles[].customActive", sink);
+            Reset(profile, touched, was, remaining.Contains(was) ? was : "", "desktop.profiles[].customActive", sink, warnEnded: true);
             WarnChangedActive(KeyRoutes.Field(profile, ActiveField), was, newInstruction, "desktop.profiles[].customActive", sink);
         }
         return changes;
@@ -116,24 +124,53 @@ internal static class ImportCustomModes
         }
     }
 
-    /// <summary>Setzt jede Schreibweise von <c>customActive</c> zurück, die auf einen berührten Modus zeigt und neu gewählt wäre.</summary>
-    private static void Reset(JsonObject section, HashSet<string> touched, string previous, string fallback, string path, Warnings warnings)
+    /// <summary>
+    /// Setzt jede Schreibweise von <c>customActive</c> zurück, die auf einen berührten Modus zeigt und neu gewählt wäre.
+    /// Beendet der Rückfall auf <c>""</c> dabei den bisher aktiven Modus (die Datei entfernt ihn), sagt die Warnung das
+    /// wie Nachtrag V6 mit dessen Namen — „die bisherige Wahl bleibt“ wäre falsch (FOLGE-IMPORT-V6). Mit
+    /// <paramref name="warnEnded"/> = false warnt hier keiner, weil der Aufrufer die Warnung an anderer Stelle einmal ausgibt.
+    /// </summary>
+    private static void Reset(JsonObject section, HashSet<string> touched, string previous, string fallback, string path, Warnings warnings,
+        bool warnEnded)
     {
         foreach (var key in section.Select(p => p.Key).Where(k => k.Equals(ActiveField, StringComparison.OrdinalIgnoreCase)).ToList())
         {
             var value = section[key] is JsonValue v && v.TryGetValue<string>(out var text) ? text : "";
-            if (touched.Contains(value) && value != previous)
+            if (!touched.Contains(value) || value == previous)
             {
-                section[key] = fallback;
-                warnings.Add(CustomModeWarningKind.NotActivated, warnings.NameOf(value),
-                    $"{path}: Modus „{value}“ ist in der Datei neu oder geändert und wird nicht aktiviert; die bisherige Wahl bleibt.");
+                continue;
             }
+            section[key] = fallback;
+            if (fallback != previous)
+            {
+                if (warnEnded)
+                {
+                    var removed = RemovedName(warnings.Current, previous);
+                    warnings.Add(CustomModeWarningKind.ActiveMissing, removed, $"{path}: {ActiveMissingText(removed)}");
+                }
+                continue;
+            }
+            warnings.Add(CustomModeWarningKind.NotActivated, warnings.NameOf(value),
+                $"{path}: Modus „{value}“ ist in der Datei neu oder geändert und wird nicht aktiviert; die bisherige Wahl bleibt.");
         }
     }
 
+    /// <summary>Vertrag Nachtrag V6: Klartext der Warnung, wenn der aktive Modus wegfällt und kein eigener Modus gilt.</summary>
+    internal static string ActiveMissingText(string mode) => $"Eigener Modus „{mode}“ ist nicht vorhanden; es gilt kein eigener Modus.";
+
+    /// <summary>Vertrag Nachtrag V9: Klartext, wenn <c>customActive: ""</c> der Datei den aktiven, weiter vorhandenen Modus beendet.</summary>
+    internal static string ActiveEndedText(string mode) => $"Dieser Import beendet den eigenen Modus „{mode}“; es gilt kein eigener Modus.";
+
+    /// <summary>Anzeigename des bisher aktiven Modus <paramref name="id"/> aus dem Stand vor dem Import, ohne Namen seine ID.</summary>
+    internal static string RemovedName(RefineSettings current, string id) =>
+        SyncImport.ShownId(CustomModeRules.Find(current, id) is { Name: var name } && name.Trim().Length > 0 ? name.Trim() : id);
+
     /// <summary>Schreibt jede Warnung als Klartext (CLI) und als Daten (Oberfläche).</summary>
-    private sealed class Warnings(List<string> texts, List<CustomModeWarning> data, Dictionary<string, string> names)
+    private sealed class Warnings(List<string> texts, List<CustomModeWarning> data, Dictionary<string, string> names, RefineSettings current)
     {
+        /// <summary>Stand vor dem Import (Namen entfernter Modi).</summary>
+        public RefineSettings Current => current;
+
         public string NameOf(string id) => names.TryGetValue(id, out var name) && name.Length > 0 ? name : id;
 
         public void Add(CustomModeWarningKind kind, string mode, string text)

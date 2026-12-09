@@ -103,6 +103,7 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
         {
             CustomModeWarningKind.NotActivated => "Fix_SyncModeNotActivated",
             CustomModeWarningKind.ActiveMissing => "Fix_SyncModeActiveMissing",
+            CustomModeWarningKind.ActiveEnded => "Folge_SyncModeActiveEnded", // Vertrag Nachtrag V9
             CustomModeWarningKind.UnlockEnabled => "Fix_SyncUnlockEnabled",
             _ => "Fix_SyncModeInstructionChanged",
         }, w.Mode)));

@@ -1225,5 +1225,6 @@
   "Folge_SyncSaveFailed": "Nicht importiert: Die Einstellungsdatei ließ sich nicht schreiben. Es wurde nichts geändert. Prüfe, ob der Datenordner beschreibbar ist, und importiere die Datei erneut.",
   "Folge_SyncSaveFailedKeysDropped": "Nicht importiert: Die Einstellungsdatei ließ sich nicht schreiben. Die Einstellungen sind unverändert, aber diese Keys sind schon gelöscht: {0}. Prüfe, ob der Datenordner beschreibbar ist, und importiere die Datei erneut. Gib die Keys danach unter „Verbindungen“ neu ein, wenn du dem Ziel vertraust.",
   "Fix_SyncFieldCase": "Die Datei enthält einen Feldnamen in zweiter Schreibweise (nur Groß-/Kleinschreibung anders, z. B. „CustomModes“ neben „customModes“). So eine Datei kann Schutzregeln umgehen; es wurde nichts übernommen. Wähle eine mit „Exportieren“ erzeugte Datei.",
-  "Fix_SyncFieldDot": "Die Datei enthält einen Feldnamen mit Punkt (z. B. „output.pressEnter“ als eigenes Feld). So ein Name kann Zeilen der Vorschau verdecken; es wurde nichts übernommen. Wähle eine mit „Exportieren“ erzeugte Datei."
+  "Fix_SyncFieldDot": "Die Datei enthält einen Feldnamen mit Punkt (z. B. „output.pressEnter“ als eigenes Feld). So ein Name kann Zeilen der Vorschau verdecken; es wurde nichts übernommen. Wähle eine mit „Exportieren“ erzeugte Datei.",
+  "Folge_SyncModeActiveEnded": "Dieser Import beendet den eigenen Modus „{0}“; es gilt kein eigener Modus."
 }
