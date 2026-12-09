@@ -119,7 +119,19 @@ public static class HelpCatalog
         ["privacy"] = new("privacy", "history.enabled"),
     };
 
+    /// <summary>
+    /// Zusätzliche Zeilen am Ende eines Abschnittstexts (eigene Schlüssel statt Änderung am <c>_Body</c>, Sammeldateien nur additiv).
+    /// FOLGE-PRIVACY-HINTS P2: Win+V-Verlauf und Cloud-Abgleich unter „Datenschutz“.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string[]> BodyAddenda = new Dictionary<string, string[]>
+    {
+        ["privacy"] = ["Folge_Help_privacy_Clipboard"],
+    };
+
     public static HelpTopic? Find(string id) => Topics.FirstOrDefault(t => t.Id == id);
+
+    /// <summary>Schlüssel der Zusatz-Zeilen eines Abschnitts (<see cref="BodyAddenda"/>); leer = keine.</summary>
+    public static IReadOnlyList<string> AddendaFor(string topic) => BodyAddenda.TryGetValue(topic, out var keys) ? keys : [];
 
     /// <summary>Ziel von „Einstellung öffnen“ für den Abschnitt; null = Abschnitt ohne Knopf.</summary>
     public static HelpSetting? SettingFor(string? topic) =>

@@ -20,6 +20,9 @@
                  AutomationProperties.HelpText="{Binding [Company_ServerHint], Source={x:Static l:Loc.Instance}}" />
         <TextBlock x:Name="ServerError" Text="{Binding ServerError}" IsVisible="{Binding ServerError.Length}" Classes="caption" Foreground="{DynamicResource Loom.Error}"
                    TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+        <!-- FOLGE-PRIVACY-HINTS P1: http:// zu einem anderen Rechner (nicht Loopback) geht unverschlüsselt durchs Netz; nur Hinweis. -->
+        <ds:HintRow x:Name="ServerHttpWarning" Kind="Warning" TextKey="Folge_Company_HttpWarning" IsVisible="{Binding ServerIsUnencrypted}"
+                    AutomationProperties.LiveSetting="Polite" />
       </StackPanel>
       <StackPanel Spacing="{DynamicResource Loom.Space.1}">
         <TextBlock Text="{Binding [Company_Code], Source={x:Static l:Loc.Instance}}" FontWeight="SemiBold" TextWrapping="Wrap" />

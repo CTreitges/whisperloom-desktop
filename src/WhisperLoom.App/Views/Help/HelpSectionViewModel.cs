@@ -95,7 +95,8 @@ public sealed partial class HelpSectionViewModel : ObservableObject, IDisposable
 
     public string? Illustration => Topic?.Illustration;
 
-    public IReadOnlyList<HelpLine> Lines => Topic is null ? [] : Parse(Loc.Instance[Topic.BodyKey]);
+    public IReadOnlyList<HelpLine> Lines => Topic is null ? []
+        : Parse(string.Join('\n', [Loc.Instance[Topic.BodyKey], .. HelpCatalog.AddendaFor(Topic.Id).Select(k => Loc.Instance[k])]));
 
     public IReadOnlyList<HelpShotView> Shots =>
     [
