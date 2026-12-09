@@ -62,6 +62,12 @@ public sealed class DesktopSettings
     /// <summary>App-Profile (WLD-P5b): Stufe, Ausgabemodus und Enter je Zielprogramm; Reihenfolge = Vorrang unter gleich genauen.</summary>
     public List<Features.Profiles.AppProfile> Profiles { get; set; } = [];
 
+    /// <summary>
+    /// Zuletzt gesehene Version der Einstiegs-Tour (WD-TOUR, <c>Views.Tour.TourCatalog.Version</c>); 0 = nie gesehen
+    /// (auch: Datei einer älteren Version ohne das Feld). Steht im Abschnitt <c>desktop</c>, den Android nur durchreicht.
+    /// </summary>
+    public int TourSeenVersion { get; set; }
+
     /// <summary>Unbekannte Felder (neuere Version, Sync von Android) bleiben beim Speichern erhalten.</summary>
     [System.Text.Json.Serialization.JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; set; }

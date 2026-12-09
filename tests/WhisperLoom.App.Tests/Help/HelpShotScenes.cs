@@ -4,7 +4,9 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using WhisperLoom.App.Design;
+using WhisperLoom.App.Platform.Windows.Overlay;
 using WhisperLoom.App.Features.History;
 using WhisperLoom.App.Features.Selection;
 using WhisperLoom.App.Localization;
@@ -40,19 +42,25 @@ internal static class HelpShotScenes
         var parts = shot.Scene.Split(':');
         return parts[0] switch
         {
-            "settings" => await SettingsAsync(parts[1], parts.Length > 2 ? parts[2] : null, lang, theme, shot.Height > 0 ? shot.Height : 640),
-            "setup" => Setup(theme),
-            "stage" => await StageAsync(lang, theme, parts.Length > 1 && parts[1] == "error"),
+            "settings" => await SettingsAsync(parts[1], parts.Length > 2 ? parts[2] : null, lang, theme, shot.Height > 0 ? shot.Height : 640, shot.ScrollTo),
+            "setup" => parts.Length > 1 && parts[1] == "done" ? await SetupDoneAsync(theme) : Setup(theme),
+            "overlay" => Overlay(theme, picker: parts.Length > 1 && parts[1] == "stages"),
+            "stage" => await StageAsync(lang, theme, parts.Length > 1 && parts[1] == "error", app: parts.Length > 1 && parts[1] == "app"),
             "picker" => Picker(theme),
             "history" => await HistoryAsync(lang, theme),
             _ => throw new InvalidOperationException($"Unbekannte Szene: {shot.Scene}"),
         };
     }
 
-    private static async Task<HelpScene> SettingsAsync(string page, string? variant, string lang, ThemeVariant theme, int height)
+    private static async Task<HelpScene> SettingsAsync(string page, string? variant, string lang, ThemeVariant theme, int height, string? scrollTo)
     {
         ManagementRig? rig = page == "company" ? new ManagementRig(new WhisperLoomSettings { Language = lang }, uiThread: true) : null;
         var f = rig?.F ?? new ControllerFixture(page is "connections" ? LocalDemo(lang) : new WhisperLoomSettings { Language = lang, Engine = "online" });
+        if (variant is "unlocked" or "custom")
+        {
+            // WD-TOUR: „Prompt“ eingeschaltet (Plätze ohne „gesperrt“), für „custom“ dazu zwei Beispiel-Modi.
+            TourModes(f.Controller.Settings.Refine, lang, custom: variant == "custom");
+        }
         if (variant == "managed")
         {
             Managed(f);
@@ -92,7 +100,82 @@ internal static class HelpShotScenes
         }
         Dispatcher.UIThread.RunJobs();
         SettingsShellViewModel.LastPage = "dictation";
-        return new HelpScene(window, window.FindControl<ContentControl>("PageHost")!, (IDisposable?)rig ?? f, CropToContent: true);
+        var host = window.FindControl<ContentControl>("PageHost")!;
+        if (scrollTo is not null)
+        {
+            ScrollTo(window, host, scrollTo);
+        }
+        return new HelpScene(window, host, (IDisposable?)rig ?? f, CropToContent: true);
+    }
+
+    /// <summary>WD-TOUR: rollt die Seite, bis das Ziel (Schreibweise wie eine Markierung) knapp unter dem oberen Rand steht.</summary>
+    private static void ScrollTo(Window window, Control root, string marker)
+    {
+        HelpShotRenderer.Settle(window);
+        var target = HelpShotRenderer.Find(root, marker);
+        var scroll = target.FindAncestorOfType<ScrollViewer>() ?? throw new InvalidOperationException($"{marker}: nicht in einem rollenden Bereich");
+        var y = target.TranslatePoint(default, (Visual)scroll.Content!)!.Value.Y;
+        scroll.Offset = new Vector(0, Math.Max(0, y - 12));
+        HelpShotRenderer.Settle(window);
+    }
+
+    /// <summary>Freigeschaltete Modi und (für „Eigene Modi“) zwei Beispiele; keine echten Anweisungen von Nutzern.</summary>
+    private static void TourModes(RefineSettings refine, string lang, bool custom)
+    {
+        refine.PromptEnabled = true;
+        if (!custom)
+        {
+            return;
+        }
+        var de = lang == "de";
+        refine.CustomModes.Add(new CustomMode
+        {
+            Id = "ticket",
+            Name = de ? "Als Stichpunkte fürs Ticket" : "As bullet points for the ticket",
+            Instruction = de ? "Fasse den Text als kurze Stichpunkte für ein Ticket zusammen." : "Summarize the text as short bullet points for a ticket.",
+        });
+        refine.CustomModes.Add(new CustomMode
+        {
+            Id = "mail",
+            Name = de ? "Freundliche E-Mail" : "Friendly email",
+            Instruction = de ? "Schreibe daraus eine freundliche, kurze E-Mail." : "Turn this into a friendly, short email.",
+        });
+        refine.CustomActive = "ticket";
+    }
+
+    /// <summary>WD-TOUR T-1: Abschlussseite der Einrichtung, nur die Karte „Alles bereit“ mit dem Tray-Hinweis.</summary>
+    private static async Task<HelpScene> SetupDoneAsync(ThemeVariant theme)
+    {
+        var s = new SetupFixture(recordHotkey: () => Task.FromResult<string?>("Ctrl+Win"));
+        s.Secrets.Values[SecretNames.Stt] = "test-key-not-real-62";
+        await s.Settings.LoadKeysAsync();
+        var window = new SetupWindow(s.Vm) { Width = 880, Height = 820, RequestedThemeVariant = theme };
+        window.Show();
+        while (s.Vm.Current != SetupStep.Done)
+        {
+            s.Vm.Next();
+        }
+        Dispatcher.UIThread.RunJobs();
+        return new HelpScene(window, window.FindControl<Border>("DonePanel")!, s);
+    }
+
+    /// <summary>WD-TOUR T-3 bis T-5: Overlay während der Aufnahme, auf Wunsch mit offenem Modus-Wähler (Plätze wie zur Laufzeit).</summary>
+    private static HelpScene Overlay(ThemeVariant theme, bool picker)
+    {
+        var refine = new RefineSettings { Stage = "polish", PromptEnabled = true };
+        var vm = new OverlayViewModel(() => { }, () => { }, () => { })
+        {
+            Stage = Loc.Instance["Stage_polish"],
+            Elapsed = TimeSpan.FromSeconds(14),
+            Level = 0.55,
+            State = OverlayState.Recording,
+            StagePicker = new StagePickerViewModel(ModeSlots.Dictation(refine), "polish", ModeSlots.Customs(refine)),
+            IsStagePickerOpen = picker,
+        };
+        // Das Overlay ist durchsichtig; für das Bild liegt der Hintergrund der Variante darunter (wie UxStage.OnBackdrop).
+        var window = new OverlayWindow(vm) { Background = (IBrush)Application.Current!.FindResource(theme, "Loom.Background")!, RequestedThemeVariant = theme };
+        window.Show();
+        return new HelpScene(window, (Control)window.Content!, null);
     }
 
     /// <summary>Firma mit festen Erkennungs-Zeilen und einer Vorgabe (wie SettingsScreenshotTest).</summary>
@@ -133,15 +216,17 @@ internal static class HelpShotScenes
         return new HelpScene(window, (Control)window.Content!, rig);
     }
 
-    private static async Task<HelpScene> StageAsync(string lang, ThemeVariant theme, bool error)
+    /// <param name="app">WD-TOUR T-10: Bühne wie in der App, mit dem Knopf „Einstellungen“ neben „Hilfe“.</param>
+    private static async Task<HelpScene> StageAsync(string lang, ThemeVariant theme, bool error, bool app = false)
     {
         var f = new ControllerFixture(new WhisperLoomSettings { Language = lang, Refine = new RefineSettings { Stage = "polish" } });
         f.Pipeline.RawText = lang == "de"
             ? "ähm also das meeting ist am donnerstag um zehn und bitte bringt die zahlen mit"
             : "um so the meeting is on thursday at ten and please bring the numbers";
-        var vm = new StageViewModel(f.Controller);
+        var vm = app ? new StageViewModel(f.Controller, () => { }, () => { }) : new StageViewModel(f.Controller);
         // Die Bühne ist immer dunkel (Beamer); hell würde nur Steuerelemente der Vorlage umfärben.
-        var window = new StageWindow(vm) { Width = 900, Height = 440, RequestedThemeVariant = ThemeVariant.Dark };
+        // Mit „Einstellungen“ braucht der Kopf mehr Breite, sonst ragt der Modus-Knopf rechts über den Aufnahmebereich.
+        var window = new StageWindow(vm) { Width = app ? 1040 : 900, Height = 440, RequestedThemeVariant = ThemeVariant.Dark };
         window.Show();
         if (error)
         {

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:WhisperLoom.App.ViewModels.Settings"
              xmlns:avm="using:WhisperLoom.App.ViewModels"
+             xmlns:tour="using:WhisperLoom.App.Views.Tour"
              xmlns:ds="using:WhisperLoom.App.Design"
              xmlns:l="using:WhisperLoom.App.Localization"
              x:Class="WhisperLoom.App.Views.Settings.SystemPage"
@@ -91,6 +92,16 @@
       <!-- WD-MENU: Gruppe „Einführung“ (vorher „Einrichtung“); „Tour ansehen“ ergänzt WD-TOUR. -->
       <ds:SettingsGroup x:Name="IntroGroup" TitleKey="Nav_G_Intro">
         <StackPanel>
+          <!-- WD-TOUR (R-13): die Tour ist hier wiederzufinden. -->
+          <ds:SettingRow TitleKey="Tour_RowTitle" DescriptionKey="Tour_RowDesc">
+            <tour:TourButton x:Name="OpenTourButton" Classes="secondary"
+                             AutomationProperties.Name="{Binding [Tour_RowButton], Source={x:Static l:Loc.Instance}}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+                <ds:LoomIcon Data="{DynamicResource Loom.Icon.Presentation}" Width="16" Height="16" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding [Tour_RowButton], Source={x:Static l:Loc.Instance}}" />
+              </StackPanel>
+            </tour:TourButton>
+          </ds:SettingRow>
           <ds:SettingRow TitleKey="Setup_RowTitle" DescriptionKey="Setup_RowDesc">
             <Button x:Name="OpenSetupButton" Classes="secondary" Command="{Binding OpenSetupCommand}"
                     AutomationProperties.Name="{Binding [Setup_Start], Source={x:Static l:Loc.Instance}}">

@@ -124,10 +124,8 @@ public sealed class HelpButtonTest : IDisposable
         // R-2: sieht aus wie ein Knopf (Rahmen), nicht wie ein wählbarer Seiteneintrag.
         Assert.Contains("secondary", help.Classes);
         Assert.DoesNotContain("sideNav", help.Classes);
-        // Platz für „Tour ansehen“ (WD-TOUR) ist vorbereitet, aber leer und unsichtbar.
-        var tourSlot = window.FindControl<ContentControl>("TourNavSlot")!;
-        Assert.Null(tourSlot.Content);
-        Assert.False(tourSlot.IsVisible);
+        // Der Platz neben „Hilfe“ trägt seit WD-TOUR den Knopf „Tour“ (geprüft in TourButtonTest).
+        Assert.True(window.FindControl<ContentControl>("TourNavSlot")!.IsVisible);
 
         SettingsUi.Show(window, "modes");
         ModesUiKit.Click(window, help);

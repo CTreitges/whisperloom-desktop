@@ -130,6 +130,15 @@ public sealed class HelpCatalogTest
                 }
             }
         }
+        // Die Bilder der Einstiegs-Tour (WD-TOUR) liegen im selben Ordner, gehören aber zu keinem Hilfe-Abschnitt (TourWindowTest).
+        foreach (var shot in HelpShots.LoadTour())
+        {
+            foreach (var lang in Loc.Languages)
+            {
+                expected.Add(HelpShot.AssetPath(shot.Name, lang, "light"));
+                expected.Add(HelpShot.AssetPath(shot.Name, lang, "dark"));
+            }
+        }
         // Übrige Screenshots (Eintrag entfernt, Datei geblieben) fallen ebenso auf.
         var present = AssetLoader.GetAssets(new Uri("avares://WhisperLoom/Assets/Help/screens/"), null)
             .Select(u => u.ToString()).Where(u => u.EndsWith(".png", StringComparison.Ordinal)).ToList();

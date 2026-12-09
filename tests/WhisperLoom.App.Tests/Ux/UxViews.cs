@@ -74,6 +74,8 @@ internal static class UxViews
         new("history-empty", "Verlauf", "Views/HistoryWindow.axaml", t => UxWindowScenes.History(t, empty: true)),
         new("help-overview", "Hilfe", "Views/Help/HelpWindow.axaml", t => UxWindowScenes.Help(t, topic: null)),
         new("help-section", "Hilfe", "Views/Help/HelpWindow.axaml", t => UxWindowScenes.Help(t, topic: "selection")),
+        new("tour", "Tour", "Views/Tour/TourWindow.axaml", t => UxWindowScenes.Tour(t, offer: false)),
+        new("tour-offer", "Tour", "Views/Tour/TourWindow.axaml", t => UxWindowScenes.Tour(t, offer: true)),
         new("stage-recording", "Bühne", "Views/StageWindow.axaml", t => UxWindowScenes.Stage(t, result: false)),
         new("stage-result", "Bühne", "Views/StageWindow.axaml", t => UxWindowScenes.Stage(t, result: true)),
         new("versions", "Updates", "Views/Updates/VersionListWindow.axaml", UxWindowScenes.Versions),

@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:h="using:WhisperLoom.App.Views.Help"
+        xmlns:tour="using:WhisperLoom.App.Views.Tour"
         xmlns:ds="using:WhisperLoom.App.Design"
         xmlns:l="using:WhisperLoom.App.Localization"
         x:Class="WhisperLoom.App.Views.Help.HelpWindow"
@@ -167,7 +168,20 @@
                 </ItemsControl>
                 <TextBlock Classes="caption" Text="{Binding [Help_Short_Where], Source={x:Static l:Loc.Instance}}" TextWrapping="Wrap" />
                 <!-- Platz für „Tour starten“ (R-9): WD-TOUR setzt den Knopf hier ein; bis dahin leer und unsichtbar. -->
-                <ContentControl x:Name="TourStartSlot" IsVisible="{Binding $self.Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <ContentControl x:Name="TourStartSlot" IsVisible="{Binding $self.Content, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <!-- WD-TOUR: „Tour starten“ öffnet die Einstiegs-Tour. -->
+                  <WrapPanel ItemSpacing="12" LineSpacing="8">
+                    <tour:TourButton x:Name="TourStartButton" Classes="secondary"
+                                     AutomationProperties.Name="{Binding [Tour_Start], Source={x:Static l:Loc.Instance}}"
+                                     AutomationProperties.HelpText="{Binding [Tour_Start_Hint], Source={x:Static l:Loc.Instance}}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+                        <ds:LoomIcon Data="{DynamicResource Loom.Icon.Presentation}" Width="16" Height="16" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding [Tour_Start], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </tour:TourButton>
+                    <TextBlock Classes="caption" Text="{Binding [Tour_Start_Hint], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  </WrapPanel>
+                </ContentControl>
               </StackPanel>
             </Border>
             <TextBlock Classes="heading" Text="{Binding [Help_TasksTitle], Source={x:Static l:Loc.Instance}}" />

@@ -60,10 +60,10 @@ public sealed class HelpButtonContentTest : IDisposable
         Assert.Contains("Ctrl+Alt+Space", texts);
         Assert.Contains("aus", texts);
         Assert.Contains(Loc.Instance["Help_Short_Next"], texts);
-        // Platz für „Tour starten“ vorbereitet, aber leer (WD-TOUR verdrahtet ihn).
+        // Der Platz in der Karte trägt seit WD-TOUR „Tour starten“ (Klick geprüft in TourButtonTest).
         var slot = window.GetVisualDescendants().OfType<ContentControl>().Single(c => c.Name == "TourStartSlot");
-        Assert.Null(slot.Content);
-        Assert.False(slot.IsVisible);
+        Assert.True(slot.IsEffectivelyVisible);
+        Assert.True(card.IsVisualAncestorOf(slot));
 
         // Die Karte steht über „Was willst du tun?“; die neuen Aufgaben führen zu „Modi“.
         var tasks = window.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "TaskList");

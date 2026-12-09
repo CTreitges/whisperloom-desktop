@@ -14,13 +14,20 @@ namespace WhisperLoom.App.Tests.Help;
 /// <summary>
 /// Nimmt den Bereich einer Szene auf und zeichnet die Markierungen aus <c>screens.json</c> ein: Rahmen in Akzentfarbe um das
 /// Ziel und eine Ziffer (1, 2, …) oben links, in der Reihenfolge der Liste. Ziele: <c>path:&lt;Einstellung&gt;</c> (Zeile) oder
-/// <c>name:&lt;Name&gt;</c> (Steuerelement, auch aus Vorlagen). Höhe: bis zum Ende des Inhalts, höchstens die Fensterhöhe.
+/// <c>name:&lt;Name&gt;</c> (Steuerelement, auch aus Vorlagen) oder <c>text:&lt;Schlüssel&gt;</c> (Textzeile); Zusätze <c>@top</c>, <c>@pad</c>. Höhe: bis zum Ende des Inhalts, höchstens die Fensterhöhe.
 /// Doku: docs.avaloniaui.net/docs/reference/controls/rendertargetbitmap (abgerufen 2026-11-01).
 /// </summary>
 internal static class HelpShotRenderer
 {
-    /// <summary>Ziffer über dem Rahmen statt links daneben (Zusatz „@top“, z. B. bei Knöpfen nebeneinander).</summary>
+    /// <summary>Ziffer über dem Rahmen statt links daneben (Zusatz „@top“, z. B. bei Knöpfen nebeneinander); ohne Platz darüber darunter.</summary>
     public static bool OnTop(string marker) => marker.EndsWith("@top", StringComparison.Ordinal);
+
+    /// <summary>Rahmen mit Luft um das Ziel statt knapp innerhalb (Zusatz „@pad“, für bloßen Text ohne eigenen Rand; WD-TOUR).</summary>
+    public static bool Padded(string marker) => marker.Contains("@pad", StringComparison.Ordinal);
+
+    /// <summary>Der gezeichnete Rahmen einer Markierung: Ziel-Rechteck knapp innen bzw. mit Luft, auf das Bild begrenzt.</summary>
+    public static Rect Frame(Rect target, string marker, Size image) =>
+        (Padded(marker) ? target.Inflate(new Thickness(6, 4)) : target.Deflate(1.5)).Intersect(new Rect(image).Deflate(2));
 
     public static Control Find(Control root, string marker)
     {
@@ -81,10 +88,13 @@ internal static class HelpShotRenderer
             {
                 // Rahmen knapp innerhalb des Ziels, damit benachbarte Zeilen getrennt bleiben; Ziffer links außen neben dem
                 // Rahmen (verdeckt keinen Inhalt), ohne Platz dort auf der Ecke.
-                var r = rects[i].Deflate(1.5).Intersect(new Rect(size).Deflate(2));
+                var r = Frame(rects[i], markers[i], size);
                 ctx.DrawRectangle(null, pen, r, 6, 6);
                 var center = OnTop(markers[i]) && r.Y >= 26
                     ? new Point(r.X + r.Width / 2, r.Y - 14)
+                    : OnTop(markers[i]) && r.Bottom + 26 <= size.Height
+                    // Kein Platz darüber (Kopfzeile am oberen Rand): darunter statt links über dem Nachbarn (WD-TOUR T-10).
+                    ? new Point(r.X + r.Width / 2, r.Bottom + 14)
                     : r.X >= 26
                     ? new Point(r.X - 14, r.Y + Math.Min(r.Height / 2, 20))
                     : new Point(Math.Max(r.X, 12), Math.Max(r.Y, 12));

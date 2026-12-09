@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:WhisperLoom.App.ViewModels.Settings"
         xmlns:vs="using:WhisperLoom.App.Views.Settings"
+        xmlns:tour="using:WhisperLoom.App.Views.Tour"
         xmlns:ds="using:WhisperLoom.App.Design"
         xmlns:l="using:WhisperLoom.App.Localization"
         x:Class="WhisperLoom.App.Views.SettingsWindow"
@@ -74,7 +75,17 @@
             </StackPanel>
           </Button>
           <ContentControl x:Name="TourNavSlot" Grid.Column="1" Margin="8,0,0,0"
-                          IsVisible="{Binding $self.Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                          IsVisible="{Binding $self.Content, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <!-- WD-TOUR: „Tour“ neben „Hilfe“, öffnet die Einstiegs-Tour. -->
+            <tour:TourButton x:Name="TourNavButton" Classes="secondary"
+                             AutomationProperties.Name="{Binding [Tour_Button_Name], Source={x:Static l:Loc.Instance}}"
+                             ToolTip.Tip="{Binding [Tour_Button_Tip], Source={x:Static l:Loc.Instance}}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+                <ds:LoomIcon Data="{DynamicResource Loom.Icon.Presentation}" Width="20" Height="20" VerticalAlignment="Center" Foreground="{DynamicResource Loom.Accent}" />
+                <TextBlock Text="{Binding [Tour_Button], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" />
+              </StackPanel>
+            </tour:TourButton>
+          </ContentControl>
         </Grid>
         <Border DockPanel.Dock="Top" Classes="accountGap" Margin="12,8,12,8" />
 

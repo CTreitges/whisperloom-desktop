@@ -30,6 +30,7 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private SetupWindow? _setupWindow;
     private Views.Help.HelpHost? _help;
+    private Views.Tour.TourHost? _tour;
     private Views.Updates.VersionListWindow? _versionsWindow;
     private VelopackUpdateClient? _updateClient;
     private IDisposable? _input;
@@ -59,6 +60,9 @@ public partial class App : Application
         Views.Help.HelpLauncher.Handler = OpenHelp;
         Views.Help.HelpLauncher.SettingsHandler = OpenSetting;
         Views.Help.HelpLauncher.Install();
+        // Einstiegs-Tour (WD-TOUR): Tour-Knöpfe in Einstellungen, Hilfe-Übersicht, Abschlussseite und System › Einführung.
+        var tour = _tour = new Views.Tour.TourHost(_host.Controller);
+        Views.Tour.TourLauncher.Handler = () => tour.Open();
         _host.Log.Event("app.start", ("pid", Environment.ProcessId), ("secretStore", _host.Secrets.Kind.Replace(' ', '-')));
 
         _server = new IpcServer(new InstanceEndpoint(options.DataDir), (request, _) =>
@@ -80,10 +84,18 @@ public partial class App : Application
         {
             Open("setup");
         }
-        else if (_tray is null)
+        else
         {
-            // Ohne Tray bliebe die App unsichtbar: Bühnenansicht zeigen.
-            Open("stage");
+            if (_tray is null)
+            {
+                // Ohne Tray bliebe die App unsichtbar: Bühnenansicht zeigen.
+                Open("stage");
+            }
+            // Bestehende Nutzer nach einem Update: einmal „Neu: Tour ansehen?“; nie im Testbetrieb (wie die Einrichtung).
+            if (options.TestAudio is null && options.OutputFile is null)
+            {
+                tour.OfferOnStart(new SetupState(options.DataDir));
+            }
         }
     }
 
@@ -310,7 +322,8 @@ public partial class App : Application
                     var recorder = CreateTestRecorder(host);
                     SetupViewModel? current = null;
                     // Die Arbeitskopie wird nach einer Firmen-Freigabe neu aufgebaut: Mikrofon immer aus der aktuellen lesen.
-                    var setup = new SetupViewModel(settings, new SetupState(host.Options.DataDir), Autostart.ForCurrentOs(),
+                    var state = new SetupState(host.Options.DataDir);
+                    var setup = new SetupViewModel(settings, state, Autostart.ForCurrentOs(),
                         new MicLevelTest(recorder, () => (current?.Settings ?? settings).Microphone.Value), RecordHotkey,
                         OperatingSystem.IsWindows(), ToggleCommand(), host.Manager);
                     current = setup;
@@ -320,6 +333,8 @@ public partial class App : Application
                         _setupWindow = null;
                         (recorder as IDisposable)?.Dispose();
                     };
+                    // WD-TOUR: Nach der ersten Einrichtung startet die Tour.
+                    _tour?.AfterSetup(_setupWindow, state);
                     _ = settings.LoadKeysAsync();
                 }
                 if (host.PendingJoin is { } link && _setupWindow.DataContext is SetupViewModel wizard)
