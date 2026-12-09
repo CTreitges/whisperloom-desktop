@@ -196,7 +196,7 @@ public sealed class HistoryTextsTest : IDisposable
         // dass Windows ohne Kürzel danach den Linux-Satz („Desktop-Kürzel“) bekam.
         Loc.Instance.SetLanguage("de");
         var on = new Services.DesktopSettings { HotkeyHold = "Ctrl+Win", HotkeyToggle = "Ctrl+Space" };
-        Assert.Equal(["Ctrl+Win", "Ctrl+Space"], HistoryActions.StartKeysFor(on, windows: true));
+        Assert.Equal(["Strg+Win", "Strg+Leertaste"], HistoryActions.StartKeysFor(on, windows: true)); // R-22
         Assert.Null(HistoryActions.StartKeysFor(on, windows: false));
         on.HotkeysEnabled = false;
         var noKeys = HistoryActions.StartKeysFor(on, windows: true);

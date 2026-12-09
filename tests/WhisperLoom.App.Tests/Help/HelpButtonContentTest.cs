@@ -55,9 +55,9 @@ public sealed class HelpButtonContentTest : IDisposable
         Assert.Contains("Kurz erklärt", texts);
         HelpButtonTest.Snap(window, "WD-HELP-einstieg.png");
         // Eingestellte Werte statt Standard; Markierung ohne Kürzel = „aus“.
-        Assert.Contains("Ctrl+Shift", texts);
-        Assert.Contains("Ctrl+Space", texts);
-        Assert.Contains("Ctrl+Alt+Space", texts);
+        Assert.Contains("Strg+Umschalt", texts); // R-22: Tastenkappen in der Sprache der Oberfläche
+        Assert.Contains("Strg+Leertaste", texts);
+        Assert.Contains("Strg+Alt+Leertaste", texts);
         Assert.Contains("aus", texts);
         Assert.Contains(Loc.Instance["Help_Short_Next"], texts);
         // Der Platz in der Karte trägt seit WD-TOUR „Tour starten“ (Klick geprüft in TourButtonTest).
