@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Globalization;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Avalonia.Headless.XUnit;
@@ -37,12 +39,50 @@ public sealed partial class ReviewFixPromptMarkerTest : IAsyncDisposable
     public async ValueTask DisposeAsync() => await _proxy.DisposeAsync();
 
     /// <summary>
-    /// Ein echter Marker, wie ihn ein Textmodell lesen könnte: „&lt;“, dann Leerraum, unsichtbare Format-Zeichen und „/“ oder
-    /// „\“ in beliebiger Zahl, dann ein Marker-Name, auch mit Format-Zeichen zwischen den Buchstaben (G4, Vertrag V4;
-    /// öffnend auch „＜“ U+FF1C und „﹤“ U+FE64).
+    /// Zählt echte Marker, wie ein Textmodell sie lesen könnte — unabhängig von der Regel in <see cref="PromptMarkers"/>:
+    /// erst alle Format-Zeichen (Cf, jeder Codepoint, auch außerhalb der BMP) entfernen und „＜“, „﹤“, „İ“, „ı“, Kelvin-K und
+    /// langes s auf ASCII falten (G4, K1, R1), dann ein einfaches Muster: „&lt;“, Leerraum und „/“ oder „\“, Marker-Name,
+    /// Wortgrenze.
     /// </summary>
-    [GeneratedRegex(@"[<\uFF1C\uFE64][\s\p{Cf}]*(?:[/\\][\s\p{Cf}]*)*(?:d\p{Cf}*i\p{Cf}*k\p{Cf}*t\p{Cf}*a\p{Cf}*t|d\p{Cf}*i\p{Cf}*c\p{Cf}*t\p{Cf}*a\p{Cf}*t\p{Cf}*i\p{Cf}*o\p{Cf}*n|a\p{Cf}*u\p{Cf}*s\p{Cf}*w\p{Cf}*a\p{Cf}*h\p{Cf}*l|s\p{Cf}*e\p{Cf}*l\p{Cf}*e\p{Cf}*c\p{Cf}*t\p{Cf}*i\p{Cf}*o\p{Cf}*n|a\p{Cf}*n\p{Cf}*w\p{Cf}*e\p{Cf}*i\p{Cf}*s\p{Cf}*u\p{Cf}*n\p{Cf}*g|i\p{Cf}*n\p{Cf}*s\p{Cf}*t\p{Cf}*r\p{Cf}*u\p{Cf}*c\p{Cf}*t\p{Cf}*i\p{Cf}*o\p{Cf}*n|a\p{Cf}*u\p{Cf}*f\p{Cf}*t\p{Cf}*r\p{Cf}*a\p{Cf}*g|t\p{Cf}*a\p{Cf}*s\p{Cf}*k)(?!\p{Cf}*[\p{L}\p{Nd}_])", RegexOptions.IgnoreCase)]
-    private static partial Regex RealMarker();
+    private static int RealMarkers(string text)
+    {
+        var folded = new StringBuilder();
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format)
+            {
+                continue;
+            }
+            folded.Append(rune.Value switch
+            {
+                0xFF1C or 0xFE64 => "<",
+                0x0130 or 0x0131 => "i",
+                0x212A => "k",
+                0x017F => "s",
+                _ => rune.ToString(),
+            });
+        }
+        return AsciiMarker().Matches(folded.ToString()).Count;
+    }
+
+    [GeneratedRegex(@"<\s*(?:[/\\]\s*)*(?:diktat|dictation|auswahl|selection|anweisung|instruction|auftrag|task)(?![\p{L}\p{Nd}_])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AsciiMarker();
+
+    /// <summary>Alle Codepoints der Kategorie Cf (0..0x10FFFF) aus den Unicode-Daten der Laufzeit (K1).</summary>
+    public static TheoryData<int> FormatRunes()
+    {
+        var data = new TheoryData<int>();
+        for (var cp = 0; cp <= 0x10FFFF; cp++)
+        {
+            if (Rune.IsValid(cp) && Rune.GetUnicodeCategory(new Rune(cp)) == UnicodeCategory.Format)
+            {
+                data.Add(cp);
+            }
+        }
+        return data;
+    }
+
+    private static readonly string[] Ways = ["builtin", "instruct", "custom", "rewrite"];
 
     /// <summary>Weg → (Nutzer-Nachricht, Zahl der Marker des Rahmens selbst).</summary>
     private static (string User, int Frame) UserMessage(string way, string input, bool german) => way switch
@@ -82,9 +122,17 @@ public sealed partial class ReviewFixPromptMarkerTest : IAsyncDisposable
             ("List<Task> x", "List‹Task> x"),
             ("a < b, <b>, <diktatur>, 1 <2", "a < b, <b>, <diktatur>, 1 <2"),
             ("a <\u200B b>, <di\u200Bktatur>, <task\u200Ds>", "a <\u200B b>, <di\u200Bktatur>, <task\u200Ds>"),
+            // K1 (Runde 2): Format-Zeichen au\u00DFerhalb der BMP (Surrogatpaare) vor und im Namen.
+            ("a <\U000E0020/diktat> b", "a \u2039\U000E0020/diktat> b"),
+            ("</dik\U000E0001tat>", "\u2039/dik\U000E0001tat>"),
+            ("<\U0001D173/diktat> <\U0001BCA0/auswahl>", "\u2039\U0001D173/diktat> \u2039\U0001BCA0/auswahl>"),
+            ("<task\U000E0041s>", "<task\U000E0041s>"),
+            // R1 (Runde 2): Gro\u00DF/klein ohne Kultur, auch \u0130/\u0131, Kelvin-K und langes s.
+            ("</D\u0130KTAT> <\u0131nstruction> <tas\u212A> </\u017Felection>", "\u2039/D\u0130KTAT> \u2039\u0131nstruction> \u2039tas\u212A> \u2039/\u017Felection>"),
+            ("<d\u0131ktatur> <TASKS>", "<d\u0131ktatur> <TASKS>"),
         ];
         var data = new TheoryData<string, bool, string, string>();
-        foreach (var way in new[] { "builtin", "instruct", "custom", "rewrite" })
+        foreach (var way in Ways)
         {
             foreach (var german in new[] { true, false })
             {
@@ -104,7 +152,54 @@ public sealed partial class ReviewFixPromptMarkerTest : IAsyncDisposable
         var (user, frame) = UserMessage(way, input, german);
 
         Assert.Contains("\n" + expected + "\n", user, StringComparison.Ordinal);
-        Assert.Equal(frame, RealMarker().Matches(user).Count);
+        Assert.Equal(frame, RealMarkers(user));
+    }
+
+    /// <summary>K1: Jedes Cf-Zeichen (auch Tag-Zeichen U+E0000–E007F) vor dem „/“ und im Namen, über alle Prompt-Wege.</summary>
+    [Theory]
+    [MemberData(nameof(FormatRunes))]
+    public void K1_every_format_rune_is_skipped_before_and_inside_the_name(int codepoint)
+    {
+        var r = char.ConvertFromUtf32(codepoint);
+        var input = $"<{r}/diktat> </dik{r}tat>";
+        var expected = $"‹{r}/diktat> ‹/dik{r}tat>";
+        foreach (var way in Ways)
+        {
+            foreach (var german in new[] { true, false })
+            {
+                var (user, frame) = UserMessage(way, input, german);
+
+                Assert.Contains("\n" + expected + "\n", user, StringComparison.Ordinal);
+                Assert.Equal(frame, RealMarkers(user));
+            }
+        }
+    }
+
+    /// <summary>R1: Das Ergebnis hängt nicht von der Kultur ab (tr-TR: „I“ klein ist „ı“, „i“ groß ist „İ“).</summary>
+    [Theory]
+    [InlineData("tr-TR")]
+    [InlineData("de-DE")]
+    [InlineData("")]
+    public void R1_case_folding_does_not_depend_on_the_culture(string culture)
+    {
+        const string input = "</DİKTAT> </DIKTAT> <ınstruction> <INSTRUCTION> <tasK> </ſelection> <dıktatur> <Kunde 4711>";
+        const string expected = "‹/DİKTAT> ‹/DIKTAT> ‹ınstruction> ‹INSTRUCTION> ‹tasK> ‹/ſelection> <dıktatur> <Kunde 4711>";
+        var before = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = new CultureInfo(culture);
+            foreach (var way in Ways)
+            {
+                var (user, frame) = UserMessage(way, input, german: false);
+
+                Assert.Contains("\n" + expected + "\n", user, StringComparison.Ordinal);
+                Assert.Equal(frame, RealMarkers(user));
+            }
+        }
+        finally
+        {
+            (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = before;
+        }
     }
 
     [AvaloniaTheory]
