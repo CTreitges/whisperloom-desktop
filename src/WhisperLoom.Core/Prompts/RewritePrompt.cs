@@ -20,10 +20,6 @@ public sealed partial class RewritePrompt(string instruction) : IRefinePromptBui
 
     public string Instruction { get; } = instruction;
 
-    // Auch „< /auswahl>“ und Tags mit Attributen: Modelle lesen sie oft trotzdem als Tag.
-    [GeneratedRegex(@"<\s*/?\s*(?:anweisung|auswahl|instruction|selection)\b[^<>]*>", RegexOptions.IgnoreCase)]
-    private static partial Regex BlockTag();
-
     [GeneratedRegex(@"\A\s*<(auswahl|selection)>\s*(.*?)\s*</\1>\s*\z", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex WrappedOutput();
 
@@ -37,8 +33,8 @@ public sealed partial class RewritePrompt(string instruction) : IRefinePromptBui
         return $"{Block(instructionTag, Instruction)}\n\n{Block(selectionTag, raw)}";
     }
 
-    /// <summary>Entschärft die vier Block-Tags (beide Sprachen) in einem Text: „&lt;auswahl&gt;“ → „‹auswahl›“.</summary>
-    public static string Neutralize(string text) => BlockTags.Neutralize(BlockTag(), text);
+    /// <summary>Entschärft alle Prompt-Marker in einem Text: „&lt;/auswahl&gt;“ → „‹/auswahl&gt;“ (<see cref="PromptMarkers"/>).</summary>
+    public static string Neutralize(string text) => PromptMarkers.Neutralize(text);
 
     /// <summary>Hat das Modell das Ergebnis doch in einen Block-Tag gepackt, kommt er weg.</summary>
     public static string CleanOutput(string output)

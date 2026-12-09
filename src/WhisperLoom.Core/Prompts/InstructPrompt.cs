@@ -23,9 +23,6 @@ public static partial class InstructPrompt
     public const string DictationTagDe = "diktat";
     public const string DictationTagEn = "dictation";
 
-    [GeneratedRegex(@"<\s*/?\s*(?:anweisung|instruction|auftrag|task|diktat|dictation)\b[^<>]*>", RegexOptions.IgnoreCase)]
-    private static partial Regex BlockTag();
-
     /// <summary>System-Prompt und Nutzer-Nachricht für <see cref="RefineMode.Instruct"/> (mit oder ohne eigenen Modus).</summary>
     public static (string System, string User) Messages(string raw, bool german, Refinement refinement)
     {
@@ -43,8 +40,8 @@ public static partial class InstructPrompt
         return (system, Block(dictationTag, raw));
     }
 
-    /// <summary>Entschärft die Block-Tags beider Sprachen: „&lt;diktat&gt;“ → „‹diktat›“.</summary>
-    public static string Neutralize(string text) => BlockTags.Neutralize(BlockTag(), text);
+    /// <summary>Entschärft alle Prompt-Marker: „&lt;diktat&gt;“ → „‹diktat&gt;“ (<see cref="PromptMarkers"/>).</summary>
+    public static string Neutralize(string text) => PromptMarkers.Neutralize(text);
 
     private static string Block(string tag, string text) => $"<{tag}>\n{Neutralize(text)}\n</{tag}>";
 }
