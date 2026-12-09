@@ -17,7 +17,7 @@ namespace WhisperLoom.App.Platform.Windows.Input;
 public sealed partial class InputFlow
 {
     /// <summary>Schlüssel des Wähler-Eintrags „Nach Anweisung umschreiben …“.</summary>
-    public const string InstructionKey = "instruction";
+    public const string InstructionKey = ModeSlots.RewriteKey;
 
     /// <summary>Nach dieser Zeit ohne Wahl schließt der Wähler von selbst.</summary>
     public static readonly TimeSpan PickerTimeout = TimeSpan.FromSeconds(60);
@@ -218,9 +218,9 @@ public sealed partial class InputFlow
         // Platz „Nach Anweisung“ (WD-MODES-UI) ist auf einer Markierung das Umschreiben nach gesprochener Anweisung.
         if (key is InstructionKey or "instruct")
         {
-            // Freischaltung wie im Wähler (ModeSlots.IsLocked): sonst ginge die CLI (`process-selection --stage instruct`) am
-            // gesperrten Platz vorbei (EXTRA-CLI-IMPORT). Das alte „Umschreiben …“ unter IT-Sperre (InstructionKey) bleibt frei.
-            if (ModeSlots.IsLocked(_controller.Settings.Refine, key))
+            // Freischaltung über die eine Liste in ModeSlots: sonst ginge die CLI (`process-selection --stage instruct|instruction`)
+            // am gesperrten Platz vorbei (EXTRA-CLI-IMPORT). Unter IT-Sperre bleibt „Umschreiben …“ (InstructionKey) wie bisher frei.
+            if (ModeSlots.IsLocked(_controller.Settings.Refine, key, _controller.StageLocked))
             {
                 _selection = "";
                 Toast("Nav_ModesLockedHint");

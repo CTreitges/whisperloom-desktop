@@ -100,6 +100,10 @@ public sealed class ExtraCliImportCliTest : IDisposable
             var locked = await RunCliAsync(host, "process-selection", "--stage", stage);
             Assert.Equal(("stage-unavailable", false), (locked.Message, locked.Ok));
         }
+        // Vierter Fall (review-1): „Umschreiben …“ (InstructionKey) schickt wie „instruct“ Text plus Anweisung ans Modell.
+        var instruction = await RunCliAsync(host, "process-selection", "--stage", InputFlow.InstructionKey);
+        Assert.Equal(("mode-locked", false), (instruction.Message, instruction.Ok));
+        Assert.Equal(DictationState.Idle, host.Controller.State);
         Assert.Empty(_rewriter.Calls);
     }
 }
