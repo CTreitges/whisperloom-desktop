@@ -49,7 +49,7 @@ public sealed class ModesUiPickerTest
         using var _f = f;
         ModesUiKit.Click(window, ModesUiKit.Option(window, "custom"));
         Assert.Equal("m1", f.Store.Load().Refine.CustomActive);
-        Assert.Equal("Stufe: Modus 1", ((StageViewModel)window.DataContext!).StageChipText);
+        Assert.Equal("Modus: Modus 1", ((StageViewModel)window.DataContext!).StageChipText);
         // Erneuter Tipp: der Wähler blieb offen, „Eigene: Modus 1“ schaltet zum nächsten.
         Assert.True(ModesUiKit.Named<Design.StagePicker>(window, "StagePickerView").IsEffectivelyVisible);
         ModesUiKit.Click(window, ModesUiKit.Option(window, "custom"));

@@ -112,13 +112,13 @@ public sealed class ProfilesListTest
         Assert.Equal("WindowsTerminal.exe · übernimmt alles von allgemein", row.Summary);
 
         row.Stage = vm.Stages.Single(c => c.Value == "prompt");
-        Assert.Equal("WindowsTerminal.exe · Stufe Prompt", row.Summary);
+        Assert.Equal("WindowsTerminal.exe · Modus Prompt", row.Summary);
 
         row.InsertMode = vm.InsertModes.Single(c => c.Value == "type");
         row.PressEnter = true;
         row.ShowFloatingButton = false;
         row.Enabled = false;
-        Assert.Equal("Inaktiv · WindowsTerminal.exe · Stufe Prompt · Ausgabe Direkt tippen · Enter drücken · ohne schwebenden Knopf", row.Summary);
+        Assert.Equal("Inaktiv · WindowsTerminal.exe · Modus Prompt · Ausgabe Direkt tippen · Enter drücken · ohne schwebenden Knopf", row.Summary);
 
         row.Enabled = true;
         row.Stage = vm.Stages[0];
@@ -152,7 +152,7 @@ public sealed class ProfilesListTest
         var vm = Make(new AppProfile { Process = "outlook" });
         var only = Assert.Single(vm.Suggestions);
         Assert.Equal("WindowsTerminal.exe", only.Process);
-        Assert.Equal("Vorschlag für Terminal: WindowsTerminal.exe, Stufe Prompt", only.Text);
+        Assert.Equal("Vorschlag für Terminal: WindowsTerminal.exe, Modus Prompt", only.Text);
         Assert.Equal("Terminal-Profil anlegen", only.ActionText);
 
         only.AddCommand.Execute(null);

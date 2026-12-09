@@ -41,7 +41,7 @@ public sealed class OverlayFamilyTest
         Assert.True(vm.ShowDiscard);
         Assert.False(vm.ShowRetry);
         Assert.False(vm.ShowSkip);
-        Assert.Equal("Stufe: Glätten", vm.StageText);
+        Assert.Equal("Modus: Glätten", vm.StageText);
         Assert.Equal("WhisperLoom – Diktat: Aufnahme läuft", vm.AccessibleName);
         Assert.Equal(Loc.Instance["Overlay_KeysNoStage"], vm.KeysTemplate);
         Assert.Equal(["Enter", "Rücktaste"], vm.Keys);
@@ -140,7 +140,7 @@ public sealed class OverlayFamilyTest
         var changed = new List<string?>();
         vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
         Loc.Instance.SetLanguage("en");
-        Assert.Equal("Stage: Glätten", vm.StageText);
+        Assert.Equal("Mode: Glätten", vm.StageText);
         Assert.Contains(nameof(OverlayViewModel.StateText), changed);
         Assert.Contains(nameof(OverlayViewModel.Keys), changed);
         Loc.Instance.SetLanguage("de");

@@ -103,7 +103,7 @@ public sealed class ModesUiRoutesTest
         Enumerable.Range(0, 5).ToList().ForEach(_ => f.Controller.NextMode());
         var window = new Views.StageWindow(new StageViewModel(f.Controller)) { Width = 1000, Height = 300 };
         window.Show();
-        Assert.Equal("Stufe: Modus 1", ((StageViewModel)window.DataContext!).StageChipText);
+        Assert.Equal("Modus: Modus 1", ((StageViewModel)window.DataContext!).StageChipText);
         ModesUiKit.Shot(window, "hotkey-naechster-modus");
         window.Close();
     }
