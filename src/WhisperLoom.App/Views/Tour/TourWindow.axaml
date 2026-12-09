@@ -1,0 +1,148 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:t="using:WhisperLoom.App.Views.Tour"
+        xmlns:h="using:WhisperLoom.App.Views.Help"
+        xmlns:ds="using:WhisperLoom.App.Design"
+        xmlns:l="using:WhisperLoom.App.Localization"
+        x:Class="WhisperLoom.App.Views.Tour.TourWindow"
+        x:DataType="t:TourViewModel"
+        Classes="loom"
+        Title="{Binding [Tour_WindowTitle], Source={x:Static l:Loc.Instance}}"
+        Icon="/Assets/whisperloom.ico"
+        Width="1000" Height="720" MinWidth="720" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
+  <!--
+    Einstiegs-Tour (WD-TOUR, Storyboard des Reviews): links die Schritte in Kapiteln (wie die Themen der Hilfe), rechts
+    „Schritt x von n“, Titel, das Bild aus der Hilfe-Pipeline mit nummerierten Markierungen, ein bis zwei Sätze und je Ziffer
+    eine Zeile; unten „Tour überspringen“ (Textknopf), „Zurück“ und „Weiter“ bzw. „Fertig“. Nach einem Update steht davor die
+    Frage „Neu: Tour ansehen?“. Tasten: → / Enter weiter, ← zurück, Esc schließt. Textkante wie Einrichtung und Hilfe (x 41).
+  -->
+  <Window.Styles>
+    <Style Selector="TextBlock.body">
+      <Setter Property="FontSize" Value="{DynamicResource Loom.Font.Body}" />
+      <Setter Property="Foreground" Value="{DynamicResource Loom.Text}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.number">
+      <Setter Property="Width" Value="22" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="CornerRadius" Value="11" />
+      <Setter Property="Background" Value="{DynamicResource Loom.Accent}" />
+    </Style>
+    <Style Selector="Border.number TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Loom.OnAccent}" />
+      <Setter Property="FontSize" Value="{DynamicResource Loom.Font.Caption}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </Window.Styles>
+
+  <Panel>
+    <!-- Angebot nach einem Update: eine Frage, zwei Antworten. -->
+    <ScrollViewer x:Name="OfferPanel" IsVisible="{Binding IsOffer}" HorizontalScrollBarVisibility="Disabled"
+                  Background="{DynamicResource Loom.Background}">
+      <StackPanel MaxWidth="560" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Loom.Space.4}">
+        <TextBlock x:Name="OfferTitle" Text="{Binding [Tour_Offer_Title], Source={x:Static l:Loc.Instance}}"
+                   FontSize="{DynamicResource Loom.Font.WindowTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Loom.Text}"
+                   TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
+        <TextBlock x:Name="OfferText" Classes="body" Text="{Binding OfferText}" />
+        <WrapPanel ItemSpacing="16" LineSpacing="8">
+          <Button x:Name="OfferStartButton" Classes="accent" Command="{Binding StartCommand}"
+                  Content="{Binding [Tour_Offer_Start], Source={x:Static l:Loc.Instance}}" />
+          <Button x:Name="OfferSkipButton" Classes="secondary" Command="{Binding CloseCommand}"
+                  Content="{Binding [Tour_Offer_Skip], Source={x:Static l:Loc.Instance}}" />
+        </WrapPanel>
+        <TextBlock x:Name="OfferWhere" Classes="caption" Text="{Binding [Tour_Offer_Where], Source={x:Static l:Loc.Instance}}" TextWrapping="Wrap" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <Grid x:Name="StepsPanel" ColumnDefinitions="248,*" IsVisible="{Binding ShowSteps}">
+      <!-- Schrittliste: frei anwählbar, das Kapitel steht über seinem ersten Schritt. -->
+      <Border Grid.Column="0" Background="{DynamicResource Loom.Sidebar}" BorderBrush="{DynamicResource Loom.CardEdge}" BorderThickness="0,0,1,0">
+        <ListBox x:Name="StepList" Classes="sidebar" Margin="0,12,0,0" ItemsSource="{Binding StepItems}" SelectedIndex="{Binding Index}"
+                 AutomationProperties.Name="{Binding [Tour_StepsName], Source={x:Static l:Loc.Instance}}">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem" x:DataType="t:TourStepItem">
+              <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="t:TourStepItem">
+              <StackPanel>
+                <TextBlock Classes="section" Text="{Binding ChapterTitle}" IsVisible="{Binding ChapterTitle, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Border Classes="sideItem">
+                  <Grid ColumnDefinitions="20,*" ColumnSpacing="{DynamicResource Loom.Space.3}">
+                    <TextBlock Text="{Binding NumberText}" HorizontalAlignment="Center" VerticalAlignment="Top" />
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
+      <DockPanel Grid.Column="1" Background="{DynamicResource Loom.Background}">
+        <StackPanel DockPanel.Dock="Top" Margin="41,20,24,0" Spacing="2">
+          <TextBlock x:Name="ProgressText" Text="{Binding Progress}" Classes="caption" />
+          <TextBlock x:Name="StepTitle" Text="{Binding Title}" FontSize="{DynamicResource Loom.Font.PageTitle}" FontWeight="SemiBold"
+                     Foreground="{DynamicResource Loom.Text}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="1"
+                     AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Loom.Separator}" BorderThickness="0,1,0,0" Padding="24,12">
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <Button x:Name="SkipButton" Classes="text" Margin="17,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                    Content="{Binding [Tour_Skip], Source={x:Static l:Loc.Instance}}" Command="{Binding CloseCommand}" IsVisible="{Binding ShowNext}" />
+            <Button x:Name="BackButton" Grid.Column="1" Classes="secondary" Margin="0,0,8,0" Command="{Binding BackCommand}" IsVisible="{Binding CanBack}"
+                    AutomationProperties.Name="{Binding [Tour_Back], Source={x:Static l:Loc.Instance}}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+                <ds:LoomIcon Data="{DynamicResource Loom.Icon.Back}" Width="16" Height="16" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding [Tour_Back], Source={x:Static l:Loc.Instance}}" />
+              </StackPanel>
+            </Button>
+            <Button x:Name="NextButton" Grid.Column="2" Classes="accent" Command="{Binding NextCommand}" IsVisible="{Binding ShowNext}"
+                    AutomationProperties.Name="{Binding [Tour_Next], Source={x:Static l:Loc.Instance}}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+                <TextBlock Text="{Binding [Tour_Next], Source={x:Static l:Loc.Instance}}" />
+                <ds:LoomIcon Data="{DynamicResource Loom.Icon.Forward}" Width="16" Height="16" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button x:Name="FinishButton" Grid.Column="2" Classes="accent" Command="{Binding CloseCommand}" IsVisible="{Binding IsLast}"
+                    AutomationProperties.Name="{Binding [Tour_Finish], Source={x:Static l:Loc.Instance}}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+                <ds:LoomIcon Data="{DynamicResource Loom.Icon.Check}" Width="16" Height="16" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding [Tour_Finish], Source={x:Static l:Loc.Instance}}" />
+              </StackPanel>
+            </Button>
+          </Grid>
+        </Border>
+
+        <ScrollViewer x:Name="StepContent" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="24,16,24,20" Spacing="{DynamicResource Loom.Space.3}">
+            <!-- Bild aus der Hilfe-Pipeline (Sprache und hell/dunkel wie das Fenster), Markierungen aus dem echten Layout. -->
+            <Border Classes="card" Padding="12" HorizontalAlignment="Left">
+              <h:HelpScreenshot x:Name="StepImage" Shot="{Binding Shot}" Stretch="Uniform" MaxHeight="400" HorizontalAlignment="Left"
+                                AutomationProperties.Name="{Binding Title}" />
+            </Border>
+            <TextBlock x:Name="StepText" Classes="body" Text="{Binding Text}" Margin="17,0,0,0" MaxWidth="660" HorizontalAlignment="Left" />
+            <ItemsControl x:Name="LegendList" ItemsSource="{Binding Legend}" Margin="17,0,0,0"
+                          AutomationProperties.Name="{Binding [Tour_Legend], Source={x:Static l:Loc.Instance}}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="h:HelpLegend">
+                  <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+                    <Border Classes="number" VerticalAlignment="Top"><TextBlock Text="{Binding Number}" /></Border>
+                    <TextBlock Grid.Column="1" Classes="body" Text="{Binding Text}" Margin="10,1,0,0" MaxWidth="630" HorizontalAlignment="Left" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="MoreButton" Classes="text" Margin="17,0,0,0" HorizontalAlignment="Left" Command="{Binding MoreCommand}"
+                    Content="{Binding [Tour_More], Source={x:Static l:Loc.Instance}}" />
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Grid>
+  </Panel>
+</Window>

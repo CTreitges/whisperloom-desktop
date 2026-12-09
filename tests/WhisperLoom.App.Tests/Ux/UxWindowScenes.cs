@@ -112,6 +112,16 @@ internal static class UxWindowScenes
         return Task.FromResult(new UxScene(window, window, null));
     }
 
+    /// <summary>Einstiegs-Tour (WD-TOUR): erster Schritt bzw. das Angebot „Neu: Tour ansehen?“ nach einem Update.</summary>
+    public static Task<UxScene> Tour(ThemeVariant theme, bool offer)
+    {
+        var vm = new Views.Tour.TourViewModel(offer ? Views.Tour.TourMode.Offer : Views.Tour.TourMode.Full, windows: true);
+        var window = new Views.Tour.TourWindow(vm) { RequestedThemeVariant = theme };
+        window.Show();
+        UxStage.FitHeight(window);
+        return Task.FromResult(new UxScene(window, window, null));
+    }
+
     /// <summary>Bühne (folgt dem System, UX-3): Aufnahme läuft bzw. Ergebnis da.</summary>
     public static async Task<UxScene> Stage(ThemeVariant theme, bool result)
     {
