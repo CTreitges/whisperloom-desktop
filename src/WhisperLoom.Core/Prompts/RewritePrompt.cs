@@ -38,7 +38,7 @@ public sealed partial class RewritePrompt(string instruction) : IRefinePromptBui
     }
 
     /// <summary>Entschärft die vier Block-Tags (beide Sprachen) in einem Text: „&lt;auswahl&gt;“ → „‹auswahl›“.</summary>
-    public static string Neutralize(string text) => BlockTag().Replace(text, m => "‹" + m.Value[1..^1] + "›");
+    public static string Neutralize(string text) => BlockTags.Neutralize(BlockTag(), text);
 
     /// <summary>Hat das Modell das Ergebnis doch in einen Block-Tag gepackt, kommt er weg.</summary>
     public static string CleanOutput(string output)

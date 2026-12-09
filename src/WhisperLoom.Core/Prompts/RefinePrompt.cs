@@ -11,7 +11,7 @@ namespace WhisperLoom.Core.Prompts;
 /// zusammengesetzt — Stufentext, ggf. Kurz-Zusatz, Schlussformel. Nur portieren, nicht verbessern;
 /// Abweichungen nur über <c>docs/parity-exceptions.md</c>.
 /// </summary>
-public sealed class RefinePrompt : IRefinePromptBuilder
+public sealed partial class RefinePrompt : IRefinePromptBuilder
 {
     /// <summary>
     /// Unter so vielen Wörtern bleibt der Prompt Fließtext und die Zusammenfassung das bereinigte Diktat
@@ -23,6 +23,10 @@ public sealed class RefinePrompt : IRefinePromptBuilder
     private const string TagEn = "dictation";
 
     private static readonly Regex Whitespace = new(TextPatterns.Ws + "+");
+
+    /// <summary>Block-Markierung des Diktats in beiden Sprachen, auch „&lt; / DIKTAT &gt;“.</summary>
+    [GeneratedRegex(@"<\s*/?\s*(?:diktat|dictation)\b[^<>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex BlockTag();
 
     public string Build(RefineMode mode, bool german, bool smartFillers, bool paragraphs = true, bool isShort = false)
     {
@@ -62,12 +66,13 @@ public sealed class RefinePrompt : IRefinePromptBuilder
 
     /// <summary>
     /// Was als Nutzer-Nachricht rausgeht: das Diktat zwischen Markierungen. Es ist oft selbst eine Frage oder
-    /// Bitte — ohne klare Grenze beantwortet das Modell sie, statt sie zu bearbeiten (Spotlighting).
+    /// Bitte — ohne klare Grenze beantwortet das Modell sie, statt sie zu bearbeiten (Spotlighting). Marker im Text
+    /// selbst werden entschärft, sonst bräche ein „&lt;/diktat&gt;“ aus dem Rahmen aus (WD-FIXES X-1).
     /// </summary>
     public string UserText(string raw, bool german)
     {
         var tag = german ? TagDe : TagEn;
-        return $"<{tag}>\n{raw}\n</{tag}>";
+        return $"<{tag}>\n{BlockTags.Neutralize(BlockTag(), raw)}\n</{tag}>";
     }
 
     public static int WordCount(string text) => Whitespace.Split(text).Count(w => w.Length > 0);

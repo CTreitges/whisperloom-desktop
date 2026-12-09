@@ -44,7 +44,7 @@ public static partial class InstructPrompt
     }
 
     /// <summary>Entschärft die Block-Tags beider Sprachen: „&lt;diktat&gt;“ → „‹diktat›“.</summary>
-    public static string Neutralize(string text) => BlockTag().Replace(text, m => "‹" + m.Value[1..^1] + "›");
+    public static string Neutralize(string text) => BlockTags.Neutralize(BlockTag(), text);
 
     private static string Block(string tag, string text) => $"<{tag}>\n{Neutralize(text)}\n</{tag}>";
 }
