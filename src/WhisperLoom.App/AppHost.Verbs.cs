@@ -14,7 +14,7 @@ public sealed partial class AppHost
         var ok = true;
         switch (verb)
         {
-            case "toggle": message = await Controller.ToggleAsync(); break;
+            case "toggle": message = (FinishInstruction is { } finish ? await finish() : null) ?? await Controller.ToggleAsync(); break;
             case "start": message = Controller.Start(); break;
             case "stop": message = await Controller.StopAsync(); break;
             case "cancel": message = Controller.Cancel(); break;

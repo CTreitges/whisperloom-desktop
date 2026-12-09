@@ -22,8 +22,15 @@ public static class ModeSlots
     /// <summary>Höchstens so viele eigene Modi direkt im Tray-Untermenü, danach „Alle Modi …“ (R-17).</summary>
     public const int TrayCustomLimit = 9;
 
-    /// <summary>Eingebaute Modi, die nur freigeschaltet wählbar sind (wie „Prompt“).</summary>
-    private static readonly string[] ProKeys = ["prompt", "instruct"];
+    /// <summary>Markierung: „Nach Anweisung umschreiben …“ (Wähler unter IT-Sperre, CLI <c>process-selection --stage</c>).</summary>
+    public const string RewriteKey = "instruction";
+
+    /// <summary>
+    /// Freischaltpflichtig (eine Liste für alle Wege: Wähler, Tray, CLI, Profil): „Prompt“, „Nach Anweisung“ und das Umschreiben
+    /// nach Anweisung auf einer Markierung (<see cref="RewriteKey"/>) — es schickt wie „Nach Anweisung“ Text plus Anweisung ans
+    /// Modell (EXTRA-CLI-IMPORT). Groß/klein egal, damit keine Schreibweise an der Liste vorbeigeht.
+    /// </summary>
+    private static readonly string[] ProKeys = ["prompt", "instruct", RewriteKey];
 
     /// <summary>Wählbare eingebaute Stufen: die bisherigen (<see cref="RefineModes.SettingsFor"/>) und, freigeschaltet, „Nach Anweisung“.</summary>
     public static IReadOnlyList<RefineMode> Stages(RefineSettings refine) =>
@@ -31,9 +38,12 @@ public static class ModeSlots
 
     public static bool IsCustom(string key) => key == OwnKey || CustomModeRules.CustomIdOf(key) is not null;
 
-    /// <summary>Gesperrt: „Prompt“, „Nach Anweisung“ und eigene Modi, solange sie nicht freigeschaltet sind.</summary>
+    /// <summary>
+    /// Gesperrt: freischaltpflichtige Modi (<see cref="ProKeys"/>) und eigene Modi, solange sie nicht freigeschaltet sind — auch
+    /// unter IT-Sperre der Stufe, ohne Ausnahme (Vertrag Nachtrag V7).
+    /// </summary>
     public static bool IsLocked(RefineSettings refine, string key) =>
-        !CustomModeRules.Unlocked(refine) && (ProKeys.Contains(key) || IsCustom(key));
+        !CustomModeRules.Unlocked(refine) && (ProKeys.Contains(key, StringComparer.OrdinalIgnoreCase) || IsCustom(key));
 
     /// <summary>Sichtbarer Name: eingebaute über <c>Stage_&lt;key&gt;</c>, eigene über ihren Namen (leer → ID).</summary>
     public static string Label(RefineSettings refine, string key)

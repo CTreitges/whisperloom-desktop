@@ -49,6 +49,8 @@ public partial class VersionListWindow : Window
         }
     }
 
+    private void OnHelp(object? sender, RoutedEventArgs e) => Help.HelpLauncher.Open(Help.HelpLauncher.TopicFor(this));
+
     private async void OnInstall(object? sender, RoutedEventArgs e)
     {
         if (DataContext is VersionListViewModel vm && (sender as Control)?.DataContext is VersionRow row)

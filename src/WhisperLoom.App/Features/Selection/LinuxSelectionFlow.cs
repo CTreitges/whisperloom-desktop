@@ -9,8 +9,9 @@ namespace WhisperLoom.App.Features.Selection;
 /// <summary>
 /// „Markierung verarbeiten“ unter Linux (W2-SEL, Entscheidung Orchestrator): <c>WhisperLoom process-selection [--stage &lt;id&gt;]</c>
 /// über ein Kürzel der Desktop-Umgebung. Liest die Primärauswahl, zeigt den Stufen-Wähler als eigenes Fenster (ohne
-/// <c>--stage</c>) und legt das Ergebnis in die Zwischenablage (Hinweis „Kopiert – Strg+V“ kommt von der Ausgabe). Ein Einfügen ins
-/// Ziel gibt es unter Linux nicht, deshalb auch kein „Nach Anweisung umschreiben“.
+/// <c>--stage</c>) und legt das Ergebnis in die Zwischenablage (Hinweis „Kopiert – Strg+V“ kommt von der Ausgabe).
+/// „Nach Anweisung“ (EXTRA-UI-SMALL, U2) wie unter Windows: dieselben Einträge und Ziffern im Wähler; die Wahl startet die
+/// Aufnahme der Anweisung, der nächste <c>toggle</c> (<see cref="FinishInstructionAsync"/>) schreibt die Markierung danach um.
 /// </summary>
 internal sealed class LinuxSelectionFlow(
     DictationController controller,
@@ -18,7 +19,11 @@ internal sealed class LinuxSelectionFlow(
     Func<StagePickerViewModel, Task<string?>> pick,
     Action<string> notify)
 {
-    /// <returns>"done", "error", "empty", "no-tool", "cancelled", "busy", "stage-locked" oder "stage-unavailable".</returns>
+    /// <summary>Markierung, deren Anweisung gerade aufgenommen wird; null = kein Umschreiben offen.</summary>
+    private string? _rewrite;
+
+    /// <returns>"done", "error", "empty", "no-tool", "cancelled", "busy", "stage-locked", "stage-unavailable", "mode-locked" oder "instruction"
+    /// (Aufnahme der Anweisung läuft) bzw. ein Fehler-Code von <see cref="DictationController.Start"/>.</returns>
     public async Task<string> RunAsync(string? stage)
     {
         if (controller.State != DictationState.Idle)
@@ -44,15 +49,18 @@ internal sealed class LinuxSelectionFlow(
         }
         if (stage is null)
         {
-            // WD-MODES-UI: Plätze + „Eigene“ wie beim Diktat. „Nach Anweisung“ braucht eine gesprochene Anweisung, die es unter
-            // Linux für Markierungen nicht gibt: dieser Platz fehlt hier.
-            var picker = new StagePickerViewModel(controller.SelectionModes().Where(e => e.Key != "instruct"), controller.ActiveModeKey,
+            // WD-MODES-UI: Plätze + „Eigene“ wie beim Diktat; dieselben Einträge wie der Windows-Wähler (U2).
+            var picker = new StagePickerViewModel(controller.SelectionPickerModes(), controller.ActiveModeKey,
                 ModeSlots.Customs(controller.Settings.Refine));
             stage = await pick(picker);
             if (stage is null)
             {
                 return "cancelled";
             }
+        }
+        if (DictationController.IsInstruction(stage))
+        {
+            return StartInstruction(read.Text, stage);
         }
         string result;
         try
@@ -69,6 +77,51 @@ internal sealed class LinuxSelectionFlow(
             notify(Loc.Instance[controller.LastErrorKey ?? "Selection_Failed"]);
         }
         return result;
+    }
+
+    /// <summary>
+    /// Nächster <c>toggle</c> bei laufender Anweisung: Aufnahme beenden und die Markierung danach umschreiben (Ergebnis in die
+    /// Zwischenablage). null = kein Umschreiben offen (Aufnahme inzwischen verworfen oder beendet), der Aufrufer schaltet normal um.
+    /// </summary>
+    public async Task<string?> FinishInstructionAsync()
+    {
+        if (_rewrite is not { } selection)
+        {
+            return null;
+        }
+        _rewrite = null;
+        if (!controller.IsRecording)
+        {
+            return null;
+        }
+        var result = await controller.StopAndRewriteAsync(selection);
+        if (result == "error")
+        {
+            notify(Loc.Instance[controller.LastErrorKey ?? "Rewrite_Failed"]);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Umschreiben nach Anweisung nur freigeschaltet, auch unter IT-Sperre (Vertrag Nachtrag V7), über die eine Liste
+    /// <see cref="ModeSlots.IsLocked"/> wie unter Windows (<c>InputFlow.ChooseSelectionAsync</c>).
+    /// </summary>
+    private string StartInstruction(string selection, string key)
+    {
+        if (ModeSlots.IsLocked(controller.Settings.Refine, key))
+        {
+            notify(Loc.Instance["Nav_ModesLockedHint"]);
+            return "mode-locked";
+        }
+        var started = controller.Start();
+        if (started != "recording")
+        {
+            notify(Loc.Instance[controller.LastErrorKey ?? "Selection_Failed"]);
+            return started;
+        }
+        _rewrite = selection;
+        notify(Loc.Instance["Extra_Selection_SpeakInstruction"]);
+        return "instruction";
     }
 
     /// <summary>Wähler als eigenes kleines Fenster (Linux): Klick, ↑/↓, Tab, 1–9, Enter wählen, Esc bzw. Schließen bricht ab.</summary>

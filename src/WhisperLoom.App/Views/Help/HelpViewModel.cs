@@ -29,7 +29,7 @@ public sealed partial class HelpViewModel : ObservableObject, IDisposable
         }
         Overview = Sections[0];
         Overview.TaskList = [.. HelpCatalog.Tasks.Select(t => (t, Section(t.Topic)))];
-        Overview.ShortcutRows = (shortcuts ?? HelpShortcuts.Defaults).Rows;
+        SetShortcuts(shortcuts ?? HelpShortcuts.Defaults);
         UpdateGroupTitles();
         _selectedSection = Overview;
         Loc.Instance.PropertyChanged += OnLanguageChanged;
@@ -38,7 +38,7 @@ public sealed partial class HelpViewModel : ObservableObject, IDisposable
     public ObservableCollection<HelpSectionViewModel> Sections { get; } = [];
 
     /// <summary>Neue Tastenkürzel für „Kurz erklärt“ (X-6, WD-FIXES); die Karte zeigt sie sofort.</summary>
-    public void SetShortcuts(HelpShortcuts shortcuts) => Overview.SetShortcuts(shortcuts.Rows);
+    public void SetShortcuts(HelpShortcuts shortcuts) => Overview.SetShortcuts(shortcuts.Rows, shortcuts.WhereKey);
 
     public HelpSectionViewModel Overview { get; }
 

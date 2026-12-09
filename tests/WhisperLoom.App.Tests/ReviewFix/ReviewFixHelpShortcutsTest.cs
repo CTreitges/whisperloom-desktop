@@ -17,7 +17,8 @@ namespace WhisperLoom.App.Tests.ReviewFix;
 /// </summary>
 public sealed class ReviewFixHelpShortcutsTest
 {
-    private static HelpHost Host(WhisperLoomSettings settings) => HelpHost.ForSettings(() => settings);
+    // Windows-Karte (eingestellte Tasten); die Linux-Karte prüft ExtraUiSmallTest (U1).
+    private static HelpHost Host(WhisperLoomSettings settings) => HelpHost.ForSettings(() => settings, windows: true);
 
     private static List<string?> CardTexts(HelpWindow window)
     {

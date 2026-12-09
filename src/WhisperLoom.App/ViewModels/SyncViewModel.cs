@@ -96,6 +96,7 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
         {
             CustomModeWarningKind.NotActivated => "Fix_SyncModeNotActivated",
             CustomModeWarningKind.ActiveMissing => "Fix_SyncModeActiveMissing",
+            CustomModeWarningKind.UnlockEnabled => "Fix_SyncUnlockEnabled",
             _ => "Fix_SyncModeInstructionChanged",
         }, w.Mode)));
         lines.AddRange(preview.DroppedKeys.Select(d => d.EntryRemoved

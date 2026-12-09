@@ -1215,5 +1215,9 @@
   "Extra_Lang_nl": "Niederländisch",
   "Extra_Lang_pl": "Polnisch",
   "Extra_Lang_pt": "Portugiesisch",
-  "Extra_Lang_tr": "Türkisch"
+  "Extra_Lang_tr": "Türkisch",
+  "Fix_SyncUnlockEnabled": "Achtung: Dieser Import schaltet ‚Nach Anweisung‘ frei.",
+  "Extra_Short_WhereLinux": "Linux: Lege in deiner Desktop-Umgebung ein Kürzel auf den Befehl. Den vollständigen Befehl zum Kopieren zeigt Einstellungen › Diktat.",
+  "Extra_Selection_SpeakInstruction": "Sprich jetzt die Anweisung und drück dann dein Kürzel für „Diktat“ erneut. Das Ergebnis kommt in die Zwischenablage.",
+  "Extra_VersionList_HelpName": "Hilfe zu Updates (F1)"
 }

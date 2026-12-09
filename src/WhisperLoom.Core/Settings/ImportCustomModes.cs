@@ -18,9 +18,16 @@ public enum CustomModeWarningKind
 
     /// <summary>
     /// G1 (WD-FIXES): <c>refine.customActive</c> zeigt nach dem Zusammenführen auf einen Modus, den es nicht gibt; es gilt
-    /// kein eigener Modus (statt die ganze Datei abzulehnen). <see cref="CustomModeWarning.Mode"/> ist dann die ID.
+    /// kein eigener Modus (statt die ganze Datei abzulehnen). <see cref="CustomModeWarning.Mode"/> ist der Name des entfernten
+    /// Modus (Vertrag Nachtrag V6), ohne Namen seine ID.
     /// </summary>
     ActiveMissing,
+
+    /// <summary>
+    /// Vertrag Nachtrag V8: Der Import schaltet die Freischaltung (<c>refine.promptEnabled</c>: „Prompt“, „Nach Anweisung“,
+    /// eigene Modi) ein. Eigene, deutliche Warnung statt nur einer Feldänderung; <see cref="CustomModeWarning.Mode"/> ist leer.
+    /// </summary>
+    UnlockEnabled,
 }
 
 /// <summary>
@@ -138,6 +145,9 @@ internal static class ImportCustomModes
 
     private static string FirstLine(string text) =>
         text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "";
+
+    /// <summary>Bringt die Datei selbst ein <c>refine.customActive</c> mit (jede Schreibweise)?</summary>
+    internal static bool BringsActive(JsonObject root) => Sections(root, "refine").Any(r => Last(r, ActiveField) is not null);
 
     private static IEnumerable<JsonObject> Sections(JsonObject root, string name) =>
         root.Where(p => p.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(p => p.Value).OfType<JsonObject>();

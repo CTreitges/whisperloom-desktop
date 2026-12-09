@@ -82,7 +82,7 @@ public sealed class ReviewFixGesamtTest
         Assert.Empty(plan.Errors);
         Assert.Equal("", plan.Settings!.Refine.CustomActive);
         Assert.Equal(["it"], plan.Settings.Refine.CustomModes.Select(m => m.Id));
-        Assert.Contains(plan.Warnings, w => w.Contains("„mail“", StringComparison.Ordinal));
+        Assert.Contains(plan.Warnings, w => w.Contains("„E-Mail“", StringComparison.Ordinal)); // V6: Name des entfernten Modus
     }
 
     [AvaloniaFact]
@@ -95,7 +95,7 @@ public sealed class ReviewFixGesamtTest
         await vm.Sync.Preview("""{"refine":{"customModes":[{"id":"note","name":"Notiz","instruction":"Kurze Notiz."}]}}""");
         Dispatcher.UIThread.RunJobs();
         var status = window.GetVisualDescendants().OfType<HintRow>().Single(h => h.Name == "SyncStatus").Text!;
-        Assert.Contains(Loc.Instance.Format("Fix_SyncModeActiveMissing", "mail"), status, StringComparison.Ordinal);
+        Assert.Contains(Loc.Instance.Format("Fix_SyncModeActiveMissing", "E-Mail"), status, StringComparison.Ordinal); // V6: Name
         await vm.Sync.ApplyCommand.ExecuteAsync(null);
 
         var saved = f.Store.Load().Refine;
