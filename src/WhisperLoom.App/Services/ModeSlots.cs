@@ -39,16 +39,11 @@ public static class ModeSlots
     public static bool IsCustom(string key) => key == OwnKey || CustomModeRules.CustomIdOf(key) is not null;
 
     /// <summary>
-    /// Gesperrt: freischaltpflichtige Modi (<see cref="ProKeys"/>) und eigene Modi, solange sie nicht freigeschaltet sind. Unter
-    /// IT-Sperre der Stufe (<paramref name="stageLocked"/>) bleibt <see cref="RewriteKey"/> wie bisher frei (Wähler bietet es
-    /// dort an; ob das so bleibt, ist eine offene Vertragsfrage).
+    /// Gesperrt: freischaltpflichtige Modi (<see cref="ProKeys"/>) und eigene Modi, solange sie nicht freigeschaltet sind — auch
+    /// unter IT-Sperre der Stufe, ohne Ausnahme (Vertrag Nachtrag V7).
     /// </summary>
-    public static bool IsLocked(RefineSettings refine, string key, bool stageLocked = false) =>
-        !CustomModeRules.Unlocked(refine) && (IsPro(key, stageLocked) || IsCustom(key));
-
-    private static bool IsPro(string key, bool stageLocked) =>
-        ProKeys.Contains(key, StringComparer.OrdinalIgnoreCase)
-        && !(stageLocked && string.Equals(key, RewriteKey, StringComparison.OrdinalIgnoreCase));
+    public static bool IsLocked(RefineSettings refine, string key) =>
+        !CustomModeRules.Unlocked(refine) && (ProKeys.Contains(key, StringComparer.OrdinalIgnoreCase) || IsCustom(key));
 
     /// <summary>Sichtbarer Name: eingebaute über <c>Stage_&lt;key&gt;</c>, eigene über ihren Namen (leer → ID).</summary>
     public static string Label(RefineSettings refine, string key)

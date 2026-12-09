@@ -11,6 +11,7 @@ using WhisperLoom.App.Services;
 using WhisperLoom.App.Tests.Windows;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
+using WhisperLoom.Core.Settings;
 using WhisperLoom.Core.Testing;
 
 namespace WhisperLoom.App.Tests.Features;
@@ -38,19 +39,25 @@ public sealed class ExtraCliImportUnlockPathsTest : IDisposable
         }
     }
 
-    private AppHost Host(bool promptEnabled)
+    /// <param name="itLock">IT sperrt die Stufe (Firmenvorgabe <c>refine.stage</c>); dann gilt „beautify“.</param>
+    private AppHost Host(bool promptEnabled, bool itLock = false)
     {
-        new SettingsStore(_data).Save(new WhisperLoomSettings { Refine = new RefineSettings { Stage = "off", PromptEnabled = promptEnabled } });
+        var stage = itLock ? "beautify" : "off";
+        new SettingsStore(_data).Save(new WhisperLoomSettings { Refine = new RefineSettings { Stage = stage, PromptEnabled = promptEnabled } });
         var sink = new InsertOutputSink(new CaptureSink(), _rig.Inserter, () => InsertMode.Paste);
         var host = new AppHost(new AppOptions(_data), new MemorySecretStore(), _ => _pipeline, _recorder, sink);
         host.Controller.Rewriter = _rewriter;
+        if (itLock)
+        {
+            host.Controller.Policy = new PolicySettings { Locked = ["refine.stage"] };
+        }
         return host;
     }
 
     /// <summary>Wie <c>App.StartWindowsInput</c>.</summary>
-    private (AppHost Host, InputFlow Flow) Windows(bool promptEnabled)
+    private (AppHost Host, InputFlow Flow) Windows(bool promptEnabled, bool itLock = false)
     {
-        var host = Host(promptEnabled);
+        var host = Host(promptEnabled, itLock);
         _rig.Windows.Alive.Add(7);
         var flow = new InputFlow(host.Controller, new InsertOutputSink(new CaptureSink(), _rig.Inserter, () => InsertMode.Paste), _ui,
             () => _rig.Windows.Current, _ => { }, _ => new WindowInfo("notepad", "Unbenannt - Editor")) { Selection = SelectionTesting.Wiring(_rig) };
@@ -159,17 +166,62 @@ public sealed class ExtraCliImportUnlockPathsTest : IDisposable
     }
 
     [Theory]
-    [InlineData("instruct", false, true)]
-    [InlineData("instruction", false, true)]
-    [InlineData("Instruction", false, true)]
-    [InlineData("PROMPT", false, true)]
-    [InlineData("custom", false, true)]
-    [InlineData("polish", false, false)]
-    [InlineData("instruction", true, false)] // IT-Sperre: „Umschreiben …“ wie bisher frei
-    [InlineData("instruct", true, true)]
-    public void Central_list_marks_every_key_that_needs_the_unlock(string key, bool stageLocked, bool locked)
+    [InlineData("instruct", true)]
+    [InlineData("instruction", true)]
+    [InlineData("Instruction", true)]
+    [InlineData("PROMPT", true)]
+    [InlineData("custom", true)]
+    [InlineData("polish", false)]
+    public void Central_list_marks_every_key_that_needs_the_unlock(string key, bool locked)
     {
-        Assert.Equal(locked, ModeSlots.IsLocked(new RefineSettings { PromptEnabled = false }, key, stageLocked));
-        Assert.False(ModeSlots.IsLocked(new RefineSettings { PromptEnabled = true }, key, stageLocked));
+        Assert.Equal(locked, ModeSlots.IsLocked(new RefineSettings { PromptEnabled = false }, key));
+        Assert.False(ModeSlots.IsLocked(new RefineSettings { PromptEnabled = true }, key));
+    }
+
+    // --- Vertrag V7: auch unter IT-Sperre nur mit Freischaltung ------------------------------------------------------
+
+    [AvaloniaFact]
+    public async Task It_lock_without_unlock_offers_no_rewrite_in_the_picker()
+    {
+        var (host, flow) = Windows(promptEnabled: false, itLock: true);
+
+        await flow.HandleAsync(HotkeyAction.Selection); // Kombi bzw. Tray: derselbe Wähler
+        Assert.Equal(["beautify"], flow.Picker!.Options.Select(o => o.Key));
+        // Ziffer bzw. Wahl mit dem Schlüssel, den der Wähler nicht mehr anbietet.
+        Assert.Equal("mode-locked", await flow.ChooseSelectionAsync(InputFlow.InstructionKey));
+        Assert.Empty(_rewriter.Calls);
+        Assert.False(_recorder.Running);
+        Assert.Equal(DictationState.Idle, host.Controller.State);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("instruction")]
+    [InlineData("instruct")]
+    [InlineData("INSTRUCTION")]
+    public async Task It_lock_without_unlock_cli_alias_sends_nothing_to_the_model(string stage)
+    {
+        var (host, flow) = Windows(promptEnabled: false, itLock: true);
+
+        var response = await RunCliAsync(host, stage);
+
+        Assert.False(response.Ok);
+        Assert.Contains(response.Message, new[] { "mode-locked", "stage-unavailable" });
+        Assert.False(_recorder.Running);
+        await flow.HandleAsync(HotkeyAction.Selection);
+        Assert.Empty(_rewriter.Calls);
+        Assert.Equal("", _rig.Keys.Target);
+    }
+
+    [AvaloniaFact]
+    public async Task It_lock_with_unlock_keeps_the_rewrite()
+    {
+        var (host, flow) = Windows(promptEnabled: true, itLock: true);
+
+        await flow.HandleAsync(HotkeyAction.Selection);
+        Assert.Equal(["beautify", InputFlow.InstructionKey], flow.Picker!.Options.Select(o => o.Key));
+        Assert.Equal("instruction", await flow.ChooseSelectionAsync(InputFlow.InstructionKey));
+        await flow.HandleAsync(HotkeyAction.Selection);
+        Assert.Equal("Mach es kürzer", Assert.Single(_rewriter.Calls).Instruction);
+        Assert.Equal(DictationState.Idle, host.Controller.State);
     }
 }

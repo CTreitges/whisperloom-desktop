@@ -219,8 +219,8 @@ public sealed partial class InputFlow
         if (key is InstructionKey or "instruct")
         {
             // Freischaltung über die eine Liste in ModeSlots: sonst ginge die CLI (`process-selection --stage instruct|instruction`)
-            // am gesperrten Platz vorbei (EXTRA-CLI-IMPORT). Unter IT-Sperre bleibt „Umschreiben …“ (InstructionKey) wie bisher frei.
-            if (ModeSlots.IsLocked(_controller.Settings.Refine, key, _controller.StageLocked))
+            // am gesperrten Platz vorbei (EXTRA-CLI-IMPORT). Auch unter IT-Sperre nur freigeschaltet (Vertrag Nachtrag V7).
+            if (ModeSlots.IsLocked(_controller.Settings.Refine, key))
             {
                 _selection = "";
                 Toast("Nav_ModesLockedHint");
@@ -341,9 +341,10 @@ public sealed partial class InputFlow
     private void OpenPicker(PixelPoint? at)
     {
         var s = Selection!;
-        // WD-MODES-UI (R-15): dieselben 4 Plätze + „Eigene“ wie beim Diktat; mit IT-Sperre wie bisher Stufe + Umschreiben.
+        // WD-MODES-UI (R-15): dieselben 4 Plätze + „Eigene“ wie beim Diktat; mit IT-Sperre die Stufe und, nur freigeschaltet
+        // (Vertrag Nachtrag V7), „Nach Anweisung umschreiben …“.
         var entries = _controller.SelectionModes().ToList();
-        if (_controller.StageLocked)
+        if (_controller.StageLocked && !ModeSlots.IsLocked(_controller.Settings.Refine, InstructionKey))
         {
             entries.Add(new ModeEntry(InstructionKey, Loc.Instance["Selection_Instruction"]));
         }

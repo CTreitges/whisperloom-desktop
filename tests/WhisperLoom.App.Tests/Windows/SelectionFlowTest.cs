@@ -240,14 +240,19 @@ public sealed class SelectionFlowTest : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Gesperrte_Stufe_bietet_nur_sie_und_die_Anweisung()
+    public async Task Gesperrte_Stufe_bietet_nur_sie_und_freigeschaltet_die_Anweisung()
     {
         _f.Controller.Settings.Refine.Stage = "beautify";
         _f.Controller.Policy = new PolicySettings { Locked = ["refine.stage"] };
         _rig.Keys.Selection = "x";
 
         await _flow.HandleAsync(HotkeyAction.Selection);
+        // Vertrag Nachtrag V7: „Nach Anweisung“ auch unter IT-Sperre nur mit Freischaltung.
+        Assert.Equal(["beautify"], _picker.Picker!.Options.Select(o => o.Key));
+        _flow.CancelPicker();
 
+        _f.Controller.Settings.Refine.PromptEnabled = true;
+        await _flow.HandleAsync(HotkeyAction.Selection);
         Assert.Equal(["beautify", InputFlow.InstructionKey], _picker.Picker!.Options.Select(o => o.Key));
     }
 
