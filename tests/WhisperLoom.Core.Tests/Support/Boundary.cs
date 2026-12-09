@@ -22,6 +22,21 @@ public static partial class Boundary
         return Suffixed().Replace(text, m => $"<{m.Groups[1].Value}{m.Groups[2].Value}>");
     }
 
+    /// <summary>
+    /// Vertragsform V5a: der gemeinsame Zufallsteil überall (Tags und Begrenzer-Satz) als „{b}“, wie die Android-Tests
+    /// mit <c>boundary = "{b}"</c> vergleichen.
+    /// </summary>
+    public static (string System, string User) Placeholder((string System, string User) messages)
+    {
+        Strip(messages);
+        Strip(messages.System, out var a);
+        Strip(messages.User, out var b);
+        var boundary = a ?? b;
+        return boundary is null
+            ? messages
+            : (messages.System.Replace(boundary, "{b}", StringComparison.Ordinal), messages.User.Replace(boundary, "{b}", StringComparison.Ordinal));
+    }
+
     /// <summary>System und Nutzer-Nachricht ohne Zufallsteil; beide nutzen denselben.</summary>
     public static (string System, string User) Strip((string System, string User) messages)
     {

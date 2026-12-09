@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text.RegularExpressions;
 
 namespace WhisperLoom.Core.Prompts;
 
@@ -7,19 +6,18 @@ namespace WhisperLoom.Core.Prompts;
 /// Zufalls-Begrenzer je Anfrage (Vertrag V5 in contract-slots.md): Alle Marker-Tags einer Anfrage heißen
 /// <c>&lt;diktat-&lt;zufall&gt;&gt;</c> usw. Fremder Text kennt den Zufallsteil nicht und kann den Block deshalb nicht
 /// schließen. <see cref="PromptMarkers"/> (V4) bleibt als zweite Schicht.
-/// Bis V5a (Vorlagen-Wortlaut aus Android) bleiben die Vorlagen-Dateien unverändert; <see cref="InTemplate"/> setzt den
-/// Zufallsteil beim Bauen in ihre Tag-Namen ein (Platzhalter-Stufe).
+/// Die Vorlagen-Dateien nennen den Begrenzer selbst (Wortlaut V5a aus Android): <see cref="Placeholder"/> steht dort, wo
+/// Kotlin <c>$b</c> schreibt; <see cref="InTemplate"/> setzt den Zufallsteil der Anfrage ein.
 /// </summary>
-public static partial class PromptBoundary
+public static class PromptBoundary
 {
-    /// <summary>Länge des Zufallsteils (Vertrag: mindestens 10).</summary>
+    /// <summary>Länge des Zufallsteils (Vertrag: mindestens 10; Android nutzt 12).</summary>
     public const int Length = 12;
 
-    private const string Alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+    /// <summary>Platzhalter für den Zufallsteil in den Vorlagen (<c>&lt;diktat-{{b}}&gt;</c>, „{{b}}“).</summary>
+    public const string Placeholder = "{{b}}";
 
-    /// <summary>Die Marker-Namen aus V4, die eine Vorlage nutzen kann.</summary>
-    [GeneratedRegex("<(/?)(diktat|dictation|auswahl|selection|anweisung|instruction|auftrag|task)>")]
-    private static partial Regex TemplateTag();
+    private const string Alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
 
     /// <summary>Neuer Zufallsteil aus dem kryptografischen Generator, <c>[a-z0-9]</c>.</summary>
     public static string Random() => RandomNumberGenerator.GetString(Alphabet, Length);
@@ -51,7 +49,7 @@ public static partial class PromptBoundary
         return $"<{tag}>\n{PromptMarkers.Neutralize(text)}\n</{tag}>";
     }
 
-    /// <summary>Platzhalter-Stufe bis V5a: „&lt;diktat&gt;“ und „&lt;/diktat&gt;“ einer Vorlage bekommen den Zufallsteil.</summary>
+    /// <summary>Vorlage mit dem Zufallsteil der Anfrage an jeder Stelle von <see cref="Placeholder"/>.</summary>
     public static string InTemplate(string template, string boundary) =>
-        TemplateTag().Replace(template, m => $"<{m.Groups[1].Value}{Tag(m.Groups[2].Value, boundary)}>");
+        template.Replace(Placeholder, boundary, StringComparison.Ordinal);
 }

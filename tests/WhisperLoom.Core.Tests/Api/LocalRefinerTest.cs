@@ -76,10 +76,11 @@ public sealed class LocalRefinerTest : IAsyncLifetime
     public async Task DerselbeAuftragWieOnlineMitEchtemPrompt()
     {
         Assert.Equal("Hallo Welt.", await Refine(paragraphs: false, prompts: CoreText.Prompts));
-        var (system, user) = Messages();
-        Assert.Equal(CoreText.Prompts.Build(RefineMode.Polish, german: true, smartFillers: false, paragraphs: false, isShort: true), system);
+        var messages = _calls.ToArray()[0]["messages"]!.AsArray();
+        var (system, user) = Boundary.Placeholder(((string)messages[0]!["content"]!, (string)messages[1]!["content"]!));
+        Assert.Equal(CoreText.Prompts.Build(RefineMode.Polish, german: true, smartFillers: false, paragraphs: false, isShort: true, "{b}"), system);
         Assert.Contains("einen einzigen durchgehenden Absatz", system, StringComparison.Ordinal);
-        Assert.Equal("<diktat>\nalso ähm hallo welt\n</diktat>", user);
+        Assert.Equal("<diktat-{b}>\nalso ähm hallo welt\n</diktat-{b}>", user);
     }
 
     [Fact]

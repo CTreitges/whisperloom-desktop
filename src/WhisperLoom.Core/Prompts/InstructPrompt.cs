@@ -23,6 +23,9 @@ public static partial class InstructPrompt
     public const string DictationTagDe = "diktat";
     public const string DictationTagEn = "dictation";
 
+    /// <summary>Marke für den Auftrags-Block in <c>custom.txt</c>.</summary>
+    private const string TaskSlot = "{{TASK}}";
+
     /// <summary>System-Prompt und Nutzer-Nachricht für <see cref="RefineMode.Instruct"/> (mit oder ohne eigenen Modus).</summary>
     /// <remarks>
     /// Vertrag V5: alle Tags tragen einen neuen Zufallsteil (<see cref="PromptBoundary"/>), der weder im Diktat noch in der
@@ -38,11 +41,10 @@ public static partial class InstructPrompt
                 PromptBoundary.Block(InstructionTagDe, boundary, raw));
         }
         var (taskTag, dictationTag) = german ? (TaskTagDe, DictationTagDe) : (TaskTagEn, DictationTagEn);
-        // Die Vorlage enthält den leeren Block „<auftrag>\n</auftrag>“; die Anweisung kommt dazwischen (Kotlin
-        // "<auftrag>\n${instruction.trim()}\n</auftrag>"). Erst die Tags der Vorlage, dann die Anweisung einsetzen.
-        var task = PromptBoundary.Tag(taskTag, boundary);
+        // Die Vorlage hat an der Stelle des Auftrags-Blocks die Marke {{TASK}} (Kotlin
+        // "PromptMarkers.wrap(TAG_TASK_DE, b, instruction.trim())"). Erst den Begrenzer der Vorlage, dann den Block einsetzen.
         var system = PromptBoundary.InTemplate(PromptTemplates.Render(lang, "custom", p: false), boundary)
-            .Replace($"<{task}>\n</{task}>", PromptBoundary.Block(taskTag, boundary, custom.Instruction.Trim()), StringComparison.Ordinal);
+            .Replace(TaskSlot, PromptBoundary.Block(taskTag, boundary, custom.Instruction.Trim()), StringComparison.Ordinal);
         return (system, PromptBoundary.Block(dictationTag, boundary, raw));
     }
 

@@ -8,7 +8,9 @@ namespace WhisperLoom.Core.Prompts;
 /// Lädt die Prompt-Fragmente (eingebettete <c>Prompts/&lt;de|en&gt;/&lt;name&gt;.txt</c>) und setzt sie zusammen.
 /// Vorlagen-Syntax, nur was <c>RefinePrompt.kt</c> braucht:
 /// <list type="bullet">
-/// <item><c>{{FRAME}}</c> — das Fragment <c>frame.txt</c> derselben Sprache (Kotlin <c>$FRAME</c>).</item>
+/// <item><c>{{FRAME}}</c> — das Fragment <c>frame.txt</c> derselben Sprache (Kotlin <c>${frame(b)}</c>).</item>
+/// <item><c>{{b}}</c> — Zufalls-Begrenzer der Anfrage (Kotlin <c>$b</c>, Vertrag V5a); setzt <see cref="PromptBoundary.InTemplate"/> ein.</item>
+/// <item><c>{{TASK}}</c> — Auftrags-Block eigener Modi (Kotlin <c>PromptMarkers.wrap(…)</c>); setzt <see cref="InstructPrompt"/> ein.</item>
 /// <item><c>{{p?A|B}}</c> — A mit Absätzen, sonst B; <c>{{f?A|B}}</c> dasselbe für smartFillers.</item>
 /// <item>Eine Zeile, die nur aus Bedingungen bestand und leer ergibt, entfällt (Kotlin <c>listOfNotNull</c>).</item>
 /// </list>
