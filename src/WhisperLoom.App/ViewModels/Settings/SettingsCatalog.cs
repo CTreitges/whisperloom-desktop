@@ -135,6 +135,7 @@ public static class SettingsCatalog
         ["offline.localLlmModel"] = "LiteRT-Modell der Android-App; der Desktop nutzt local.ollamaModel",
         ["serverModelsEnabled"] = "Vom Desktop nicht ausgewertet; Modelllisten vom Server kommen mit W2-LOCAL",
         ["desktop.output"] = "Nur ein Wert (clipboard); die Ausgabe-Art steht in desktop.insertMode",
+        ["desktop.tourSeenVersion"] = "Zuletzt gesehene Version der Einstiegs-Tour (WD-TOUR); die App schreibt sie, keine Einstellung zum Bedienen",
     };
 
     public static SettingEntry? Find(string path) =>

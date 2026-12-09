@@ -1169,7 +1169,7 @@
   "Tour_modes_Title": "Der Modus bestimmt das Ergebnis",
   "Tour_modes_Text": "Der Modus bestimmt, was aus dem Gesprochenen wird: unverändert, geglättet, verschönert. Wechseln hier, im Tray-Menü oder mit {2}.",
   "Tour_modes_Text_NoKeys": "Der Modus bestimmt, was aus dem Gesprochenen wird: unverändert, geglättet, verschönert. Wechseln hier oder im Tray-Menü.",
-  "Tour_modes_1": "Der aktuelle Modus. Ein Klick öffnet die Auswahl.",
+  "Tour_modes_1": "Der aktuelle Modus. Wähle ihn, um die Auswahl zu öffnen.",
   "Tour_modes_2": "Die Auswahl: „Aus“ und deine sichtbaren Plätze.",
   "Tour_instruct_Title": "Nach Anweisung schreiben lassen",
   "Tour_instruct_Text": "Sag, was du haben willst, zum Beispiel „schreib eine höfliche Absage an Herrn Maier“. WhisperLoom schreibt den Text.",

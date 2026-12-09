@@ -76,6 +76,10 @@ public sealed class SettingsNavigationTest
         window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
         Assert.Same(window.FindControl<Button>("HelpNavButton"), Focused(window));
 
+        // WD-TOUR: „Tour“ steht rechts neben „Hilfe“ und folgt ihr in der Tab-Reihenfolge.
+        window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+        Assert.True(Focused(window) is Button { Name: "TourNavButton" }, $"Fokus: {Focused(window)}");
+
         window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
         var sidebar = window.FindControl<ListBox>("PageList")!;
         Assert.True(Focused(window) is Visual v && (v == sidebar || v.FindAncestorOfType<ListBox>() == sidebar), $"Fokus: {Focused(window)}");
