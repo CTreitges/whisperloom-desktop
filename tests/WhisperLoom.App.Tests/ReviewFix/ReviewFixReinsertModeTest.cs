@@ -72,6 +72,7 @@ public sealed class ReviewFixReinsertModeTest : IDisposable
     public async Task X5_tray_history_insert_of_an_older_custom_entry_reads_the_mode_from_the_file()
     {
         await DictateAsync("cmd.exe", custom: true);
+        _f!.Now += TimeSpan.FromMinutes(1); // eindeutige Reihenfolge im Verlauf (gleiche Zeit → Reihenfolge offen)
         await DictateAsync("cmd.exe", custom: false); // letztes Ergebnis ist jetzt eingebaut
         var history = await _f!.Controller.RecentAsync();
         var older = history[1];
