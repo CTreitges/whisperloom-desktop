@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using WhisperLoom.App.Design;
+using WhisperLoom.App.Localization;
 using WhisperLoom.App.Setup;
 using WhisperLoom.App.Tests.Help;
 using WhisperLoom.App.Tests.ModesUi;
@@ -71,6 +72,7 @@ public sealed class ReviewFixSetupStageTest
     [AvaloniaFact]
     public async Task R19_provider_without_text_model_keeps_off_and_says_why()
     {
+        Loc.Instance.SetLanguage("de"); // andere Tests lassen sonst en stehen (CI Linux rot)
         var settings = new WhisperLoomSettings();
         settings.Stt.ProviderId = "elevenlabs";
         using var s = new SetupFixture(settings: settings);
