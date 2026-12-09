@@ -57,7 +57,7 @@ public sealed class LocalRefinerTest : IAsyncLifetime
     private (string System, string User) Messages(int i = 0)
     {
         var messages = _calls.ToArray()[i]["messages"]!.AsArray();
-        return ((string)messages[0]!["content"]!, (string)messages[1]!["content"]!);
+        return Boundary.Strip(((string)messages[0]!["content"]!, (string)messages[1]!["content"]!));
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class LocalRefinerTest : IAsyncLifetime
         Assert.Equal(_prompts.Build(RefineMode.Polish, german: true, smartFillers: false, paragraphs: false, isShort: true), system);
         Assert.Equal("<diktat>\nalso ähm hallo welt\n</diktat>", user);
         Assert.Equal(
-            TextRefiner.Messages(_prompts, "also ähm hallo welt", "de", new Refinement(RefineMode.Polish, Paragraphs: false)),
+            Boundary.Strip(TextRefiner.Messages(_prompts, "also ähm hallo welt", "de", new Refinement(RefineMode.Polish, Paragraphs: false))),
             (system, user));
     }
 

@@ -20,7 +20,8 @@ public sealed partial class RewritePrompt(string instruction) : IRefinePromptBui
 
     public string Instruction { get; } = instruction;
 
-    [GeneratedRegex(@"\A\s*<(auswahl|selection)>\s*(.*?)\s*</\1>\s*\z", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    /// <summary>Auch mit Zufallsteil (V5): „&lt;auswahl-k3f9q…&gt;…&lt;/auswahl-k3f9q…&gt;“.</summary>
+    [GeneratedRegex(@"\A\s*<((?:auswahl|selection)(?:-[a-z0-9]+)?)>\s*(.*?)\s*</\1>\s*\z", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex WrappedOutput();
 
     public string Build(RefineMode mode, bool german, bool smartFillers, bool paragraphs = true, bool isShort = false) =>
@@ -31,6 +32,13 @@ public sealed partial class RewritePrompt(string instruction) : IRefinePromptBui
     {
         var (instructionTag, selectionTag) = german ? (InstructionTagDe, SelectionTagDe) : (InstructionTagEn, SelectionTagEn);
         return $"{Block(instructionTag, Instruction)}\n\n{Block(selectionTag, raw)}";
+    }
+
+    /// <summary>Wie <see cref="UserText(string, bool)"/>, die Tags mit dem Zufallsteil der Anfrage (Vertrag V5).</summary>
+    public string UserText(string raw, bool german, string boundary)
+    {
+        var (instructionTag, selectionTag) = german ? (InstructionTagDe, SelectionTagDe) : (InstructionTagEn, SelectionTagEn);
+        return $"{PromptBoundary.Block(instructionTag, boundary, Instruction)}\n\n{PromptBoundary.Block(selectionTag, boundary, raw)}";
     }
 
     /// <summary>Entschärft alle Prompt-Marker in einem Text: „&lt;/auswahl&gt;“ → „‹/auswahl&gt;“ (<see cref="PromptMarkers"/>).</summary>

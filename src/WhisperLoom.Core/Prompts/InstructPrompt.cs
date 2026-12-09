@@ -24,24 +24,28 @@ public static partial class InstructPrompt
     public const string DictationTagEn = "dictation";
 
     /// <summary>System-Prompt und Nutzer-Nachricht für <see cref="RefineMode.Instruct"/> (mit oder ohne eigenen Modus).</summary>
-    public static (string System, string User) Messages(string raw, bool german, Refinement refinement)
+    /// <remarks>
+    /// Vertrag V5: alle Tags tragen einen neuen Zufallsteil (<see cref="PromptBoundary"/>), der weder im Diktat noch in der
+    /// Anweisung des Modus vorkommt; <paramref name="random"/> ersetzt den Generator nur in Tests.
+    /// </remarks>
+    public static (string System, string User) Messages(string raw, bool german, Refinement refinement, Func<string>? random = null)
     {
         var lang = german ? "de" : "en";
+        var boundary = PromptBoundary.Create(random, raw, refinement.Custom?.Instruction);
         if (refinement.Custom is not { } custom)
         {
-            return (PromptTemplates.Load(lang, "instruct"), Block(InstructionTagDe, raw));
+            return (PromptBoundary.InTemplate(PromptTemplates.Load(lang, "instruct"), boundary),
+                PromptBoundary.Block(InstructionTagDe, boundary, raw));
         }
         var (taskTag, dictationTag) = german ? (TaskTagDe, DictationTagDe) : (TaskTagEn, DictationTagEn);
         // Die Vorlage enthält den leeren Block „<auftrag>\n</auftrag>“; die Anweisung kommt dazwischen (Kotlin
-        // "<auftrag>\n${instruction.trim()}\n</auftrag>").
-        var emptyBlock = $"<{taskTag}>\n</{taskTag}>";
-        var system = PromptTemplates.Render(lang, "custom", p: false)
-            .Replace(emptyBlock, Block(taskTag, custom.Instruction.Trim()), StringComparison.Ordinal);
-        return (system, Block(dictationTag, raw));
+        // "<auftrag>\n${instruction.trim()}\n</auftrag>"). Erst die Tags der Vorlage, dann die Anweisung einsetzen.
+        var task = PromptBoundary.Tag(taskTag, boundary);
+        var system = PromptBoundary.InTemplate(PromptTemplates.Render(lang, "custom", p: false), boundary)
+            .Replace($"<{task}>\n</{task}>", PromptBoundary.Block(taskTag, boundary, custom.Instruction.Trim()), StringComparison.Ordinal);
+        return (system, PromptBoundary.Block(dictationTag, boundary, raw));
     }
 
     /// <summary>Entschärft alle Prompt-Marker: „&lt;diktat&gt;“ → „‹diktat&gt;“ (<see cref="PromptMarkers"/>).</summary>
     public static string Neutralize(string text) => PromptMarkers.Neutralize(text);
-
-    private static string Block(string tag, string text) => $"<{tag}>\n{Neutralize(text)}\n</{tag}>";
 }

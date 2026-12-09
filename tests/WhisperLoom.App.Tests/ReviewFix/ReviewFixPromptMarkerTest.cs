@@ -232,6 +232,6 @@ public sealed partial class ReviewFixPromptMarkerTest : IAsyncDisposable
         Assert.Equal("done", await f.Controller.ProcessSelectionAsync(selection, stage));
 
         var request = JsonNode.Parse(Assert.Single(_requests).Text)!;
-        return request["messages"]![1]!["content"]!.GetValue<string>();
+        return Boundary.Strip(request["messages"]![1]!["content"]!.GetValue<string>());
     }
 }

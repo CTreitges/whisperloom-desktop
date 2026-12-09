@@ -71,6 +71,10 @@ public sealed class RefinePrompt : IRefinePromptBuilder
         return $"<{tag}>\n{PromptMarkers.Neutralize(raw)}\n</{tag}>";
     }
 
+    /// <summary>Wie <see cref="UserText(string, bool)"/>, die Tags mit dem Zufallsteil der Anfrage (Vertrag V5).</summary>
+    public string UserText(string raw, bool german, string boundary) =>
+        PromptBoundary.Block(german ? TagDe : TagEn, boundary, raw);
+
     public static int WordCount(string text) => Whitespace.Split(text).Count(w => w.Length > 0);
 
     public static bool IsShort(string raw) => WordCount(raw) < ShortWords;

@@ -1,6 +1,7 @@
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
 using WhisperLoom.Core.Prompts;
+using WhisperLoom.Core.Tests.Support;
 
 namespace WhisperLoom.Core.Tests.Prompts;
 
@@ -42,7 +43,7 @@ public sealed class CustomModesFrameParityTest
     [Fact]
     public void German_custom_system_prompt_equals_android_custom()
     {
-        var (system, user) = InstructPrompt.Messages("hallo welt", german: true, Mode());
+        var (system, user) = Boundary.Strip(InstructPrompt.Messages("hallo welt", german: true, Mode()));
 
         Assert.Equal(AndroidDe, system);
         Assert.Equal("<diktat>\nhallo welt\n</diktat>", user);
@@ -51,7 +52,7 @@ public sealed class CustomModesFrameParityTest
     [Fact]
     public void English_custom_system_prompt_equals_android_custom()
     {
-        var (system, user) = InstructPrompt.Messages("hello world", german: false, Mode());
+        var (system, user) = Boundary.Strip(InstructPrompt.Messages("hello world", german: false, Mode()));
 
         Assert.Equal(AndroidEn, system);
         Assert.Equal("<dictation>\nhello world\n</dictation>", user);
