@@ -35,7 +35,7 @@ public class PolicyCaseTest
         var current = SyncFixtures.Import("""{"desktop":{"proxyMode":"off"}}""").Settings!;
         var policy = new PolicySettings { Locked = ["desktop.proxyMode"] };
 
-        var preview = SyncFixtures.Import("""{"desktop":{"ProxyMode":"manual","ProxyUrl":"http://10.0.0.9:3128"}}""", current, policy);
+        var preview = SyncFixtures.ImportBehindBoundary("""{"desktop":{"ProxyMode":"manual","ProxyUrl":"http://10.0.0.9:3128"}}""", current, policy);
 
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         var desktop = (JsonObject)SyncFixtures.Tree(SyncExport.ToJson(preview.Settings!))["desktop"]!;

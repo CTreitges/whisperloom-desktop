@@ -111,7 +111,7 @@ public class NewSettingsKeysTest
         var off = SyncFixtures.Import("""{"output":{"pressEnter":true,"alwaysCopy":true}}""");
         var on = new WhisperLoomSettings();
         on.Output.PressEnter = true;
-        var kept = SyncFixtures.Import("""{"output":{"PressEnter":true}}""", on);
+        var kept = SyncFixtures.ImportBehindBoundary("""{"output":{"PressEnter":true}}""", on);
 
         Assert.False(off.Settings!.Output.PressEnter);
         Assert.True(off.Settings.Output.AlwaysCopy);

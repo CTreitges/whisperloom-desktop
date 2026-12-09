@@ -56,6 +56,13 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
             var stored = await SyncCommands.StoredKeysAsync(secrets, CancellationToken.None, controller.Settings, SyncImport.ProviderKeyNames(file));
             preview = SyncImport.Preview(controller.Settings, file, controller.Policy, stored);
         }
+        catch (SyncFormatException e) when (SyncCommands.RejectionText(e.Code) is { } text)
+        {
+            // FIX-CASE-KEYS: Köder-Name (Schreibweise, Punkt); Erkennung nur mit Metadaten.
+            controller.Log.Event("import.rejected", ("reason", e.Code), ("verb", "preview"));
+            Status = Loc.Instance["Sync_Invalid"] + " " + text;
+            return;
+        }
         catch (Exception e) when (e is SyncFormatException or NotSupportedException)
         {
             Status = Loc.Instance["Sync_Invalid"] + " " + e.Message;

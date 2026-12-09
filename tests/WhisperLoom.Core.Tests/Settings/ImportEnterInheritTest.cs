@@ -27,7 +27,7 @@ public class ImportEnterInheritTest
     {
         var current = Current("""{"process":"cmd.exe","pressEnter":false}""");
 
-        var preview = SyncFixtures.Import(Profiles(incoming), current);
+        var preview = SyncFixtures.ImportBehindBoundary(Profiles(incoming), current);
 
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         Assert.False(EnterOf(preview)!.GetValue<bool>());

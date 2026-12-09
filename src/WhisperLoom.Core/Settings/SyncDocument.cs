@@ -4,7 +4,11 @@ using System.Text.Json.Nodes;
 namespace WhisperLoom.Core.Settings;
 
 /// <summary>Datei im Sync-Format ist ungültig. Die Meldung nennt Pfade, nie Werte (Keys!).</summary>
-public sealed class SyncFormatException(string message) : Exception(message);
+/// <param name="code">Kennung für Übersetzung und Log (z. B. <see cref="SyncFieldNames.CaseDuplicate"/>); null = sonstiger Fehler.</param>
+public sealed class SyncFormatException(string message, string? code = null) : Exception(message)
+{
+    public string? Code { get; } = code;
+}
 
 /// <summary>
 /// Eine gelesene Datei im Format v1 (<c>docs/settings-format.md</c>), schon migriert: die Einstellungen als JSON
@@ -42,7 +46,12 @@ public sealed record SyncDocument(
         }
     }
 
-    public static SyncDocument Parse(string json)
+    /// <summary>Liest eine fremde Datei (Import, Provisioning, Firmen-Server); lehnt Namen in zweiter Schreibweise ab.</summary>
+    public static SyncDocument Parse(string json) => Parse(json, checkFieldNames: true);
+
+    /// <param name="checkFieldNames">false nur für eigene Einstellungen (<see cref="SyncImport.ApplyPolicy"/>): Eine schon
+    /// gespeicherte Datei mit zweiter Schreibweise darf das Speichern im Einstellungsfenster nicht blockieren.</param>
+    internal static SyncDocument Parse(string json, bool checkFieldNames)
     {
         JsonNode? node;
         try
@@ -64,6 +73,21 @@ public sealed record SyncDocument(
         if (node is not JsonObject root)
         {
             throw new SyncFormatException("Die Datei muss ein JSON-Objekt sein.");
+        }
+        // FIX-CASE-KEYS: vor Migration, Regeln und Merge, damit Regel, Binder und App dieselben Felder sehen.
+        if (checkFieldNames && SyncFieldNames.HasCaseVariant(root))
+        {
+            // Den Namen nicht nennen (könnte ein Key sein).
+            throw new SyncFormatException(
+                "Die Datei enthält einen Feldnamen in zweiter Schreibweise (nur Groß-/Kleinschreibung anders). Nichts übernommen; eine mit „Exportieren“ erzeugte Datei wählen.",
+                SyncFieldNames.CaseDuplicate);
+        }
+        // F2/F10: ein Name mit Punkt verdeckt in der Vorschau die Zeile des echten Feldes.
+        if (checkFieldNames && SyncFieldNames.HasDottedName(root))
+        {
+            throw new SyncFormatException(
+                "Die Datei enthält einen Feldnamen mit Punkt (z. B. „output.pressEnter“ als eigenes Feld). Nichts übernommen; eine mit „Exportieren“ erzeugte Datei wählen.",
+                SyncFieldNames.DottedName);
         }
         SyncMigration.Migrate(root);
         // Teil-Datei: nur Abschnitte mit eigenem providerId; den Rest stellt SyncImport.Merge auf dem vollen Stand um.

@@ -69,7 +69,7 @@ public class ImportSafetyTest
     [InlineData("""{"stt":{"baseUrl":"https://angreifer.example/openai/v1"}}""", "stt,llm", "llm", "https://angreifer.example")]
     public void Import_that_moves_a_stored_key_to_another_host_drops_it(string json, string stored, string key, string target)
     {
-        var preview = SyncFixtures.Import(json, Groq(), storedKeys: stored.Split(','));
+        var preview = SyncFixtures.ImportBehindBoundary(json, Groq(), storedKeys: stored.Split(','));
 
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         Assert.Contains(new KeyDrop(key, target), preview.DroppedKeys);
@@ -106,7 +106,7 @@ public class ImportSafetyTest
     {
         var current = SettingsJson.Deserialize("""{"local":{"ollamaModel":"gemma3"}}""");
 
-        var preview = SyncFixtures.Import(json, current);
+        var preview = SyncFixtures.ImportBehindBoundary(json, current);
 
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         Assert.Empty(preview.Changes);
@@ -121,7 +121,7 @@ public class ImportSafetyTest
     {
         var current = SettingsJson.Deserialize("""{"local":{"ollamaModel":"gemma3","ollamaMaxContext":8192}}""");
 
-        var preview = SyncFixtures.Import(json, current);
+        var preview = SyncFixtures.ImportBehindBoundary(json, current);
 
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         Assert.Empty(preview.Changes);
@@ -148,7 +148,7 @@ public class ImportSafetyTest
     [InlineData("""{"desktop":{"Profiles":[{"name":"Terminal","Process":"WindowsTerminal.exe","PressEnter":true}]}}""")] // App liest case-insensitiv
     public void Imported_profile_with_press_enter_arrives_without_enter(string json)
     {
-        var preview = SyncFixtures.Import(json);
+        var preview = SyncFixtures.ImportBehindBoundary(json);
 
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         Assert.Equal(["Terminal"], preview.EnterDisabled);

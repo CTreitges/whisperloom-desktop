@@ -44,7 +44,8 @@ public sealed class ReviewFixTourSeenLocalTest
         using var f = new ControllerFixture(WithTour(3));
         var sync = new SyncViewModel(f.Controller, new MemorySecretStore());
 
-        await sync.Preview($$$"""{"desktop":{"TourSeenVersion":{{{fileValue}}},"hotkeyHold":"Ctrl+Alt"},"history":{"size":250}}""");
+        // Exakte Schreibweise: „TourSeenVersion“ weist die Grenze seit FIX-CASE-KEYS ab (FixCaseKeysImportTest).
+        await sync.Preview($$$"""{"desktop":{"tourSeenVersion":{{{fileValue}}},"hotkeyHold":"Ctrl+Alt"},"history":{"size":250}}""");
         await sync.ApplyCommand.ExecuteAsync(null);
 
         var saved = f.Store.Load();

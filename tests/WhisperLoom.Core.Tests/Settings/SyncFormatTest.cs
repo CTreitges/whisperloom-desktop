@@ -13,6 +13,27 @@ internal static class SyncFixtures
     public static ImportPreview Import(string json, WhisperLoomSettings? current = null, PolicySettings? policy = null,
         IReadOnlyCollection<string>? storedKeys = null) =>
         SyncImport.Preview(current ?? new WhisperLoomSettings(), SyncDocument.Parse(json), policy ?? PolicySettings.None, storedKeys ?? []);
+
+    /// <summary>
+    /// Zweite Schicht hinter der Grenze (FIX-CASE-KEYS): Dateien mit Namen in zweiter Schreibweise weist
+    /// <see cref="SyncDocument.Parse(string)"/> ab; die Schutzregeln dahinter lesen trotzdem jede Schreibweise. Diese Tests
+    /// prüfen die Regeln wie bisher; Dateien mit exakten Namen laufen den normalen Weg. Dass die Grenze die Köder-Dateien
+    /// abweist, prüft <c>FixCaseKeysImportTest</c>.
+    /// </summary>
+    public static ImportPreview ImportBehindBoundary(string json, WhisperLoomSettings? current = null, PolicySettings? policy = null,
+        IReadOnlyCollection<string>? storedKeys = null)
+    {
+        SyncDocument file;
+        try
+        {
+            file = SyncDocument.Parse(json);
+        }
+        catch (SyncFormatException e) when (e.Code == SyncFieldNames.CaseDuplicate)
+        {
+            file = SyncDocument.Parse(json, checkFieldNames: false);
+        }
+        return SyncImport.Preview(current ?? new WhisperLoomSettings(), file, policy ?? PolicySettings.None, storedKeys ?? []);
+    }
 }
 
 /// <summary>Format v1: Roundtrip der Fixture, Erhalt unbekannter Felder, fremder Abschnitt, Export ohne Keys.</summary>
