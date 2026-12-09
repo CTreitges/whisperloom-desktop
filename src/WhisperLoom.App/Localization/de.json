@@ -1194,5 +1194,9 @@
   "Tour_help_1": "In den Einstellungen steht „Tour“ direkt neben „Hilfe“.",
   "Tour_help_2": "„Hilfe“ erklärt den Bereich, in dem du gerade bist.",
   "Fix_SetupStageNoTextModel": "„Aus“ ist vorgewählt, weil der gewählte Anbieter kein Textmodell hat. Glätten und die anderen Modi gehen, sobald ein Textmodell eingerichtet ist.",
-  "Fix_PickerCustomInProfile": "Hier gilt ein App-Profil mit eigenem Modus. Eigene Modi wirken in diesem Programm nicht; wähle einen eingebauten Modus oder ändere das Profil in den Einstellungen."
+  "Fix_PickerCustomInProfile": "Hier gilt ein App-Profil mit eigenem Modus. Eigene Modi wirken in diesem Programm nicht; wähle einen eingebauten Modus oder ändere das Profil in den Einstellungen.",
+  "Fix_SyncModeNew": "Neuer eigener Modus „{0}“: {1}",
+  "Fix_SyncModeChanged": "Geänderter eigener Modus „{0}“: {1}",
+  "Fix_SyncModeNotActivated": "Modus „{0}“ ist in der Datei neu oder geändert und wird nicht aktiviert; die bisherige Wahl bleibt.",
+  "Fix_SyncModeInstructionChanged": "Anweisung des aktiven Modus „{0}“ wurde durch den Import geändert"
 }

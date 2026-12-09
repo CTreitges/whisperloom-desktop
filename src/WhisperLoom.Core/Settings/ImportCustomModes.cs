@@ -7,6 +7,23 @@ namespace WhisperLoom.Core.Settings;
 /// <param name="FirstLine">Erste nicht leere Zeile der Anweisung (getrimmt), damit eine Datei sie nicht still austauscht.</param>
 public sealed record CustomModeChange(string Id, string Name, string FirstLine, bool IsNew);
 
+/// <summary>Art einer Import-Warnung zu eigenen Modi (Vertrag Nachtrag V2 bzw. V3).</summary>
+public enum CustomModeWarningKind
+{
+    /// <summary>V2: Die Datei wollte einen neuen oder geänderten Modus aktivieren; die bisherige Wahl bleibt.</summary>
+    NotActivated,
+
+    /// <summary>V3: Der aktive Modus bleibt, die Datei hat seine Anweisung geändert.</summary>
+    InstructionChanged,
+}
+
+/// <summary>
+/// Eine Warnung zu eigenen Modi als Daten, damit die Oberfläche sie übersetzt anzeigt (WD-FIXES X-4). <paramref name="Text"/>
+/// ist derselbe deutsche Klartext wie in <see cref="ImportPreview.Warnings"/> (CLI).
+/// </summary>
+/// <param name="Mode">Name des Modus (sonst seine ID).</param>
+public sealed record CustomModeWarning(CustomModeWarningKind Kind, string Mode, string Text);
+
 /// <summary>
 /// Eigene Modi aus einer fremden Datei (Vertrag Nachtrag V2, Konzept §4): Ein Import setzt <c>refine.customActive</c>
 /// und <c>desktop.profiles[].customActive</c> nie auf einen Modus, den dieselbe Datei neu anlegt oder ändert — die
@@ -20,7 +37,8 @@ internal static class ImportCustomModes
 
     /// <summary>Prüft <paramref name="incoming"/> (Wurzel der Datei) gegen den Stand und setzt die Auswahl zurück.</summary>
     /// <returns>Neue und geänderte Modi in der Reihenfolge der Datei.</returns>
-    public static List<CustomModeChange> Guard(JsonObject incoming, WhisperLoomSettings current, JsonObject currentTree, List<string> warnings)
+    public static List<CustomModeChange> Guard(JsonObject incoming, WhisperLoomSettings current, JsonObject currentTree, List<string> warnings,
+        List<CustomModeWarning>? modeWarnings = null)
     {
         var refines = Sections(incoming, "refine").ToList();
         if (refines.LastOrDefault(r => Last(r, "customModes") is JsonArray) is not { } withModes)
@@ -47,6 +65,9 @@ internal static class ImportCustomModes
             }
         }
         var touched = changes.Select(c => c.Id).Where(id => id.Length > 0).ToHashSet(StringComparer.Ordinal);
+        var names = changes.Where(c => c.Id.Length > 0).GroupBy(c => c.Id, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Last().Name, StringComparer.Ordinal);
+        var sink = new Warnings(warnings, modeWarnings ?? [], names);
         var remaining = fileModes.Select(m => KeyRoutes.Field(m, "id")).ToHashSet(StringComparer.Ordinal);
         var previous = current.Refine.CustomActive;
         // Bisherige Wahl, wenn es den Modus nach dem Import noch gibt; sonst keiner (der Validator verlangt eine vorhandene ID).
@@ -54,18 +75,18 @@ internal static class ImportCustomModes
 
         foreach (var refine in refines)
         {
-            Reset(refine, touched, previous, fallback, "refine.customActive", warnings);
+            Reset(refine, touched, previous, fallback, "refine.customActive", sink);
         }
         // Wirksam nach dem Import: der Wert der Datei (letzte Schreibweise), sonst die bisherige Wahl.
         var active = refines.LastOrDefault(r => Last(r, ActiveField) is not null) is { } withActive ? KeyRoutes.Field(withActive, ActiveField) : previous;
-        WarnChangedActive(active, previous, newInstruction, "refine.customActive", warnings);
+        WarnChangedActive(active, previous, newInstruction, "refine.customActive", sink);
         var oldProfiles = (ImportProfiles.Profiles(currentTree) ?? []).OfType<JsonObject>()
             .GroupBy(ImportProfiles.Identity).ToDictionary(g => g.Key, g => KeyRoutes.Field(g.Last(), ActiveField));
         foreach (var profile in (ImportProfiles.Profiles(incoming) ?? []).OfType<JsonObject>())
         {
             var was = oldProfiles.GetValueOrDefault(ImportProfiles.Identity(profile), "");
-            Reset(profile, touched, was, remaining.Contains(was) ? was : "", "desktop.profiles[].customActive", warnings);
-            WarnChangedActive(KeyRoutes.Field(profile, ActiveField), was, newInstruction, "desktop.profiles[].customActive", warnings);
+            Reset(profile, touched, was, remaining.Contains(was) ? was : "", "desktop.profiles[].customActive", sink);
+            WarnChangedActive(KeyRoutes.Field(profile, ActiveField), was, newInstruction, "desktop.profiles[].customActive", sink);
         }
         return changes;
     }
@@ -74,16 +95,16 @@ internal static class ImportCustomModes
     /// Nachtrag V3: Bleibt der bisher aktive Modus aktiv und die Datei ändert seine Anweisung, warnt der Import — sonst
     /// gälte nach einem Import ohne Vorschau (Sync) still die neue Anweisung.
     /// </summary>
-    private static void WarnChangedActive(string active, string previous, Dictionary<string, string> newInstruction, string path, List<string> warnings)
+    private static void WarnChangedActive(string active, string previous, Dictionary<string, string> newInstruction, string path, Warnings warnings)
     {
         if (active.Length > 0 && active == previous && newInstruction.TryGetValue(active, out var name))
         {
-            warnings.Add($"{path}: Anweisung des aktiven Modus „{name}“ wurde durch den Import geändert.");
+            warnings.Add(CustomModeWarningKind.InstructionChanged, name, $"{path}: Anweisung des aktiven Modus „{name}“ wurde durch den Import geändert.");
         }
     }
 
     /// <summary>Setzt jede Schreibweise von <c>customActive</c> zurück, die auf einen berührten Modus zeigt und neu gewählt wäre.</summary>
-    private static void Reset(JsonObject section, HashSet<string> touched, string previous, string fallback, string path, List<string> warnings)
+    private static void Reset(JsonObject section, HashSet<string> touched, string previous, string fallback, string path, Warnings warnings)
     {
         foreach (var key in section.Select(p => p.Key).Where(k => k.Equals(ActiveField, StringComparison.OrdinalIgnoreCase)).ToList())
         {
@@ -91,8 +112,21 @@ internal static class ImportCustomModes
             if (touched.Contains(value) && value != previous)
             {
                 section[key] = fallback;
-                warnings.Add($"{path}: Modus „{value}“ ist in der Datei neu oder geändert und wird nicht aktiviert; die bisherige Wahl bleibt.");
+                warnings.Add(CustomModeWarningKind.NotActivated, warnings.NameOf(value),
+                    $"{path}: Modus „{value}“ ist in der Datei neu oder geändert und wird nicht aktiviert; die bisherige Wahl bleibt.");
             }
+        }
+    }
+
+    /// <summary>Schreibt jede Warnung als Klartext (CLI) und als Daten (Oberfläche).</summary>
+    private sealed class Warnings(List<string> texts, List<CustomModeWarning> data, Dictionary<string, string> names)
+    {
+        public string NameOf(string id) => names.TryGetValue(id, out var name) && name.Length > 0 ? name : id;
+
+        public void Add(CustomModeWarningKind kind, string mode, string text)
+        {
+            texts.Add(text);
+            data.Add(new CustomModeWarning(kind, mode, text));
         }
     }
 

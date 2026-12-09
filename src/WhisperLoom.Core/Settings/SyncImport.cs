@@ -38,6 +38,9 @@ public sealed record ImportPreview(
     /// die Vorschau nennt sie, damit eine fremde Datei keine Anweisung still austauscht. Sichtbare Texte baut die Oberfläche.
     /// </summary>
     public IReadOnlyList<CustomModeChange> CustomModeChanges { get; init; } = [];
+
+    /// <summary>Warnungen zu eigenen Modi als Daten (Art, Modusname); dieselben Texte stehen auch in <see cref="Warnings"/>.</summary>
+    public IReadOnlyList<CustomModeWarning> CustomModeWarnings { get; init; } = [];
 }
 
 /// <summary>Ein gespeicherter Key (<see cref="Contracts.SecretNames"/>), den ein Import an <paramref name="Target"/> lenken würde.</summary>
@@ -103,9 +106,10 @@ public static class SyncImport
             enterDisabled.Add("output.pressEnter");
         }
         // Vertrag Nachtrag V2: kein automatisches Aktivieren neuer oder geänderter eigener Modi (nur hier, nicht im Provisioning).
-        var customModeChanges = ImportCustomModes.Guard(settings, current, currentTree, warnings);
+        var modeWarnings = new List<CustomModeWarning>();
+        var customModeChanges = ImportCustomModes.Guard(settings, current, currentTree, warnings, modeWarnings);
         var preview = Merge(current, file with { Settings = settings }, policy, policy.IsLocked, warnings)
-            with { EnterDisabled = enterDisabled, CustomModeChanges = customModeChanges };
+            with { EnterDisabled = enterDisabled, CustomModeChanges = customModeChanges, CustomModeWarnings = modeWarnings };
         if (preview.Settings is null)
         {
             return preview;

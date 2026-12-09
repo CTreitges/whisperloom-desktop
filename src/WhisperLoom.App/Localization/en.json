@@ -1194,5 +1194,9 @@
   "Tour_help_1": "In Settings, “Tour” sits right next to “Help”.",
   "Tour_help_2": "“Help” explains the area you are in.",
   "Fix_SetupStageNoTextModel": "“Off” is preselected because the chosen provider has no text model. Polish and the other modes work as soon as a text model is set up.",
-  "Fix_PickerCustomInProfile": "An app profile with its own mode applies here. Custom modes have no effect in this program; pick a built-in mode or change the profile in the settings."
+  "Fix_PickerCustomInProfile": "An app profile with its own mode applies here. Custom modes have no effect in this program; pick a built-in mode or change the profile in the settings.",
+  "Fix_SyncModeNew": "New custom mode “{0}”: {1}",
+  "Fix_SyncModeChanged": "Changed custom mode “{0}”: {1}",
+  "Fix_SyncModeNotActivated": "Mode “{0}” is new or changed in the file and is not activated; the previous choice stays.",
+  "Fix_SyncModeInstructionChanged": "The instruction of the active mode “{0}” was changed by the import"
 }
