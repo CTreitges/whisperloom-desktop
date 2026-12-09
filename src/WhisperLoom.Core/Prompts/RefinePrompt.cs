@@ -31,6 +31,8 @@ public sealed class RefinePrompt : IRefinePromptBuilder
             throw new ArgumentException("RefineMode.Off hat keine Anweisung", nameof(mode));
         }
         var lang = german ? "de" : "en";
+        // Vorlage „Nach Anweisung“ ist vollständig (Vertrag), ohne Schlussformel.
+        if (mode == RefineMode.Instruct) return PromptTemplates.Load(lang, "instruct");
         var sb = new StringBuilder(mode switch
         {
             RefineMode.Polish => PromptTemplates.Render(lang, "polish", paragraphs, smartFillers),

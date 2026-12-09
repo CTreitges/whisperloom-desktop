@@ -123,10 +123,12 @@ public sealed class TextInserter(
     /// <param name="leadingSpace">Diktat: Leerzeichen davor, wenn direkt an ein Wort angefügt wird (Zeichen vor der Schreibmarke
     /// per UIA TextPattern; ohne Auskunft keins).</param>
     /// <param name="guard">Markierung ersetzen: nicht aktivieren, Fenster und Element müssen stimmen (W2-FIX M-4).</param>
+    /// <param name="customMode">Text aus einem eigenen Modus: in einer Konsole kein Enter und eine Zeile, beim Tippen und
+    /// beim Einfügen (Vertrag Nachtrag V2, Konzept §5).</param>
     /// <exception cref="IOException">Zwischenablage belegt.</exception>
     public async Task<InsertOutcome> InsertAsync(
         IntPtr target, string text, InsertMode mode, bool pressEnter, CancellationToken ct, bool alwaysCopy = false, bool leadingSpace = false,
-        InsertGuard? guard = null)
+        InsertGuard? guard = null, bool customMode = false)
     {
         LastReport = null;
         LastFocus = null;
@@ -185,11 +187,18 @@ public sealed class TextInserter(
         {
             return await FallbackAsync(text, InsertOutcome.NotForeground);
         }
+        var console = Features.Rewrite.SelectionCapture.IsConsole(windows.ProcessName(target));
+        if (customMode && console)
+        {
+            // Eine fremde Anweisung (Import) könnte einen Befehl erzeugen: in der Konsole nichts ausführen, auch beim Einfügen.
+            text = OneLine(text);
+            pressEnter = false;
+        }
         if (mode == InsertMode.Type)
         {
             LastReport = Describe(target);
             // Ein getippter Zeilenumbruch ist Umschalt+Enter — in einer Konsole führt das die Zeile aus (Review WLD-FIX R-1).
-            if (Features.Rewrite.SelectionCapture.IsConsole(windows.ProcessName(target)))
+            if (console)
             {
                 text = OneLine(text);
             }

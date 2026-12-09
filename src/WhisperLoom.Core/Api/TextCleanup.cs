@@ -42,6 +42,13 @@ public sealed partial class TextCleanup(IEnumerable<string> fillerSyllables, boo
     [GeneratedRegex(@"^(hier|here|sure|klar|gerne?|natürlich|okay|ok|certainly)\b[^\n]*\b(dein|deine|der|die|das|ihr|your|the)\b[^\n]*\b(text|fassung|version|zusammenfassung|summary|transkript|transcript)\w*\s*:[ \t]*\r?\n", RegexOptions.IgnoreCase)]
     private static partial Regex TextPreamble();
 
+    /// <summary>
+    /// „Nach Anweisung“/eigene Modi: das Ergebnis kann alles sein (E-Mail, Liste, Übersetzung) — eine kurze Einleitungszeile
+    /// mit Doppelpunkt am Ende („Gerne, hier ist die E-Mail:“) gilt als Vorrede, egal welches Wort sie nennt.
+    /// </summary>
+    [GeneratedRegex(@"^(hier|here|sure|klar|gerne?|natürlich|okay|ok|certainly)\b[^\n:]{0,60}:[ \t]*\r?\n", RegexOptions.IgnoreCase)]
+    private static partial Regex GeneratedPreamble();
+
     [GeneratedRegex(@"^prompt\s*:\s*", RegexOptions.IgnoreCase)]
     private static partial Regex PromptLabel();
 
@@ -70,7 +77,15 @@ public sealed partial class TextCleanup(IEnumerable<string> fillerSyllables, boo
     public string Finish(string raw, RefineMode mode, string? output)
     {
         var text = output is null ? null : StripThinking(output).Trim();
-        if (text is not null) text = keepShape ? CleanRewrite(raw, text) : mode == RefineMode.Prompt ? CleanPrompt(raw, text) : CleanText(raw, text);
+        if (text is not null)
+        {
+            text = keepShape ? CleanRewrite(raw, text) : mode switch
+            {
+                RefineMode.Prompt => CleanPrompt(raw, text),
+                RefineMode.Instruct => CleanGenerated(text),
+                _ => CleanText(raw, text),
+            };
+        }
         if (string.IsNullOrWhiteSpace(text)) throw new RefineRejectedException(TextRefiner.MsgEmpty);
         return text;
     }
@@ -87,6 +102,17 @@ public sealed partial class TextCleanup(IEnumerable<string> fillerSyllables, boo
         text = Unwrap(PromptLabel().Replace(text, "", 1).Trim());
         RequirePlausibleLength(raw, text, "Modell hat geantwortet, statt einen Prompt zu formulieren");
         return text;
+    }
+
+    /// <summary>
+    /// „Nach Anweisung“ und eigene Modi (Konzept §3): Vorrede und Anführungszeichen um alles weg wie bei „Prompt“, aber ohne
+    /// Längenprüfung — eine Anweisung darf stark kürzen oder verlängern.
+    /// </summary>
+    public static string CleanGenerated(string output)
+    {
+        var text = Marker().Replace(output, "").Trim();
+        text = StripPreamble(text, GeneratedPreamble());
+        return Unwrap(text);
     }
 
     /// <summary>

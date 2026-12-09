@@ -281,9 +281,13 @@ public sealed partial class DictationController
         return LastErrorClass is null ? "done" : "error";
     }
 
-    /// <summary>Stufen-Einstellungen mit der Stufe des Profils (sonst unverändert).</summary>
+    /// <summary>
+    /// Stufen-Einstellungen mit der Stufe des Profils (sonst unverändert). Eine von der IT gesperrte Stufe schaltet einen
+    /// aktiven eigenen Modus ab (Konzept custom-modes.md §4) — <see cref="WithStage"/> übernimmt keine eigenen Modi.
+    /// </summary>
     private RefineSettings EffectiveRefine() =>
-        ActiveProfile is { Profile.Stage.Length: > 0 } m && !StageLocked ? WithStage(Settings.Refine, m.Profile.Stage) : Settings.Refine;
+        StageLocked ? WithStage(Settings.Refine, Settings.Refine.Stage)
+        : ActiveProfile is { Profile.Stage.Length: > 0 } m ? WithStage(Settings.Refine, m.Profile.Stage) : Settings.Refine;
 
     private static RefineSettings WithStage(RefineSettings refine, string stage) => new()
     {

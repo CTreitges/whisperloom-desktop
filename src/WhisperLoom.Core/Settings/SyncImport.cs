@@ -32,6 +32,12 @@ public sealed record ImportPreview(
 
     /// <summary>Neue Ziele (Origin) für Diktattext — Erkennung, Textverbesserung, eingeschaltete Fallbacks —, auch ohne Key.</summary>
     public IReadOnlyList<string> DictationTargets { get; init; } = [];
+
+    /// <summary>
+    /// Eigene Modi, die die Datei neu anlegt oder ändert, mit Name und erster Zeile der Anweisung (Vertrag Nachtrag V2):
+    /// die Vorschau nennt sie, damit eine fremde Datei keine Anweisung still austauscht. Sichtbare Texte baut die Oberfläche.
+    /// </summary>
+    public IReadOnlyList<CustomModeChange> CustomModeChanges { get; init; } = [];
 }
 
 /// <summary>Ein gespeicherter Key (<see cref="Contracts.SecretNames"/>), den ein Import an <paramref name="Target"/> lenken würde.</summary>
@@ -96,7 +102,10 @@ public static class SyncImport
         {
             enterDisabled.Add("output.pressEnter");
         }
-        var preview = Merge(current, file with { Settings = settings }, policy, policy.IsLocked, warnings) with { EnterDisabled = enterDisabled };
+        // Vertrag Nachtrag V2: kein automatisches Aktivieren neuer oder geänderter eigener Modi (nur hier, nicht im Provisioning).
+        var customModeChanges = ImportCustomModes.Guard(settings, current, currentTree, warnings);
+        var preview = Merge(current, file with { Settings = settings }, policy, policy.IsLocked, warnings)
+            with { EnterDisabled = enterDisabled, CustomModeChanges = customModeChanges };
         if (preview.Settings is null)
         {
             return preview;

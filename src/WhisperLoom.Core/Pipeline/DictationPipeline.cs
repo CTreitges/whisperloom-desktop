@@ -107,7 +107,7 @@ public sealed class DictationPipeline(
         var refinement = SettingsAccess.RefinementFor(s, RefineWay.Share);
         if (refinement.Mode == RefineMode.Off) return new SharedRefine.Result(RefineMode.Off, null, null);
         var keys = await SettingsAccess.KeysAsync(secrets, ct, s).ConfigureAwait(false);
-        var plan = await PlanAsync(s, keys, refinement.Mode, SettingsAccess.EngineOf(s) != Engine.Offline, ct).ConfigureAwait(false);
+        var plan = await PlanAsync(s, keys, refinement, SettingsAccess.EngineOf(s) != Engine.Offline, ct).ConfigureAwait(false);
         if (plan.Route is RefineRoute.Raw raw)
         {
             // „Überspringen“ ohne eigenen Zugang gilt wie „Aus“: so gewollt, kein Hinweis.
@@ -137,8 +137,8 @@ public sealed class DictationPipeline(
         var s = settings();
         if (SettingsAccess.EngineOf(s) != Engine.Offline) return false;
         var keys = await SettingsAccess.KeysAsync(secrets, ct, s).ConfigureAwait(false);
-        var stage = mode ?? SettingsAccess.RefinementFor(s, RefineWay.Dictation).Mode;
-        return (await PlanAsync(s, keys, stage, false, ct).ConfigureAwait(false)).Route is RefineRoute.Local;
+        var refinement = mode is { } fixedMode ? new Refinement(fixedMode) : SettingsAccess.RefinementFor(s, RefineWay.Dictation);
+        return (await PlanAsync(s, keys, refinement, false, ct).ConfigureAwait(false)).Route is RefineRoute.Local;
     }
 
     /// <summary>Ob überhaupt diktiert werden kann (Zugang vollständig bzw. lokale Erkennung bereit).</summary>
@@ -159,7 +159,7 @@ public sealed class DictationPipeline(
     {
         var s = settings();
         var keys = await SettingsAccess.KeysAsync(secrets, ct, s).ConfigureAwait(false);
-        return await PlanAsync(s, keys, mode, networkProven, ct).ConfigureAwait(false);
+        return await PlanAsync(s, keys, new Refinement(mode), networkProven, ct).ConfigureAwait(false);
     }
 
     /// <summary>Womit erkannt wird (ohne Prüfung, ob der Zugang vollständig ist).</summary>
@@ -201,12 +201,18 @@ public sealed class DictationPipeline(
         Action? onStart,
         CancellationToken ct)
     {
-        var plan = await PlanAsync(s, keys, refinement.Mode, networkProven, ct).ConfigureAwait(false);
+        var plan = await PlanAsync(s, keys, refinement, networkProven, ct).ConfigureAwait(false);
         string? ai = null;
         string? skipped = null;
         string? note = null;
         string? skippedClass = null;
-        if (plan.Route is RefineRoute.Raw r)
+        if (refinement.Custom is { } custom && string.IsNullOrWhiteSpace(custom.Instruction))
+        {
+            // Leere Anweisung: Hinweis statt Fehlaufruf, der Text bleibt (Rohtext mit Regeln).
+            skipped = CustomModeRules.MsgNoInstruction;
+            skippedClass = CustomModeRules.EmptyInstructionClass;
+        }
+        else if (plan.Route is RefineRoute.Raw r)
         {
             skipped = r.Hint is { } hint ? RefinePlan.Message(hint) : null;
         }
@@ -238,9 +244,10 @@ public sealed class DictationPipeline(
     /// Sammelt die Eingaben der Entscheidungstabelle. Netz nur, wenn es zählt (Online-Erkennung oder eigener Zugang), das
     /// lokale Modell nur bei lokaler Erkennung — bei Stufe „Aus“ beides nicht.
     /// </summary>
-    private async Task<RefinePlan> PlanAsync(WhisperLoomSettings s, AccessKeys keys, RefineMode mode, bool networkProven, CancellationToken ct)
+    private async Task<RefinePlan> PlanAsync(WhisperLoomSettings s, AccessKeys keys, Refinement refinement, bool networkProven, CancellationToken ct)
     {
-        var access = SettingsAccess.Llm(s, keys, _cache, mode);
+        var mode = refinement.Mode;
+        var access = SettingsAccess.Llm(s, keys, _cache, refinement);
         var engine = SettingsAccess.EngineOf(s);
         var stageActive = mode != RefineMode.Off;
         var ownOnlineReady = SetupState.LlmReady(access);
@@ -250,7 +257,7 @@ public sealed class DictationPipeline(
         var rule = Engines.RuleFromKey(s.Offline.Refine).Effective(textModelFits: local is not null);
         var route = RefineDecision.Route(engine, rule, stageActive, ownOnlineReady, network, localReady);
         // Ein unvollständiger Fallback springt gar nicht erst ein.
-        var fallback = SettingsAccess.LlmFallback(s, keys, _cache, mode) is { } f && SetupState.LlmReady(f) ? f : null;
+        var fallback = SettingsAccess.LlmFallback(s, keys, _cache, refinement) is { } f && SetupState.LlmReady(f) ? f : null;
         return new RefinePlan(route, access, fallback, local, new RefineServices(http, prompts, _cleanup, _cache.RememberNoTemperature));
     }
 

@@ -37,7 +37,22 @@
     "polishCleanup": "clean",
     "summarizeForm": "auto",
     "paragraphsPolish": true,
-    "paragraphsBeautify": false
+    "paragraphsBeautify": false,
+    "customModes": [
+      {
+        "id": "email",
+        "name": "E-Mail",
+        "instruction": "Schreib das als freundliche Kunden-E-Mail.",
+        "model": ""
+      }
+    ],
+    "customActive": "",
+    "slots": [
+      "polish",
+      "beautify",
+      "prompt",
+      "custom:email"
+    ]
   },
   "share": {
     "stage": "beautify",

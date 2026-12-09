@@ -18,6 +18,13 @@ public enum RefineMode
 
     /// <summary>Formt das Diktat zu einem Prompt für einen KI-Assistenten.</summary>
     Prompt,
+
+    /// <summary>
+    /// „Nach Anweisung“ (Vertrag <c>contract-slots.md</c>): das Diktat ist die Anweisung, das Modell schreibt den Text. Mit
+    /// <see cref="Refinement.Custom"/> läuft hier auch ein eigener Modus (Diktat = Material, Anweisung aus dem Modus).
+    /// Freigeschaltet wie <see cref="Prompt"/>.
+    /// </summary>
+    Instruct,
 }
 
 public static class RefineModes
@@ -33,7 +40,7 @@ public static class RefineModes
     /// <summary>Stufen mit eigenem Schalter „Absätze“ beim Diktat.</summary>
     public static readonly IReadOnlyList<RefineMode> ParagraphStages = [RefineMode.Polish, RefineMode.Beautify];
 
-    /// <summary>Gespeicherter Schlüssel: off, polish, beautify, summarize, readable, prompt.</summary>
+    /// <summary>Gespeicherter Schlüssel: off, polish, beautify, summarize, readable, prompt, instruct.</summary>
     public static string Key(this RefineMode mode) => mode switch
     {
         RefineMode.Off => "off",
@@ -42,19 +49,24 @@ public static class RefineModes
         RefineMode.Summarize => "summarize",
         RefineMode.Readable => "readable",
         RefineMode.Prompt => "prompt",
+        RefineMode.Instruct => "instruct",
         _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, null),
     };
 
     /// <summary>
-    /// Unter welcher Stufe das Textmodell eingestellt ist: „Lesbar“ rechnet mit dem Glätten-Modell.
-    /// null = aus, kein Modell.
+    /// Unter welcher Stufe das Textmodell eingestellt ist: „Lesbar“ rechnet mit dem Glätten-Modell, „Nach Anweisung“ mit dem
+    /// Prompt-Modell (kein eigener Schlüssel unter <c>llm.stageModels</c>, Vertrag). null = aus, kein Modell.
     /// </summary>
     public static RefineMode? ModelStage(this RefineMode mode) => mode switch
     {
         RefineMode.Off => null,
         RefineMode.Polish or RefineMode.Readable => RefineMode.Polish,
+        RefineMode.Instruct => RefineMode.Prompt,
         _ => mode,
     };
+
+    /// <summary>Stufen, deren Ergebnis frei formuliert ist (keine Füllwort-Regeln danach, Gliederung bleibt).</summary>
+    public static bool IsGenerative(this RefineMode mode) => mode is RefineMode.Prompt or RefineMode.Instruct;
 
     /// <summary>Die wählbaren Stufen — „Prompt“ nur für die, die sie eingeschaltet haben.</summary>
     public static IReadOnlyList<RefineMode> SettingsFor(bool promptEnabled) =>

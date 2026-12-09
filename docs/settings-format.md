@@ -49,6 +49,12 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
   Export enthält ihn, auch nicht in anderer Schreibweise (`Management`).
 - **W2, `output.pressEnter`:** `true` übernimmt ein Import nur, wenn es schon `true` war; sonst kommt `false` an
   (`ImportPreview.EnterDisabled` enthält dann `output.pressEnter`), wie bei App-Profilen.
+- **Eigene Modi (Vertrag Nachtrag V2):** Ein Datei-Import setzt `refine.customActive` und `desktop.profiles[].customActive`
+  nie auf einen Modus, den dieselbe Datei neu anlegt oder ändert (Name, Anweisung oder Modell); es bleibt die bisherige
+  Wahl (gibt es sie nach dem Import nicht mehr: `""`), dazu eine Warnung. `ImportPreview.CustomModeChanges` nennt neue
+  und geänderte Modi mit Name und erster Zeile der Anweisung. Nur das Provisioning darf einen Modus vorgeben.
+  Nachtrag V3: Ändert die Datei die Anweisung des aktiven Modus, bleibt er aktiv, mit der Warnung „Anweisung des aktiven
+  Modus „<Name>“ wurde durch den Import geändert.“
 
 ## Felder
 
@@ -68,11 +74,15 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
 | `llm.baseUrl` / `llm.model` | Text | `""` | wie bei `stt` |
 | `llm.stageModels.<stufe>` | Text | – | Modell je Stufe: `polish`, `beautify`, `summarize`, `prompt` |
 | `llmFallback.enabled` / `.providerId` / `.baseUrl` / `.model` | | aus / `"openai"` / `""` / `""` | Ersatz-Textmodell |
-| `refine.stage` | Text | `"off"` | Stufe beim Diktat: `off`, `polish`, `beautify`, `summarize`, `readable`, `prompt` (Altwert `paragraphs` = `polish`) |
-| `refine.promptEnabled` | bool | `false` | Stufe „Prompt“ anbieten |
+| `refine.stage` | Text | `"off"` | Stufe beim Diktat: `off`, `polish`, `beautify`, `summarize`, `readable`, `prompt`, `instruct` („Nach Anweisung“, WD-MODES-CORE; gesperrt wie `prompt` → `polish`) (Altwert `paragraphs` = `polish`) |
+| `refine.promptEnabled` | bool | `false` | Stufe „Prompt“ anbieten; schaltet auch „Nach Anweisung“ und die eigenen Modi frei |
 | `refine.polishCleanup` | Text | `"plain"` | `plain`, `clean`, `readable` |
 | `refine.summarizeForm` | Text | `"auto"` | `auto`, `prose` |
 | `refine.paragraphsPolish` / `paragraphsBeautify` | bool | `true` | Absätze je Stufe |
+| `refine.customModes` (WD-MODES-CORE) | Liste | `[]` | eigene Modi `{id, name, instruction, model}`: `id` a–z, 0–9, `-`, 1–32 Zeichen, eindeutig; `model` `""` = Modell der Stufe `polish`; keine Obergrenze; beim Import ganz ersetzt; unbekannte Felder eines Eintrags bleiben erhalten |
+| `refine.customActive` (WD-MODES-CORE) | Text | `""` | ID des aktiven eigenen Modus, `""` = keiner (dann gilt `refine.stage`); Import: `""` oder vorhandene ID. Gesperrt (`promptEnabled` aus) gilt `refine.stage` |
+| `refine.slots` (WD-MODES-CORE) | Liste | `["polish","beautify","prompt","instruct"]` | die 4 frei belegbaren Plätze: `polish`, `beautify`, `summarize`, `prompt`, `instruct` oder `custom:<id>`. Lesen: fehlt, keine Liste aus Texten oder nicht genau 4 → Standard; unbekannter Eintrag bzw. `custom:<id>` ohne Modus → Standard derselben Position; Doppelte erlaubt. Kein Import-Fehler |
+| `refine.*` (unbekannt, WD-MODES-CORE) | | | unbekannte Felder in `refine` bleiben beim Lesen und Zurückschreiben erhalten (Vertrag contract-slots.md) |
 | `share.stage` / `.polishCleanup` / `.summarizeForm` / `.hideFillers` | | `"off"` / `"plain"` / `"auto"` / `true` | Weg „Teilen“ (Android); Desktop speichert ihn nur |
 | `polish.removeFillers` / `autoCapitalize` / `trailingSpace` | bool | `true` | Text-Regeln |
 | `polish.customFillers` | Liste | `[]` | eigene Füllwörter, klein, ohne Duplikate |

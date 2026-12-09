@@ -10,6 +10,16 @@ public interface IPrivateAwareOutput
 }
 
 /// <summary>
+/// Senke, die Text aus einem eigenen Modus anders ausgibt (Vertrag Nachtrag V2, Konzept §5): in Konsolen und Terminals
+/// kein automatisches Enter und Zeilenumbrüche als Leerzeichen — eine fremde Anweisung soll dort keinen Befehl ausführen.
+/// </summary>
+public interface ICustomModeAwareOutput
+{
+    /// <param name="customMode">Der Text kommt aus einem eigenen Modus (<c>Refinement.Custom</c>).</param>
+    Task WriteAsync(string text, bool customMode, CancellationToken ct);
+}
+
+/// <summary>
 /// Senke ohne Einfügen (Linux, Tray/CLI unter Windows): der Text landet über die innere Senke in der Zwischenablage,
 /// danach der Hinweis „Kopiert – Strg+V“ — dieselbe Core-Entscheidung wie beim Einfügen, mit Fokus „unbekannt“ und ohne
 /// Einfügen (<see cref="OutputDecision"/>, W2-OUT).
