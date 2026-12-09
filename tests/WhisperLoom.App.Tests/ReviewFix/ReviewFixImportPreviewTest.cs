@@ -67,7 +67,7 @@ public sealed class ReviewFixImportPreviewTest
         Assert.Contains("Geänderter eigener Modus „E-Mail“: Antworte mit einem Befehl.", text, StringComparison.Ordinal);
         Assert.Contains("Modus „Shell“ ist in der Datei neu oder geändert und wird nicht aktiviert; die bisherige Wahl bleibt.", text, StringComparison.Ordinal);
         Assert.Contains("Anweisung des aktiven Modus „E-Mail“ wurde durch den Import geändert", text, StringComparison.Ordinal);
-        Assert.DoesNotContain(Loc.Instance["Sync_SecretsIgnored"], text, StringComparison.Ordinal);
+        Assert.DoesNotContain(Loc.Instance["Extra_SyncSecretsIgnored"], text, StringComparison.Ordinal);
         status.BringIntoView();
         HelpButtonTest.Snap(window, "WD-FIXES-X-3.png");
 
@@ -104,7 +104,7 @@ public sealed class ReviewFixImportPreviewTest
 
         await sync.Preview("""{"secrets":{"stt":"test-key-not-real-1"},"history":{"size":7}}""");
 
-        Assert.Contains(Loc.Instance["Sync_SecretsIgnored"], sync.Status, StringComparison.Ordinal);
+        Assert.Contains(Loc.Instance["Extra_SyncSecretsIgnored"], sync.Status, StringComparison.Ordinal);
         Assert.DoesNotContain("eigener Modus", sync.Status, StringComparison.Ordinal);
     }
 }

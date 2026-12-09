@@ -79,9 +79,17 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
         {
             lines.Add(Loc.Instance.Format("Sync_Preview", preview.Changes.Count(c => !c.Locked)));
         }
+        // EXTRA-IMPORT-WARN: jede Import-Warnung einzeln und übersetzt; eine Core-Warnung ohne Art bleibt als Klartext
+        // sichtbar, statt auf einen Pauschalsatz abgebildet zu werden.
+        lines.AddRange(preview.ImportWarnings.Select(w => Loc.Instance[w.Kind switch
+        {
+            ImportWarningKind.SecretsIgnored => "Extra_SyncSecretsIgnored",
+            ImportWarningKind.PolicyIgnored => "Extra_SyncPolicyIgnored",
+            _ => "Extra_SyncManagementIgnored",
+        }]));
+        var known = preview.CustomModeWarnings.Select(w => w.Text).Concat(preview.ImportWarnings.Select(w => w.Text)).ToHashSet(StringComparer.Ordinal);
+        lines.AddRange(preview.Warnings.Where(w => !known.Contains(w)));
         // X-3/X-4 (WD-FIXES): Warnungen zu eigenen Modi einzeln und übersetzt, dazu neue und geänderte Modi mit erster Zeile.
-        var modeTexts = preview.CustomModeWarnings.Select(w => w.Text).ToHashSet(StringComparer.Ordinal);
-        lines.AddRange(preview.Warnings.Where(w => !modeTexts.Contains(w)).Select(_ => Loc.Instance["Sync_SecretsIgnored"]));
         lines.AddRange(preview.CustomModeChanges.Select(c =>
             Loc.Instance.Format(c.IsNew ? "Fix_SyncModeNew" : "Fix_SyncModeChanged", c.Name, c.FirstLine)));
         lines.AddRange(preview.CustomModeWarnings.Select(w => Loc.Instance.Format(w.Kind switch
@@ -129,9 +137,16 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
                 await controller.ApplySettingsAsync(settings);
                 Status = Loc.Instance["Sync_Applied"];
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                Status = Loc.Instance["Settings_HistoryClearError"];
+                // FOLGE-SYNC-ERRORS (wie SettingsViewModel.ApplyAsync): Hat die App den Stand nicht übernommen, scheiterte schon das
+                // Schreiben der Datei und nichts wurde importiert; sonst scheiterte erst das Löschen des Verlaufs.
+                // Review 1: Umgelenkte Keys sind zu diesem Zeitpunkt schon gelöscht (Reihenfolge oben bleibt: ein Key geht nie an
+                // ein neues Ziel); dann sagt die Meldung das, statt „nichts geändert“ zu behaupten.
+                Status = ReferenceEquals(controller.Settings, settings) ? Loc.Instance["Settings_HistoryClearError"]
+                    : preview.DroppedKeys.Count > 0
+                        ? Loc.Instance.Format("Folge_SyncSaveFailedKeysDropped", string.Join(", ", preview.DroppedKeys.Select(d => d.Name)))
+                        : Loc.Instance["Folge_SyncSaveFailed"];
             }
         }
         catch (IOException)

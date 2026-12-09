@@ -707,7 +707,9 @@
   "Sync_KeyStored": "stored",
   "Sync_Preview": "{0} changes — review and apply.",
   "Sync_PreviewTitle": "Changes from the file",
-  "Sync_SecretsIgnored": "Keys and policy in the file are ignored (only via \"WhisperLoom provision\").",
+  "Extra_SyncSecretsIgnored": "Keys in the file (secrets) are ignored; keys are taken over only via \"WhisperLoom provision\".",
+  "Extra_SyncPolicyIgnored": "Policy in the file (policy) is ignored; a policy is taken over only via \"WhisperLoom provision\".",
+  "Extra_SyncManagementIgnored": "Company connection in the file (management) is ignored; it belongs to the device and never comes via import.",
   "TextEngine_bundled": "Bundled model",
   "TextEngine_ollama": "Ollama",
   "TextEngine_server": "Local server",
@@ -1219,5 +1221,7 @@
   "Extra_Selection_SpeakInstruction": "Speak the instruction now, then press your “dictation” shortcut again. The result goes to the clipboard.",
   "Extra_VersionList_HelpName": "Help on updates (F1)",
   "Folge_Company_HttpWarning": "Unencrypted (http://): the company code, company settings including keys and dictations sent via the company server can be read on the network. Only use it on your own network or over a VPN – better ask IT for the https:// address.",
-  "Folge_Help_privacy_Clipboard": "• Windows clipboard history (Win+V): when inserting, WhisperLoom marks the text so it ends up neither in the history nor in the cloud clipboard. If the text deliberately stays on the clipboard (“Always copy to the clipboard too”, output to the clipboard or when inserting is not possible), Windows keeps it in the history and, with sync across devices turned on, syncs it via the cloud of your Microsoft account. To turn this off: Windows Settings › System › Clipboard."
+  "Folge_Help_privacy_Clipboard": "• Windows clipboard history (Win+V): when inserting, WhisperLoom marks the text so it ends up neither in the history nor in the cloud clipboard. If the text deliberately stays on the clipboard (“Always copy to the clipboard too”, output to the clipboard or when inserting is not possible), Windows keeps it in the history and, with sync across devices turned on, syncs it via the cloud of your Microsoft account. To turn this off: Windows Settings › System › Clipboard.",
+  "Folge_SyncSaveFailed": "Not imported: the settings file could not be written. Nothing was changed. Check that the data folder is writable and import the file again.",
+  "Folge_SyncSaveFailedKeysDropped": "Not imported: the settings file could not be written. The settings are unchanged, but these keys were already deleted: {0}. Check that the data folder is writable and import the file again. Then enter the keys again under \"Connections\" if you trust the target."
 }
