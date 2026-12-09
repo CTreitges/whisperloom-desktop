@@ -41,6 +41,9 @@ public sealed record ImportPreview(
 
     /// <summary>Warnungen zu eigenen Modi als Daten (Art, Modusname); dieselben Texte stehen auch in <see cref="Warnings"/>.</summary>
     public IReadOnlyList<CustomModeWarning> CustomModeWarnings { get; init; } = [];
+
+    /// <summary>Übrige Warnungen des Imports als Daten (Art); ihre Texte stehen auch in <see cref="Warnings"/>.</summary>
+    public IReadOnlyList<ImportWarning> ImportWarnings { get; init; } = [];
 }
 
 /// <summary>Ein gespeicherter Key (<see cref="Contracts.SecretNames"/>), den ein Import an <paramref name="Target"/> lenken würde.</summary>
@@ -74,9 +77,19 @@ public static class SyncImport
     public static ImportPreview Preview(WhisperLoomSettings current, SyncDocument file, PolicySettings policy, IReadOnlyCollection<string> storedKeys)
     {
         var warnings = new List<string>();
+        var importWarnings = new List<ImportWarning>();
         if (file.Secrets.Count > 0 || file.Policy is not null)
         {
-            warnings.Add("Keys und Richtlinie (secrets, policy) übernimmt nur „WhisperLoom provision“; hier ignoriert.");
+            const string text = "Keys und Richtlinie (secrets, policy) übernimmt nur „WhisperLoom provision“; hier ignoriert.";
+            warnings.Add(text);
+            if (file.Secrets.Count > 0)
+            {
+                importWarnings.Add(new ImportWarning(ImportWarningKind.SecretsIgnored, text));
+            }
+            if (file.Policy is not null)
+            {
+                importWarnings.Add(new ImportWarning(ImportWarningKind.PolicyIgnored, text));
+            }
         }
         // Gerätebezogene Ziele, die keine fremde Datei setzen darf: Vokabular-Datei und die Ollama-Adresse (lokale
         // Textverbesserung, ohne Key, aber mit Diktattext). „local“ liest die App ohne Rücksicht auf Groß-/Kleinschreibung.
@@ -98,7 +111,9 @@ public static class SyncImport
         // management.* ist Gerätezustand: nie importiert.
         if (RemoveIgnoringCase(settings, ManagedPaths.ManagementSection))
         {
-            warnings.Add("management (Firmen-Anbindung) übernimmt kein Import; hier ignoriert.");
+            const string text = "management (Firmen-Anbindung) übernimmt kein Import; hier ignoriert.";
+            warnings.Add(text);
+            importWarnings.Add(new ImportWarning(ImportWarningKind.ManagementIgnored, text));
         }
         var currentTree = Tree(current);
         var enterDisabled = ImportProfiles.DisableNewEnter(settings, currentTree);
@@ -113,6 +128,7 @@ public static class SyncImport
         var preview = merge with
         {
             EnterDisabled = enterDisabled, CustomModeChanges = customModeChanges, CustomModeWarnings = [.. modeWarnings, .. merge.CustomModeWarnings],
+            ImportWarnings = importWarnings,
         };
         if (preview.Settings is null)
         {
