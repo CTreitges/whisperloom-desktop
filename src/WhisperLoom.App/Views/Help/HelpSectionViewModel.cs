@@ -65,10 +65,17 @@ public sealed partial class HelpSectionViewModel : ObservableObject, IDisposable
 
     internal IReadOnlyList<HelpShortcutView> ShortcutRows { get; set; } = [];
 
-    internal void SetShortcuts(IReadOnlyList<HelpShortcutView> rows)
+    /// <summary>Satz unter der Karte „Kurz erklärt“ (Windows: wo man die Tasten ändert; Linux: Befehle fürs Desktop-Kürzel).</summary>
+    public string ShortcutsWhere => Loc.Instance[ShortcutsWhereKey];
+
+    internal string ShortcutsWhereKey { get; set; } = "Help_Short_Where";
+
+    internal void SetShortcuts(IReadOnlyList<HelpShortcutView> rows, string whereKey)
     {
         ShortcutRows = rows;
+        ShortcutsWhereKey = whereKey;
         OnPropertyChanged(nameof(Shortcuts));
+        OnPropertyChanged(nameof(ShortcutsWhere));
     }
 
     /// <summary>Ziel von „Einstellung öffnen“ (WD-HELP, R-10); null = Abschnitt ohne Knopf.</summary>

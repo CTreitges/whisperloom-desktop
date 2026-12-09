@@ -15,9 +15,15 @@ public sealed class HelpHost(Func<HelpViewModel> create)
     /// </summary>
     public Func<HelpShortcuts>? Shortcuts { get; init; }
 
-    /// <summary>Die Hilfe der App: Kürzel aus den aktuellen Einstellungen (<paramref name="settings"/>; null = Standards).</summary>
-    public static HelpHost ForSettings(Func<Core.Contracts.Settings.WhisperLoomSettings?> settings) =>
-        new(() => new HelpViewModel()) { Shortcuts = () => settings() is { } s ? HelpShortcuts.From(s) : HelpShortcuts.Defaults };
+    /// <summary>
+    /// Die Hilfe der App: Kürzel aus den aktuellen Einstellungen (<paramref name="settings"/>; null = Standards); unter Linux die
+    /// Befehle fürs Desktop-Kürzel (EXTRA-UI-SMALL, U1). <paramref name="windows"/>: null = dieses Betriebssystem.
+    /// </summary>
+    public static HelpHost ForSettings(Func<Core.Contracts.Settings.WhisperLoomSettings?> settings, bool? windows = null)
+    {
+        var onWindows = windows ?? OperatingSystem.IsWindows();
+        return new(() => new HelpViewModel()) { Shortcuts = () => HelpShortcuts.For(settings(), onWindows) };
+    }
 
     public void Open(string topic)
     {

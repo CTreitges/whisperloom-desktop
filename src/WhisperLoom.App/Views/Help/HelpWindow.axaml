@@ -166,7 +166,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Classes="caption" Text="{Binding [Help_Short_Where], Source={x:Static l:Loc.Instance}}" TextWrapping="Wrap" />
+                <TextBlock x:Name="ShortcutsWhere" Classes="caption" Text="{Binding ShortcutsWhere}" TextWrapping="Wrap" />
                 <!-- Platz für „Tour starten“ (R-9): WD-TOUR setzt den Knopf hier ein; bis dahin leer und unsichtbar. -->
                 <ContentControl x:Name="TourStartSlot" IsVisible="{Binding $self.Content, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <!-- WD-TOUR: „Tour starten“ öffnet die Einstiegs-Tour. -->
