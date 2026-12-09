@@ -63,8 +63,9 @@
   </Window.Styles>
 
   <Grid RowDefinitions="Auto,Auto,*" Margin="24,20,24,24" RowSpacing="{DynamicResource Loom.Space.4}">
-    <!-- Kopf: Zustand, Pegel und Hauptaktion links; Stufe, Sprache, Schrift und Thema rechts. -->
-    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Loom.Space.5}">
+    <!-- Kopf: Zustand, Pegel und Hauptaktion links; Einstellungen, Hilfe, Modus, Sprache, Schrift und Thema rechts.
+         WD-HELP: links hat Vorrang (Auto), rechts bricht um, wenn der Platz nicht reicht (200 % Text, schmales Fenster). -->
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Loom.Space.5}">
       <StackPanel Margin="17,0,0,0" Spacing="{DynamicResource Loom.Space.3}">
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.3}">
           <ds:LoomIcon x:Name="RecordDot" Data="{DynamicResource Loom.Icon.Record}" Width="32" Height="32" VerticalAlignment="Center"
@@ -112,6 +113,16 @@
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
               <ds:LoomIcon Data="{DynamicResource Loom.Icon.Settings}" VerticalAlignment="Center" />
               <TextBlock Text="{Binding [Stage_Settings], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <!-- WD-HELP (R-1): „Hilfe“ neben „Einstellungen“, an derselben Stelle wie in den anderen Fenstern; Ziel der Tour (T-10). -->
+          <Button x:Name="HelpButton" Classes="secondary" Click="OnHelp" VerticalAlignment="Center"
+                  AutomationProperties.Name="{Binding [Help_Button], Source={x:Static l:Loc.Instance}}"
+                  AutomationProperties.HelpText="{Binding [Help_StageButton_Tip], Source={x:Static l:Loc.Instance}}"
+                  ToolTip.Tip="{Binding [Help_StageButton_Tip], Source={x:Static l:Loc.Instance}}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+              <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" VerticalAlignment="Center" Foreground="{DynamicResource Loom.Accent}" />
+              <TextBlock Text="{Binding [Help_Button], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <!-- WD-MODES-UI (R-27): der Chip öffnet denselben Modus-Wähler wie im Overlay, statt still weiterzuschalten. -->

@@ -1,8 +1,8 @@
 {
   "screens": [
     { "name": "setup", "section": "start", "scene": "setup", "markers": ["name:StepList", "name:ProgressText", "name:UsageBox", "name:SkipButton"] },
-    { "name": "stage", "section": "dictation", "scene": "stage", "markers": ["name:ToggleButton", "name:StageButton", "name:RawText", "name:ResultText"] },
-    { "name": "text", "section": "stages", "scene": "settings:modes", "markers": ["path:refine.slots", "path:refine.promptEnabled", "path:refine.stage"], "height": 900 },
+    { "name": "stage", "section": "dictation", "scene": "stage", "markers": ["name:ToggleButton", "name:StageButton", "name:RawText", "name:ResultText", "name:HelpButton"] },
+    { "name": "modes", "section": "modes", "scene": "settings:modes", "markers": ["path:refine.slots", "path:refine.promptEnabled", "path:refine.stage"], "height": 900 },
     { "name": "hotkeys", "section": "hotkeys", "scene": "settings:dictation", "markers": ["path:desktop.hotkeyHold", "path:desktop.hotkeyToggle", "path:desktop.hotkeyStage", "path:desktop.hotkeyReinsert"], "height": 760 },
     { "name": "selection", "section": "selection", "scene": "picker", "markers": ["name:Selected", "name:Picker"] },
     { "name": "selectionsettings", "section": "selection", "scene": "settings:dictation:selection", "markers": ["path:selection.hotkeyCombo", "path:selection.floatingButton", "path:selection.ctrlRightClick"], "height": 900 },

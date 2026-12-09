@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:ds="using:WhisperLoom.App.Design">
+                    xmlns:ds="using:WhisperLoom.App.Design"
+                    xmlns:l="using:WhisperLoom.App.Localization">
   <!--
     Vorlagen der Bausteine (docs/design-system.md). Farben nur über DynamicResource Loom.*, damit hell/dunkel live wechselt.
     Doku: docs.avaloniaui.net/docs/basics/user-interface/styling/control-themes (abgerufen 2026-11-01).
@@ -18,11 +19,15 @@
             <Grid ColumnDefinitions="*,Auto" Margin="17,0,0,0">
               <TextBlock Text="{TemplateBinding Title}" FontSize="{DynamicResource Loom.Font.PageTitle}" FontWeight="SemiBold"
                          Foreground="{DynamicResource Loom.Text}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.HeadingLevel="1" />
-              <!-- W2-HELP: runder Hilfe-Knopf rechts neben dem Titel, auf jeder Seite an derselben Stelle (B6); öffnet den Abschnitt der Hilfe. -->
-              <Button Name="PART_Help" Grid.Column="1" Classes="icon" Command="{TemplateBinding HelpCommand}" VerticalAlignment="Top"
-                      CornerRadius="16" Margin="12,0,0,0"
+              <!-- W2-HELP: Hilfe-Knopf rechts neben dem Titel, auf jeder Seite an derselben Stelle (B6); öffnet den Abschnitt der Hilfe.
+                   WD-HELP (R-2, Hilfe-Konzept 1): mit Symbol und dem Wort „Hilfe“ statt nur „?“ – gleich in jedem Fenster. -->
+              <Button Name="PART_Help" Grid.Column="1" Classes="secondary" Command="{TemplateBinding HelpCommand}" VerticalAlignment="Top"
+                      Margin="12,0,0,0"
                       ToolTip.Tip="{TemplateBinding HelpTip}" AutomationProperties.Name="{TemplateBinding HelpName}">
-                <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" Width="20" Height="20" />
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+                  <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" Width="20" Height="20" VerticalAlignment="Center" Foreground="{DynamicResource Loom.Accent}" />
+                  <TextBlock Text="{Binding [Help_Button], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" />
+                </StackPanel>
               </Button>
             </Grid>
             <ds:HintRow Name="PART_Managed" Kind="Managed" Text="{TemplateBinding ManagedText}" IsVisible="{TemplateBinding HasManagedRows}"

@@ -42,7 +42,10 @@ public sealed class UxSidebarWordBreakTest
             var names = scene.Window.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("sideItem"))
                 .SelectMany(b => b.GetVisualDescendants().OfType<TextBlock>()).ToList();
             var shell = ((WhisperLoom.App.Views.SettingsWindow)scene.Window).Shell!;
-            Assert.Equal(shell.Pages.Count + 1, names.Count); // alle Seiten + „Hilfe“ (TS-WKLEIN), ohne feste Zahl
+            Assert.Equal(shell.Pages.Count, names.Count); // alle Seiten, ohne feste Zahl
+            // „Hilfe“ ist seit WD-HELP (R-2) ein Knopf statt Seiteneintrag; sein Text darf auch nur an Wortgrenzen brechen.
+            var help = scene.Window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "HelpNavButton");
+            names.AddRange(help.GetVisualDescendants().OfType<TextBlock>());
             var broken = names.Select(MidWordBreak).OfType<string>().ToList();
             Assert.True(broken.Count == 0, $"{scale:P0} {theme} {lang}: " + string.Join(", ", broken));
         }

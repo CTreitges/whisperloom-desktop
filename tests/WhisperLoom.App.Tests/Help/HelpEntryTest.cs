@@ -99,7 +99,7 @@ public sealed class HelpEntryTest : IDisposable
         Assert.Equal(["providers"], _opened);
         SettingsUi.Show(window, "text");
         window.KeyPress(Key.F1, RawInputModifiers.None, PhysicalKey.F1, null);
-        Assert.Equal("stages", _opened[^1]);
+        Assert.Equal("modes", _opened[^1]);
         // Nur F1 ohne Modifier.
         window.KeyPress(Key.F1, RawInputModifiers.Shift, PhysicalKey.F1, null);
         Assert.Equal(2, _opened.Count);

@@ -47,8 +47,8 @@ def dictation(c: Canvas) -> None:
     c.rect(258, 116, 2.5, 14, 1, fill="Accent")
 
 
-def stages(c: Canvas) -> None:
-    """Stufen: holpriger Rohtext → KI → sauberer Text; darunter die Stufen-Auswahl."""
+def modes(c: Canvas) -> None:
+    """Modi (WD-HELP, früher „Stufen“): holpriger Rohtext → KI → sauberer Text; darunter die Modus-Auswahl."""
     c.window(20, 28, 112, 120)
     c.text_lines(32, 62, [52, 18, 70], gap=14)
     c.text_lines(32, 104, [30, 44], gap=14)
@@ -223,7 +223,7 @@ def it(c: Canvas) -> None:
     c.line([(94, 75), (110, 75), (110, 167), (86, 167)], "Accent", 2.5)
 
 
-SCENES = {f.__name__: f for f in (start, dictation, stages, selection, history, output, recognition, providers, company, privacy,
+SCENES = {f.__name__: f for f in (start, dictation, modes, selection, history, output, recognition, providers, company, privacy,
                                   hotkeys, trouble, network, it)}
 
 

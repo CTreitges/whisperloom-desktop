@@ -20,6 +20,12 @@ public static class HelpLauncher
 
     public static void Open(string topic) => Handler?.Invoke(topic);
 
+    /// <summary>„Einstellung öffnen“ aus der Hilfe (WD-HELP, R-10): Einstellungen auf der Seite öffnen und die Zeile markieren.
+    /// Die App setzt den Weg; null = Knopf ohne Wirkung (Tests ohne App).</summary>
+    public static Action<HelpSetting>? SettingsHandler { get; set; }
+
+    public static void OpenSetting(HelpSetting setting) => SettingsHandler?.Invoke(setting);
+
     /// <summary>F1 in jedem Fenster der App öffnet die Hilfe zum Kontext (einmalig; weitere Aufrufe tun nichts).</summary>
     // Doku: docs.avaloniaui.net/docs/concepts/input/routed-events (Klassen-Handler, abgerufen 2026-11-01).
     public static void Install()

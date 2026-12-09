@@ -29,7 +29,7 @@ public partial class App : Application
     private HistoryWindow? _historyWindow;
     private SettingsWindow? _settingsWindow;
     private SetupWindow? _setupWindow;
-    private Views.Help.HelpWindow? _helpWindow;
+    private Views.Help.HelpHost? _help;
     private Views.Updates.VersionListWindow? _versionsWindow;
     private VelopackUpdateClient? _updateClient;
     private IDisposable? _input;
@@ -57,6 +57,7 @@ public partial class App : Application
         _host.ShowWindow = Open;
         // Hilfe (W2-HELP): „?“ der Einstellungen, Assistent, Tray und F1 in jedem Fenster.
         Views.Help.HelpLauncher.Handler = OpenHelp;
+        Views.Help.HelpLauncher.SettingsHandler = OpenSetting;
         Views.Help.HelpLauncher.Install();
         _host.Log.Event("app.start", ("pid", Environment.ProcessId), ("secretStore", _host.Secrets.Kind.Replace(' ', '-')));
 
@@ -422,13 +423,17 @@ public partial class App : Application
     /// <summary>Hilfe-Fenster öffnen bzw. nach vorn holen, beim Abschnitt <paramref name="topic"/>.</summary>
     private void OpenHelp(string topic)
     {
-        if (_helpWindow is null)
-        {
-            _helpWindow = new Views.Help.HelpWindow(new Views.Help.HelpViewModel());
-            _helpWindow.Closed += (_, _) => _helpWindow = null;
-        }
-        Activate(_helpWindow);
-        _helpWindow.ShowTopic(topic);
+        // WD-HELP: „Kurz erklärt“ zeigt die eingestellten Tastenkürzel (Stand beim Öffnen des Fensters).
+        _help ??= new Views.Help.HelpHost(() => new Views.Help.HelpViewModel(
+            shortcuts: _host is { } host ? Views.Help.HelpShortcuts.From(host.Controller.Settings) : null));
+        _help.Open(topic);
+    }
+
+    /// <summary>„Einstellung öffnen“ aus der Hilfe (WD-HELP, R-10): Einstellungen auf der Seite, Zeile markiert.</summary>
+    private void OpenSetting(Views.Help.HelpSetting setting)
+    {
+        Open("settings");
+        _settingsWindow?.Shell?.OpenAt(setting.Page, setting.Path);
     }
 
     private static void Activate(Window window)

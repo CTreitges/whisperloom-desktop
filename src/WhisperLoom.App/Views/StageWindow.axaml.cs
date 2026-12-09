@@ -88,6 +88,9 @@ public partial class StageWindow : Window
         base.OnKeyDown(e);
     }
 
+    /// <summary>WD-HELP (R-1): Knopf „Hilfe“ öffnet den Abschnitt zur Bühne (wie F1).</summary>
+    private void OnHelp(object? sender, RoutedEventArgs e) => Help.HelpLauncher.Open(Help.HelpLauncher.TopicFor(this));
+
     private void OnCopyRaw(object? sender, RoutedEventArgs e) => Copy(ViewModel?.RawText);
 
     private void OnCopyResult(object? sender, RoutedEventArgs e) => Copy(ViewModel?.ResultText);

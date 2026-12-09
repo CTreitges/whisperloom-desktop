@@ -145,9 +145,31 @@
           <TextBlock x:Name="SectionTitle" Text="{Binding Title}" Margin="17,0,0,0" FontSize="{DynamicResource Loom.Font.WindowTitle}" FontWeight="SemiBold"
                      Foreground="{DynamicResource Loom.Text}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
 
-          <!-- Übersicht: Einleitung und „Was willst du tun?“ -->
+          <!-- Übersicht: Einleitung, Karte „Kurz erklärt“ (WD-HELP, R-9) und „Was willst du tun?“ -->
           <StackPanel IsVisible="{Binding IsOverview}" Spacing="{DynamicResource Loom.Space.4}">
             <TextBlock Classes="body" Text="{Binding Intro}" Margin="17,0,0,0" />
+            <Border x:Name="ShortCard" Classes="card" Padding="16">
+              <StackPanel Spacing="{DynamicResource Loom.Space.3}">
+                <TextBlock Text="{Binding [Help_Short_Title], Source={x:Static l:Loc.Instance}}" FontSize="{DynamicResource Loom.Font.Title}"
+                           FontWeight="SemiBold" Foreground="{DynamicResource Loom.Text}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="2" />
+                <ItemsControl x:Name="ShortcutList" ItemsSource="{Binding Shortcuts}"
+                              AutomationProperties.Name="{Binding [Help_Short_Title], Source={x:Static l:Loc.Instance}}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="h:HelpShortcutView">
+                      <Grid ColumnDefinitions="200,*" Margin="0,0,0,6">
+                        <TextBlock Classes="body" Text="{Binding Label}" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" Classes="keycap" HorizontalAlignment="Left">
+                          <TextBlock Text="{Binding KeysText}" TextWrapping="Wrap" />
+                        </Border>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="caption" Text="{Binding [Help_Short_Where], Source={x:Static l:Loc.Instance}}" TextWrapping="Wrap" />
+                <!-- Platz für „Tour starten“ (R-9): WD-TOUR setzt den Knopf hier ein; bis dahin leer und unsichtbar. -->
+                <ContentControl x:Name="TourStartSlot" IsVisible="{Binding $self.Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+            </Border>
             <TextBlock Classes="heading" Text="{Binding [Help_TasksTitle], Source={x:Static l:Loc.Instance}}" />
             <Border Classes="card">
               <ItemsControl x:Name="TaskList" ItemsSource="{Binding Tasks}"
@@ -177,6 +199,18 @@
               <h:HelpIllustration x:Name="Illustration" Grid.Column="1" Width="192" Height="144" Margin="16,0,0,0" Source="{Binding Illustration}"
                                   VerticalAlignment="Top" AutomationProperties.Name="{Binding ImageAlt}" ToolTip.Tip="{Binding ImageAlt}" />
             </Grid>
+
+            <!-- WD-HELP (R-10): zurück zur Einstellung; springt zur Zeile und markiert sie wie ein Suchtreffer. -->
+            <Button x:Name="OpenSettingButton" Classes="secondary" Margin="17,0,0,0" HorizontalAlignment="Left" Click="OnOpenSetting"
+                    IsVisible="{Binding HasSetting}"
+                    AutomationProperties.Name="{Binding [Help_OpenSetting], Source={x:Static l:Loc.Instance}}"
+                    AutomationProperties.HelpText="{Binding [Help_OpenSetting_Help], Source={x:Static l:Loc.Instance}}"
+                    ToolTip.Tip="{Binding [Help_OpenSetting_Help], Source={x:Static l:Loc.Instance}}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+                <ds:LoomIcon Data="{DynamicResource Loom.Icon.Settings}" Width="16" Height="16" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding [Help_OpenSetting], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
 
             <ItemsControl x:Name="Lines" ItemsSource="{Binding Lines}">
               <ItemsControl.ItemTemplate>

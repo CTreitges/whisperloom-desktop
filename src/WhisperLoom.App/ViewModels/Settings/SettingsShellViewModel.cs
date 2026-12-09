@@ -95,11 +95,20 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
 
     /// <summary>Wechselt zur Seite des Treffers, beendet die Suche (die Treffer stehen im Inhaltsbereich) und zeigt die Zeile.</summary>
     [RelayCommand]
-    public void Open(SearchResult result)
+    public void Open(SearchResult result) => OpenAt(result.Entry.Page, result.Entry.Path);
+
+    /// <summary>
+    /// Seite zeigen, Suche beenden und die Zeile (Pfad) wie einen Suchtreffer ins Bild holen und kurz markieren; ohne Pfad nur
+    /// die Seite. Auch für „Einstellung öffnen“ aus der Hilfe (WD-HELP, R-10).
+    /// </summary>
+    public void OpenAt(string page, string? path)
     {
-        SelectedPage = Page(result.Entry.Page);
+        SelectedPage = Page(page);
         SearchText = "";
-        RevealRequested?.Invoke(result.Entry.Path);
+        if (path is not null)
+        {
+            RevealRequested?.Invoke(path);
+        }
     }
 
     /// <summary>Firmenwert setzen, dann alles vom neuen Stand neu aufbauen (die Arbeitskopie ist danach veraltet).</summary>

@@ -18,7 +18,7 @@ namespace WhisperLoom.App.Tests.Help;
 public sealed class HelpCatalogTest
 {
     private static readonly string[] Required =
-        ["start", "dictation", "stages", "selection", "history", "output", "recognition", "providers", "company", "privacy", "hotkeys", "trouble", "it"];
+        ["start", "dictation", "modes", "selection", "history", "output", "recognition", "providers", "company", "privacy", "hotkeys", "trouble", "it"];
 
     [Fact]
     public void Every_settings_page_of_the_ia_points_to_a_help_section()
