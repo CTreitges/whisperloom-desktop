@@ -42,12 +42,12 @@ public sealed partial class DictationController
             var mode = StageLocked || !CustomModeRules.Unlocked(refine) ? null
                 : stage == ModeSlots.OwnKey ? CustomModeRules.Active(refine) ?? refine.CustomModes.FirstOrDefault()
                 : CustomModeRules.Find(refine, CustomModeRules.CustomIdOf(stage));
-            return mode is null ? throw new ArgumentException($"Stufe nicht wählbar: {stage}", nameof(stage)) : Refinement.ForCustom(mode);
+            return mode is null ? throw new ArgumentException($"Modus nicht wählbar: {stage}", nameof(stage)) : Refinement.ForCustom(mode);
         }
         var target = RefineModes.FromKey(stage);
         if (target.Key() != stage || !SelectionStages().Contains(target))
         {
-            throw new ArgumentException($"Stufe nicht wählbar: {stage}", nameof(stage));
+            throw new ArgumentException($"Modus nicht wählbar: {stage}", nameof(stage));
         }
         return RefinementOf(WithStage(Settings.Refine, stage));
     }

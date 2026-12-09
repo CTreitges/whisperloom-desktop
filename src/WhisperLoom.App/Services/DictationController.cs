@@ -252,7 +252,7 @@ public sealed partial class DictationController : ObservableObject
         var target = RefineModes.FromKey(name);
         if (target.Key() != name || !ModeSlots.Stages(Settings.Refine).Contains(target))
         {
-            throw new ArgumentException($"Stufe nicht wählbar: {name}", nameof(name));
+            throw new ArgumentException($"Modus nicht wählbar: {name}", nameof(name));
         }
         Settings.Refine.CustomActive = "";
         Settings.Refine.Stage = target.Key();

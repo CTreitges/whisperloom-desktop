@@ -143,6 +143,17 @@ public sealed class ReviewFixGesamtTest
         window.Close();
     }
 
+    [Fact]
+    public void Detail_import_errors_and_stage_errors_say_mode()
+    {
+        using var f = new ControllerFixture(TwoModes());
+        var preview = SyncImport.Preview(new WhisperLoomSettings(), SyncDocument.Parse("""{"llm":{"stageModels":{"xyz":"m"}}}"""),
+            PolicySettings.None, []);
+
+        Assert.Contains(preview.Errors, e => e.StartsWith("llm.stageModels.xyz: Modus unbekannt", StringComparison.Ordinal));
+        Assert.StartsWith("Modus nicht wählbar: xyz", Assert.Throws<ArgumentException>(() => f.Controller.SetStage("xyz")).Message, StringComparison.Ordinal);
+    }
+
     private static IEnumerable<NativeMenuItem> Walk(NativeMenu menu)
     {
         foreach (var item in menu.Items.OfType<NativeMenuItem>())
