@@ -211,7 +211,7 @@ public sealed partial class SetupViewModel : ObservableObject
     /// <summary>Vorlage des Satzes auf „Fertig“; {0}, {1} stehen für <see cref="DoneKeys"/> (als Tastenkappen gezeigt).</summary>
     public string DoneTemplate => Loc.Instance[Windows ? "Setup_DoneWindows" : "Setup_DoneLinux"];
 
-    public IReadOnlyList<string> DoneKeys => Windows ? [Settings.Hotkeys.Hold.Value, Settings.Hotkeys.Toggle.Value] : [ToggleCommand];
+    public IReadOnlyList<string> DoneKeys => Windows ? [Settings.Hotkeys.Hold.Display, Settings.Hotkeys.Toggle.Display] : [ToggleCommand];
 
     /// <summary>Schritte nach Richtlinie: ein Schritt entfällt, wenn alle seine Felder gesperrt sind.</summary>
     internal static IReadOnlyList<SetupStep> VisibleSteps(LockMap editable, string engine)

@@ -56,7 +56,7 @@ public sealed class SelectionSettingsTest
         {
             Assert.True(SettingsUi.Row(window, path).IsShown, path);
         }
-        Assert.Equal(SelectionSettings.DefaultHotkey, SettingsUi.Named<TextBlock>(window, "SelectionHotkeyValue").Text);
+        Assert.Equal(KeyNames.Display(SelectionSettings.DefaultHotkey), SettingsUi.Named<TextBlock>(window, "SelectionHotkeyValue").Text); // R-22
         Assert.False(SettingsUi.Named<ToggleSwitch>(window, "FloatingButtonToggle").IsChecked); // ab Werk aus
         Assert.False(SettingsUi.Named<ToggleSwitch>(window, "CtrlRightClickToggle").IsChecked);
 

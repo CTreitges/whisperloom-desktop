@@ -29,16 +29,17 @@
             <SelectableTextBlock x:Name="CompanyDevice" Text="{Binding DeviceId}" FontFamily="monospace" VerticalAlignment="Center" />
           </ds:SettingRow>
           <ds:SettingRow TitleKey="Company_SyncNow" DescriptionKey="Company_SyncNowDesc">
-            <Button x:Name="SyncNowButton" Content="{Binding [Company_SyncNowButton], Source={x:Static l:Loc.Instance}}" Command="{Binding SyncNowCommand}" />
+            <!-- R-28 (EXTRA-DETAILS): Nebenknopf wie auf „System“; „Firma verlassen …“ als Text in Fehlerfarbe wie „Löschen“. -->
+            <Button x:Name="SyncNowButton" Classes="secondary" Content="{Binding [Company_SyncNowButton], Source={x:Static l:Loc.Instance}}" Command="{Binding SyncNowCommand}" />
           </ds:SettingRow>
           <ds:SettingRow TitleKey="Company_Leave" DescriptionKey="Company_LeaveDesc" IsVisible="{Binding CanLeave}">
-            <Button x:Name="LeaveButton" Content="{Binding [Company_LeaveButton], Source={x:Static l:Loc.Instance}}" Command="{Binding LeaveCommand}" />
+            <Button x:Name="LeaveButton" Classes="text danger" Content="{Binding [Company_LeaveButton], Source={x:Static l:Loc.Instance}}" Command="{Binding LeaveCommand}" />
           </ds:SettingRow>
           <StackPanel x:Name="LeaveConfirm" IsVisible="{Binding LeavePending}" Spacing="8" Margin="16,4,16,12">
             <ds:HintRow Kind="Warning" TextKey="Company_LeaveConfirm" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button x:Name="CancelLeaveButton" Content="{Binding [Action_Cancel], Source={x:Static l:Loc.Instance}}" Command="{Binding CancelLeaveCommand}" />
-              <Button x:Name="ConfirmLeaveButton" Content="{Binding [Company_LeaveConfirmButton], Source={x:Static l:Loc.Instance}}" Command="{Binding ConfirmLeaveCommand}" />
+              <Button x:Name="CancelLeaveButton" Classes="secondary" Content="{Binding [Action_Cancel], Source={x:Static l:Loc.Instance}}" Command="{Binding CancelLeaveCommand}" />
+              <Button x:Name="ConfirmLeaveButton" Classes="secondary danger" Content="{Binding [Company_LeaveConfirmButton], Source={x:Static l:Loc.Instance}}" Command="{Binding ConfirmLeaveCommand}" />
             </StackPanel>
           </StackPanel>
           <ds:HintRow x:Name="CompanyLeaveLocked" TextKey="Company_LeaveLocked" IsVisible="{Binding !CanLeave}" Margin="16,4,16,12" />

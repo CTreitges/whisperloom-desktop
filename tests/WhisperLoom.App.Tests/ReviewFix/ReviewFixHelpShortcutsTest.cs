@@ -41,14 +41,14 @@ public sealed class ReviewFixHelpShortcutsTest
         var settings = new WhisperLoomSettings();
         var host = Host(settings);
         host.Open(HelpCatalog.Overview);
-        Assert.Contains("Ctrl+Space", CardTexts(host.Window!));
+        Assert.Contains("Strg+Leertaste", CardTexts(host.Window!)); // R-22: deutsche Tastenkappen
 
         SetToggle(settings, "Ctrl+Alt+T");
         host.Open(HelpCatalog.Overview); // „Hilfe“ erneut gedrückt, Fenster noch offen
 
         var texts = CardTexts(host.Window!);
-        Assert.Contains("Ctrl+Alt+T", texts);
-        Assert.DoesNotContain("Ctrl+Space", texts);
+        Assert.Contains("Strg+Alt+T", texts);
+        Assert.DoesNotContain("Strg+Leertaste", texts);
         HelpButtonTest.Snap(host.Window!, "WD-FIXES-X-6.png");
         host.Window!.Close();
     }
@@ -64,11 +64,11 @@ public sealed class ReviewFixHelpShortcutsTest
 
         SetToggle(settings, "Ctrl+Alt+R");
         host.Open(HelpCatalog.Overview);
-        Assert.Contains("Ctrl+Alt+R", CardTexts(host.Window!));
+        Assert.Contains("Strg+Alt+R", CardTexts(host.Window!));
 
         SetToggle(settings, "Ctrl+Alt+U");
         host.Window!.Activate();
-        Assert.Contains("Ctrl+Alt+U", CardTexts(host.Window!));
+        Assert.Contains("Strg+Alt+U", CardTexts(host.Window!));
         host.Window!.Close();
     }
 }

@@ -164,7 +164,7 @@ public class UiTest
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("Prompt", vm.StageText);
-        Assert.Equal("EN", vm.LanguageText);
+        Assert.Equal("English", vm.LanguageText); // R-26: Sprache ausgeschrieben statt Kürzel
         Assert.Equal("01:05", window.FindControl<TextBlock>("Timer")!.Text);
         Assert.Contains("recording", window.FindControl<WhisperLoom.App.Design.LoomIcon>("RecordDot")!.Classes);
         Assert.True(window.FindControl<ProgressBar>("LevelBar")!.Value > 0.5);

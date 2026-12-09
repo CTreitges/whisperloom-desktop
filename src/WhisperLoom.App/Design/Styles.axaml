@@ -86,6 +86,19 @@
     <Setter Property="Foreground" Value="{DynamicResource Loom.Error}" />
   </Style>
 
+  <!-- R-25 (EXTRA-DETAILS): Fokusrahmen mit Abstand um das ganze Element. Optionsfelder und Textknöpfe haben keinen Innenabstand;
+       der Standardrahmen lag direkt auf der Schrift und schnitt die letzten Buchstaben ab. Der Rahmen liegt außerhalb des
+       Elements; ohne IsClipEnabled="False" schneidet die Adorner-Ebene ihn auf die Elementgrenzen zu und er bleibt unsichtbar.
+       Doku: Avalonia 12.1.4 Avalonia.Controls.xml, AdornerLayer.IsClipEnabledProperty (abgerufen 2026-12-09) -->
+  <Style Selector="ds|OptionGroup RadioButton, Button.text">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource Loom.Focus}" CornerRadius="4" Margin="-4"
+                AdornerLayer.IsClipEnabled="False" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+
   <!-- Symbolknopf 32 × 32 mit Namen (AutomationProperties.Name am Knopf). -->
   <Style Selector="Button.icon">
     <Setter Property="Width" Value="32" />

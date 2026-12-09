@@ -83,9 +83,18 @@ public abstract class SettingsPageViewModel : ObservableObject, IDisposable
     protected static IEnumerable<Choice> ModelChoices(IReadOnlyList<ModelOption> models, string defaultLabel) =>
         [new Choice("", defaultLabel), .. models.Select(m => new Choice(m.Id, m.Label))];
 
-    /// <summary>„Empfehlung (X)“ bzw. „Standard des Anbieters“ ohne Katalog-Modelle.</summary>
+    /// <summary>„Empfehlung: X“ bzw. „Standard des Anbieters“ ohne Katalog-Modelle.</summary>
     protected static string Recommended(IReadOnlyList<ModelOption> models) =>
-        models.Count > 0 ? Loc.Instance.Format("Model_Recommended", models[0].Label) : Loc.Instance["Model_ProviderDefault"];
+        models.Count > 0 ? Loc.Instance.Format("Model_Recommended", WithoutRecommendedMark(models[0].Label)) : Loc.Instance["Model_ProviderDefault"];
+
+    /// <summary>
+    /// R-26 (EXTRA-DETAILS): „Empfehlung: GPT Transcribe (empfohlen)“ sagt es doppelt. Der Katalog-Name behält den Zusatz für die
+    /// Modellliste; hinter „Empfehlung:“ fällt er weg.
+    /// </summary>
+    internal static string WithoutRecommendedMark(string label) =>
+        label.EndsWith(" (empfohlen)", StringComparison.Ordinal) ? label[..^" (empfohlen)".Length]
+        : label.EndsWith(" (recommended)", StringComparison.Ordinal) ? label[..^" (recommended)".Length]
+        : label;
 
     protected static CustomChoiceViewModel Picker(IEnumerable<Choice> options, Func<string> read, Action<string> write) =>
         new(options, read, v =>

@@ -63,15 +63,15 @@ public sealed class SetupStepUiTest
         }
         Dispatcher.UIThread.RunJobs();
         Assert.True(SetupUiTest.Named<Button>(window, "HotkeyTestButton").IsVisible);
-        Assert.Equal("Ctrl+Win", SetupUiTest.Named<TextBlock>(window, "HoldCombo").Text);
+        Assert.Equal("Strg+Win", SetupUiTest.Named<TextBlock>(window, "HoldCombo").Text); // R-22: deutsche Tastenkappen
 
         await s.Vm.Hotkey.TestCommand.ExecuteAsync(null);
         Assert.True(s.Vm.Hotkey.Recognized);
-        Assert.Equal(Loc.Instance.Format("Setup_HotkeyOk", Loc.Instance["Hotkey_Hold"], "Ctrl+Win"), s.Vm.Hotkey.Status);
+        Assert.Equal(Loc.Instance.Format("Setup_HotkeyOk", Loc.Instance["Hotkey_Hold"], "Strg+Win"), s.Vm.Hotkey.Status);
 
         await s.Vm.Hotkey.TestCommand.ExecuteAsync(null);
         Assert.False(s.Vm.Hotkey.Recognized);
-        Assert.Equal(Loc.Instance.Format("Setup_HotkeyOther", "Ctrl+Alt+K"), s.Vm.Hotkey.Status);
+        Assert.Equal(Loc.Instance.Format("Setup_HotkeyOther", "Strg+Alt+K"), s.Vm.Hotkey.Status);
 
         await s.Vm.Hotkey.TestCommand.ExecuteAsync(null);
         Assert.Equal(Loc.Instance["Setup_HotkeyNone"], s.Vm.Hotkey.Status);
@@ -87,11 +87,11 @@ public sealed class SetupStepUiTest
 
         await s.Vm.Hotkey.TestCommand.ExecuteAsync(null);
         Assert.True(s.Vm.Hotkey.Recognized);
-        Assert.Equal(Loc.Instance.Format("Setup_HotkeyOk", Loc.Instance["Hotkey_Reinsert"], "Ctrl+Alt+Shift+V"), s.Vm.Hotkey.Status);
+        Assert.Equal(Loc.Instance.Format("Setup_HotkeyOk", Loc.Instance["Hotkey_Reinsert"], "Strg+Alt+Umschalt+V"), s.Vm.Hotkey.Status);
 
         await s.Vm.Hotkey.TestCommand.ExecuteAsync(null);
         Assert.True(s.Vm.Hotkey.Recognized);
-        Assert.Equal(Loc.Instance.Format("Setup_HotkeyOk", Loc.Instance["Hotkey_Selection"], "Ctrl+Alt+Shift+S"), s.Vm.Hotkey.Status);
+        Assert.Equal(Loc.Instance.Format("Setup_HotkeyOk", Loc.Instance["Hotkey_Selection"], "Strg+Alt+Umschalt+S"), s.Vm.Hotkey.Status);
     }
 
     [AvaloniaFact]
