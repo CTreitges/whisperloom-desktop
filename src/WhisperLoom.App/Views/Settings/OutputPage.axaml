@@ -71,16 +71,17 @@
                             </StackPanel>
                           </Grid>
                         </ToggleButton>
-                        <Panel Grid.Column="3" Width="68" VerticalAlignment="Center">
-                          <Button x:Name="UpButton" Classes="icon" HorizontalAlignment="Left" Command="{Binding MoveUpCommand}" IsVisible="{Binding CanMoveUp}"
+                        <!-- R-25 (EXTRA-DETAILS): beide Pfeile immer an ihrem Platz, der unmögliche gesperrt (wie auf „Modi“). -->
+                        <StackPanel x:Name="MoveButtons" Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                          <Button x:Name="UpButton" Classes="icon" Command="{Binding MoveUpCommand}" IsEnabled="{Binding CanMoveUp}"
                                   AutomationProperties.Name="{Binding MoveUpLabel}" ToolTip.Tip="{Binding MoveUpLabel}">
                             <ds:LoomIcon Data="{DynamicResource Loom.Icon.MoveUp}" />
                           </Button>
-                          <Button x:Name="DownButton" Classes="icon" HorizontalAlignment="Right" Command="{Binding MoveDownCommand}" IsVisible="{Binding CanMoveDown}"
+                          <Button x:Name="DownButton" Classes="icon" Command="{Binding MoveDownCommand}" IsEnabled="{Binding CanMoveDown}"
                                   AutomationProperties.Name="{Binding MoveDownLabel}" ToolTip.Tip="{Binding MoveDownLabel}">
                             <ds:LoomIcon Data="{DynamicResource Loom.Icon.MoveDown}" />
                           </Button>
-                        </Panel>
+                        </StackPanel>
                       </Grid>
 
                       <!-- Körper -->

@@ -126,14 +126,14 @@ public sealed class HistoryTextsTest : IDisposable
         w.Show();
         Dispatcher.UIThread.RunJobs();
         Assert.True(w.FindControl<StackPanel>("EmptyState")!.IsVisible);
-        Assert.False(w.FindControl<WrapPanel>("Toolbar")!.IsVisible);
+        Assert.False(w.FindControl<Grid>("Toolbar")!.IsVisible);
         Assert.False(w.FindControl<Button>("ClearButton")!.IsVisible); // leerer Verlauf: nichts zu löschen
 
         await Add("Eins", Now.AddHours(-1));
         await vm.LoadAsync();
         Dispatcher.UIThread.RunJobs();
         Assert.False(w.FindControl<StackPanel>("EmptyState")!.IsVisible);
-        Assert.True(w.FindControl<WrapPanel>("Toolbar")!.IsVisible);
+        Assert.True(w.FindControl<Grid>("Toolbar")!.IsVisible);
         Assert.True(w.FindControl<Button>("ClearButton")!.IsVisible);
         Assert.Equal(vm.Detail!.Header, w.FindControl<TextBlock>("HeaderText")!.Text);
 
@@ -160,7 +160,7 @@ public sealed class HistoryTextsTest : IDisposable
         w.KeyPress(Avalonia.Input.Key.Tab, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Tab, null);
         var focused = w.FocusManager?.GetFocusedElement() as Avalonia.Visual;
         Assert.NotNull(focused);
-        Assert.False(w.FindControl<WrapPanel>("Toolbar")!.IsVisualAncestorOf(focused));
+        Assert.False(w.FindControl<Grid>("Toolbar")!.IsVisualAncestorOf(focused));
         Assert.IsType<ToggleButton>(focused); // erste Fassung („Ursprung“)
         w.Close();
     }
