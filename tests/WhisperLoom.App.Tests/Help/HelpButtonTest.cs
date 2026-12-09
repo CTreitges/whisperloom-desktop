@@ -54,6 +54,23 @@ public sealed class HelpButtonTest : IDisposable
         Assert.Equal(window.Help.SelectedSection.Title, title.Text);
     }
 
+    /// <summary>
+    /// Bild des Bedienwegs (Headless-Rendern des echten Fensters) nach <c>WLD_SCREENSHOT_DIR</c>; ohne die Variable nichts.
+    /// </summary>
+    internal static void Snap(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("WLD_SCREENSHOT_DIR") is not { Length: > 0 } dir)
+        {
+            return;
+        }
+        ModesUiKit.Settle(window);
+        Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
+        Dispatcher.UIThread.RunJobs();
+        var frame = Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window) ?? throw new InvalidOperationException("kein Frame");
+        Directory.CreateDirectory(dir);
+        frame.Save(Path.Combine(dir, name), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+    }
+
     /// <summary>Der Knopf zeigt das Wort „Hilfe“ sichtbar (nicht nur ein „?“ mit Tooltip).</summary>
     private static void AssertLabelled(Button button)
     {
@@ -83,8 +100,16 @@ public sealed class HelpButtonTest : IDisposable
             // Oben rechts: rechts vom Seitentitel, in der oberen Zeile der Seite.
             var title = view.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == window.Shell!.Page(page).Title);
             Assert.True(help.TranslatePoint(default, window)!.Value.X > title.TranslatePoint(default, window)!.Value.X, page);
+            if (page == "modes")
+            {
+                Snap(window, "WD-HELP-einstellungen-knopf.png");
+            }
             ModesUiKit.Click(window, help);
             AssertShows(topic);
+            if (page == "modes")
+            {
+                Snap(_help.Window!, "WD-HELP-einstellungen-hilfe-modi.png");
+            }
         }
         window.Close();
     }
@@ -127,6 +152,7 @@ public sealed class HelpButtonTest : IDisposable
         Assert.True(at.X > settingsAt.X, $"Hilfe {at.X} rechts von Einstellungen {settingsAt.X}");
         Assert.True(Math.Abs(at.Y - settingsAt.Y) < settings.Bounds.Height, "gleiche Zeile");
 
+        Snap(stage, "WD-HELP-buehne-knopf.png");
         ModesUiKit.Click(stage, help);
         AssertShows("dictation");
         stage.Close();
@@ -180,5 +206,6 @@ public sealed class HelpButtonTest : IDisposable
         AssertShows(HelpCatalog.Overview);
         var card = _help.Window!.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ShortCard");
         Assert.True(card.IsEffectivelyVisible);
+        Snap(_help.Window!, "WD-HELP-tray-hilfe.png");
     }
 }

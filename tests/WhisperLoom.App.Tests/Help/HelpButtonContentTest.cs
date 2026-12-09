@@ -53,6 +53,7 @@ public sealed class HelpButtonContentTest : IDisposable
         Assert.True(card.IsEffectivelyVisible);
         var texts = card.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
         Assert.Contains("Kurz erklärt", texts);
+        HelpButtonTest.Snap(window, "WD-HELP-einstieg.png");
         // Eingestellte Werte statt Standard; Markierung ohne Kürzel = „aus“.
         Assert.Contains("Ctrl+Shift", texts);
         Assert.Contains("Ctrl+Space", texts);
@@ -124,6 +125,7 @@ public sealed class HelpButtonContentTest : IDisposable
         var row = settings.GetVisualDescendants().OfType<SettingRow>().Single(r => r.Path == "refine.promptEnabled");
         Assert.True(row.IsEffectivelyVisible);
         Assert.True(row.IsFlashing, "Zeile nicht markiert");
+        HelpButtonTest.Snap(settings, "WD-HELP-einstellung-oeffnen.png");
 
         // Abschnitt ohne einzelne Einstellung: kein Knopf.
         window.Help!.Open("trouble");
