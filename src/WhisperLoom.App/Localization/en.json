@@ -810,7 +810,7 @@
   "Download_Eta": "{0} · about {1} min left",
   "Download_EtaUnderMinute": "{0} · less than 1 min left",
   "Stage_off_Desc": "No AI, cleanup only",
-  "Stage_polish_Desc": "Fixes punctuation and typos, keeps your words (cleanup below)",
+  "Stage_polish_Desc": "Fixes punctuation and typos, keeps your words",
   "Stage_beautify_Desc": "Rephrases fluently and adds paragraphs",
   "Stage_summarize_Desc": "Short version as a list or text",
   "Stage_readable_Desc": "Easy to read, close to what you said",
