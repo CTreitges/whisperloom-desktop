@@ -89,7 +89,7 @@
         </Grid>
         <Border DockPanel.Dock="Top" Classes="accountGap" Margin="12,8,12,8" />
 
-        <ListBox x:Name="PageList" Classes="sidebar" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}"
+        <ListBox x:Name="PageList" Classes="sidebar" ItemsSource="{Binding Pages}" SelectedItem="{Binding SidebarPage}"
                  AutomationProperties.Name="{Binding [Sidebar_Name], Source={x:Static l:Loc.Instance}}">
           <ListBox.Styles>
             <Style Selector="ListBoxItem" x:DataType="vm:SettingsPageViewModel">

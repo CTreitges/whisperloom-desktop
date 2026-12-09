@@ -29,7 +29,8 @@ public sealed partial class HistoryViewModel
         null => "History_EmptyHintLinux",
     }];
 
-    public IReadOnlyList<string> EmptyKeys => actions.StartKeys ?? [];
+    /// <summary>Tastenkappen des Leerzustands in der Sprache der Oberfläche, bei jedem Abruf neu (R-22, folgt dem Sprachwechsel).</summary>
+    public IReadOnlyList<string> EmptyKeys => [.. (actions.StartKeys ?? []).Select(KeyNames.Display)];
 
     /// <summary>Werkzeugleiste nur mit gewähltem Eintrag; sonst steht rechts der Leerzustand bzw. „keine Treffer“.</summary>
     public bool ShowToolbar => HasSelection;
@@ -59,6 +60,7 @@ public sealed partial class HistoryViewModel
     {
         RaiseListTexts();
         OnPropertyChanged(nameof(EmptyTemplate));
+        OnPropertyChanged(nameof(EmptyKeys));
     }
 
     private void RaiseListTexts()

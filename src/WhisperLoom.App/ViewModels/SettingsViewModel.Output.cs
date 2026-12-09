@@ -31,7 +31,7 @@ public sealed partial class SettingsViewModel
         set => _ = ChooseHistorySizeAsync(value);
     }
 
-    /// <summary>Größen als Optionsgruppe (Nachher-Audit UX-6 N7: sechs feste Werte als Optionsfelder statt Auswahlliste).</summary>
+    /// <summary>Feste Größen für die Auswahlliste „Anzahl Einträge“ (R-21, EXTRA-DETAILS: Auswahlliste wie „Mikrofon“).</summary>
     public IReadOnlyList<Choice> HistorySizeOptions =>
         _historySizeOptions ??= [.. HistorySizes.Select(n => new Choice(n.ToString(CultureInfo.InvariantCulture), n.ToString(CultureInfo.CurrentCulture)))];
 

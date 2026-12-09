@@ -50,13 +50,39 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
 
     public ManagedContext Managed { get; private set; } = ManagedContext.None;
 
-    [ObservableProperty] private SettingsPageViewModel? _selectedPage;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SidebarPage))]
+    private SettingsPageViewModel? _selectedPage;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSearching))]
+    [NotifyPropertyChangedFor(nameof(IsSearching), nameof(SidebarPage))]
     private string _searchText = "";
 
     public bool IsSearching => SearchText.Trim().Length > 0;
+
+    /// <summary>
+    /// Markierung der Seitenleiste (R-8, EXTRA-DETAILS): während der Suche keine Seite, denn rechts stehen die Treffer; nach dem
+    /// Leeren wieder <see cref="SelectedPage"/>. Ein Klick auf eine Seite während der Suche öffnet sie und beendet die Suche.
+    /// </summary>
+    public SettingsPageViewModel? SidebarPage
+    {
+        get => IsSearching ? null : SelectedPage;
+        set
+        {
+            if (value is null)
+            {
+                return;
+            }
+            if (IsSearching)
+            {
+                OpenAt(value.Id, null);
+            }
+            else
+            {
+                SelectedPage = value;
+            }
+        }
+    }
 
     /// <summary>
     /// Rückmeldung nach dem Sofort-Speichern (TP-WSETTINGS): kurz „Gespeichert“, danach leer; ein Fehler bleibt stehen, bis

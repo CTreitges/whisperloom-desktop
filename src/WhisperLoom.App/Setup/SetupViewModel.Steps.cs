@@ -232,6 +232,8 @@ public sealed partial class SetupViewModel : IDisposable
         OnPropertyChanged(nameof(RecognitionFooter));
         OnPropertyChanged(nameof(DoneHint));
         OnPropertyChanged(nameof(DoneTemplate));
+        OnPropertyChanged(nameof(DoneKeys));
+        Settings.Hotkeys.RefreshTexts();
         RaiseDoneGuideTexts();
         UsageChoices = BuildUsageChoices();
         OnPropertyChanged(nameof(UsageChoices));

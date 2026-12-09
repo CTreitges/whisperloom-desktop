@@ -11,7 +11,7 @@ public sealed record HelpShortcutView(string LabelKey, string Keys)
 
     public bool IsOff => Keys.Length == 0;
 
-    public string KeysText => IsOff ? Loc.Instance["Help_Short_Off"] : Keys;
+    public string KeysText => IsOff ? Loc.Instance["Help_Short_Off"] : KeyNames.Display(Keys);
 }
 
 /// <summary>
