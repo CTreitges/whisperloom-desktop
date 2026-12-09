@@ -46,6 +46,8 @@ public sealed class ExtraDetailsLayoutTest
             Assert.True(r.Left - ring.Left >= gap && ring.Right - r.Right >= gap && r.Top - ring.Top >= gap && ring.Bottom - r.Bottom >= gap,
                 $"Fokusrahmen {ring} zu nah an „{ExtraDetailsKit.Shown(text)}“ {r}");
         }
+        // Der Rahmen liegt außerhalb des Elements: ohne AdornerLayer.IsClipEnabled="False" hat er Maße, wird aber nicht gezeichnet.
+        Assert.True(UxFocus.FocusVisible(w, target), "Fokusrahmen nicht sichtbar gezeichnet");
     }
 
     [AvaloniaFact]
