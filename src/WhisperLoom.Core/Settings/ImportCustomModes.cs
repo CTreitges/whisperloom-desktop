@@ -29,6 +29,12 @@ public enum CustomModeWarningKind
     /// eigene Modi) ein. Eigene, deutliche Warnung statt nur einer Feldänderung; <see cref="CustomModeWarning.Mode"/> ist leer.
     /// </summary>
     UnlockEnabled,
+
+    /// <summary>
+    /// Vertrag Nachtrag V9: Die Datei bringt ausdrücklich <c>refine.customActive: ""</c> mit und beendet so den aktiven eigenen
+    /// Modus, der in ihr noch vorkommt. <see cref="CustomModeWarning.Mode"/> ist sein Name (fehlt er, gilt <see cref="ActiveMissing"/>).
+    /// </summary>
+    ActiveEnded,
 }
 
 /// <summary>
@@ -151,6 +157,9 @@ internal static class ImportCustomModes
 
     /// <summary>Vertrag Nachtrag V6: Klartext der Warnung, wenn der aktive Modus wegfällt und kein eigener Modus gilt.</summary>
     internal static string ActiveMissingText(string mode) => $"Eigener Modus „{mode}“ ist nicht vorhanden; es gilt kein eigener Modus.";
+
+    /// <summary>Vertrag Nachtrag V9: Klartext, wenn <c>customActive: ""</c> der Datei den aktiven, weiter vorhandenen Modus beendet.</summary>
+    internal static string ActiveEndedText(string mode) => $"Dieser Import beendet den eigenen Modus „{mode}“; es gilt kein eigener Modus.";
 
     /// <summary>Anzeigename des bisher aktiven Modus <paramref name="id"/> aus dem Stand vor dem Import, ohne Namen seine ID.</summary>
     internal static string RemovedName(RefineSettings current, string id) =>

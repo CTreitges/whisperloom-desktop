@@ -225,17 +225,58 @@ public sealed class FolgeImportV6Test : IDisposable
         AssertOtherFieldsKept(after);
     }
 
-    [Fact]
-    public void F11_neighbour_empty_custom_active_while_the_mode_stays_in_the_file_does_not_warn()
-    {
-        // „E-Mail“ bleibt in der Datei: die Datei schaltet nur auf „kein eigener Modus“, nichts wird entfernt.
-        var json = $$$"""{"schemaVersion":1,"refine":{"customModes":[{{{Mail}}}],"customActive":""}}""";
+    // Vertrag V9 gilt auch, wenn der Modus in der Datei bleibt: customActive:"" beendet ihn, die Warnung nennt ihn
+    // (Text „beendet“, nicht „fehlt“, weil der Modus noch da ist) — genau einmal.
+    private const string ExportKeepsMailButEndsIt = $$$"""{"schemaVersion":1,"refine":{"customModes":[{{{Mail}}}],"customActive":""}}""";
+    private const string EndedText = "beendet den eigenen Modus";
 
-        var preview = SyncImport.Preview(DeviceB(), SyncDocument.Parse(json), PolicySettings.None, []);
+    [Fact]
+    public void F11_empty_custom_active_while_the_mode_stays_in_the_file_still_names_it()
+    {
+        var preview = SyncImport.Preview(DeviceB(), SyncDocument.Parse(ExportKeepsMailButEndsIt), PolicySettings.None, []);
 
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         Assert.Equal("", preview.Settings!.Refine.CustomActive);
-        Assert.Empty(preview.CustomModeWarnings);
+        Assert.Equal(["mail"], preview.Settings.Refine.CustomModes.Select(m => m.Id));
+        var warning = Assert.Single(preview.CustomModeWarnings);
+        Assert.Equal("E-Mail", warning.Mode);
+        Assert.Contains(EndedText, warning.Text, StringComparison.Ordinal);
+        Assert.Single(preview.Warnings, w => w.Contains("„E-Mail“", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public async Task F11_sync_page_names_the_ended_mode_while_it_stays_in_the_file()
+    {
+        using var f = new ControllerFixture(DeviceB());
+        var window = ReviewFixGesamtTest.OpenSettings(f, "system");
+        var vm = window.Settings!;
+
+        await vm.Sync.Preview(ExportKeepsMailButEndsIt);
+        Dispatcher.UIThread.RunJobs();
+        var status = window.GetVisualDescendants().OfType<HintRow>().Single(h => h.Name == "SyncStatus").Text!;
+        Assert.Contains(Loc.Instance.Format("Folge_SyncModeActiveEnded", "E-Mail"), status, StringComparison.Ordinal);
+        Assert.DoesNotContain("!Folge_", status, StringComparison.Ordinal);
+        await vm.Sync.ApplyCommand.ExecuteAsync(null);
+
+        var saved = f.Store.Load();
+        Assert.Equal("", saved.Refine.CustomActive);
+        Assert.Equal(["mail"], saved.Refine.CustomModes.Select(m => m.Id));
+        AssertOtherFieldsKept(saved);
+        window.Close();
+    }
+
+    [Theory]
+    [InlineData("import")]
+    [InlineData("provision")]
+    public async Task F11_cli_names_the_ended_mode_while_it_stays_in_the_file(string verb)
+    {
+        var (code, after) = await CliAsync(verb, ExportKeepsMailButEndsIt);
+
+        Assert.Equal(0, code);
+        Assert.Equal("", after.Refine.CustomActive);
+        var warning = Assert.Single(_err.ToString().Split('\n'), l => l.Contains(EndedText, StringComparison.Ordinal));
+        Assert.Contains("„E-Mail“", warning, StringComparison.Ordinal);
+        AssertOtherFieldsKept(after);
     }
 
     [Fact]

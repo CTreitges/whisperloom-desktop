@@ -240,12 +240,14 @@ public static class SyncImport
     /// fehlende ID mit, bleibt der Wert: der Validator lehnt die Datei ab. Gilt für Import und Provisioning (beide über
     /// <see cref="Merge"/>).
     /// Nachtrag V9 (F11) und FOLGE-IMPORT-V6: Ist nach dem Import „kein eigener Modus“ aktiv — weil die Datei
-    /// <c>customActive:""</c> mitbringt oder der V2-Schutz auf <c>""</c> zurückfiel — und fehlt der bisher aktive Modus, warnt
-    /// der Import hier einmal mit dessen Namen (eine Stelle für jeden Import, der den aktiven Modus beendet).
+    /// <c>customActive:""</c> mitbringt oder der V2-Schutz auf <c>""</c> zurückfiel — und war vorher ein eigener Modus aktiv,
+    /// warnt der Import hier genau einmal mit dessen Namen (eine Stelle für jeden Import, der den aktiven Modus beendet):
+    /// fehlt der Modus danach, als V6 („nicht vorhanden“), bleibt er in der Datei, als V9 („beendet“).
     /// </summary>
     private static List<CustomModeWarning> DropMissingActive(WhisperLoomSettings merged, WhisperLoomSettings current, bool bringsActive, List<string> warnings)
     {
         var id = merged.Refine.CustomActive;
+        var kind = CustomModeWarningKind.ActiveMissing;
         if (id.Length > 0)
         {
             if (bringsActive || CustomModeRules.Find(merged.Refine, id) is not null)
@@ -254,18 +256,23 @@ public static class SyncImport
             }
             merged.Refine.CustomActive = "";
         }
-        else if (current.Refine.CustomActive is { Length: > 0 } previous && CustomModeRules.Find(merged.Refine, previous) is null)
+        else if (current.Refine.CustomActive is { Length: > 0 } previous
+            && (bringsActive || CustomModeRules.Find(merged.Refine, previous) is null))
         {
             id = previous;
+            if (CustomModeRules.Find(merged.Refine, previous) is not null)
+            {
+                kind = CustomModeWarningKind.ActiveEnded;
+            }
         }
         else
         {
             return [];
         }
         var shown = ImportCustomModes.RemovedName(current.Refine, id);
-        var text = ImportCustomModes.ActiveMissingText(shown);
+        var text = kind == CustomModeWarningKind.ActiveEnded ? ImportCustomModes.ActiveEndedText(shown) : ImportCustomModes.ActiveMissingText(shown);
         warnings.Add(text);
-        return [new CustomModeWarning(CustomModeWarningKind.ActiveMissing, shown, text)];
+        return [new CustomModeWarning(kind, shown, text)];
     }
 
     /// <summary>Höchstlänge einer fremden ID in der Import-Vorschau (Runde 2, Detail).</summary>
