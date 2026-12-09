@@ -18,7 +18,7 @@ namespace WhisperLoom.App.Tests.Help;
 public sealed class HelpCatalogTest
 {
     private static readonly string[] Required =
-        ["start", "dictation", "stages", "selection", "history", "output", "recognition", "providers", "company", "privacy", "hotkeys", "trouble", "it"];
+        ["start", "dictation", "modes", "selection", "history", "output", "recognition", "providers", "company", "privacy", "hotkeys", "trouble", "it"];
 
     [Fact]
     public void Every_settings_page_of_the_ia_points_to_a_help_section()
@@ -128,6 +128,15 @@ public sealed class HelpCatalogTest
                     Assert.True(AssetLoader.Exists(new Uri(path)), $"fehlt: {path} – tools/gen_help_screens.py laufen lassen");
                     expected.Add(path);
                 }
+            }
+        }
+        // Die Bilder der Einstiegs-Tour (WD-TOUR) liegen im selben Ordner, gehören aber zu keinem Hilfe-Abschnitt (TourWindowTest).
+        foreach (var shot in HelpShots.LoadTour())
+        {
+            foreach (var lang in Loc.Languages)
+            {
+                expected.Add(HelpShot.AssetPath(shot.Name, lang, "light"));
+                expected.Add(HelpShot.AssetPath(shot.Name, lang, "dark"));
             }
         }
         // Übrige Screenshots (Eintrag entfernt, Datei geblieben) fallen ebenso auf.

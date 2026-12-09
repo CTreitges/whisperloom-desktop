@@ -9,7 +9,7 @@ public class RefineModeTest
     public void SchluesselWieAndroid()
     {
         Assert.Equal(
-            ["off", "polish", "beautify", "summarize", "readable", "prompt"],
+            ["off", "polish", "beautify", "summarize", "readable", "prompt", "instruct"],
             Enum.GetValues<RefineMode>().Select(m => m.Key()));
         Assert.Equal(RefineMode.Prompt, RefineModes.FromKey("prompt"));
         Assert.Equal(RefineMode.Off, RefineModes.FromKey(null));

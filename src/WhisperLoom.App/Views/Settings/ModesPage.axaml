@@ -1,0 +1,172 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:WhisperLoom.App.ViewModels.Settings"
+             xmlns:root="using:WhisperLoom.App.ViewModels"
+             xmlns:ds="using:WhisperLoom.App.Design"
+             xmlns:l="using:WhisperLoom.App.Localization"
+             x:Class="WhisperLoom.App.Views.Settings.ModesPage"
+             x:DataType="vm:ModesPageViewModel">
+  <!--
+    Seite „Modi“ (WD-MODES-UI, Nachtrag V1 F1; Aufbau WD-REVIEW „Seite Modi“): Sichtbare Plätze (vier Auswahlen, Vorschau,
+    „Standard wiederherstellen“), aktiver eigener Modus, Liste der eigenen Modi (anlegen, bearbeiten, löschen mit
+    „Rückgängig“, sortieren). WD-MENU (R-4): dazu die Freischaltung bei den Plätzen, „Standard-Modus“ und „Eingebaute
+    Modi“ (Optionen und Modell je Modus) – vorher auf „Text“.
+  -->
+  <ds:SettingsPage TitleKey="Modes_PageTitle" IntroKey="Modes_PageIntro">
+    <StackPanel Spacing="{DynamicResource Loom.Space.5}">
+      <ds:SettingsGroup TitleKey="Modes_SlotsGroup" IntroKey="Modes_SlotsIntro">
+        <StackPanel>
+          <ds:SettingRow Path="refine.slots" Stacked="True">
+            <StackPanel Spacing="{DynamicResource Loom.Space.2}">
+              <ItemsControl x:Name="SlotList" ItemsSource="{Binding Slots}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SlotViewModel">
+                    <Grid ColumnDefinitions="90,*" Margin="0,0,0,6">
+                      <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                      <ComboBox Grid.Column="1" Classes="row" HorizontalAlignment="Stretch" ItemsSource="{Binding Choices}"
+                                SelectedItem="{Binding Selected}" AutomationProperties.Name="{Binding Label}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock x:Name="PreviewText" Text="{Binding Preview}" TextWrapping="Wrap" Foreground="{DynamicResource Loom.TextSecondary}" />
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+                <Button x:Name="ResetSlotsButton" Classes="secondary" Command="{Binding ResetSlotsCommand}"
+                        Content="{Binding [Modes_ResetSlots], Source={x:Static l:Loc.Instance}}" />
+              </StackPanel>
+              <TextBlock x:Name="LockedHint" IsVisible="{Binding IsLocked}" TextWrapping="Wrap"
+                         Text="{Binding [Nav_ModesLockedHint], Source={x:Static l:Loc.Instance}}" />
+            </StackPanel>
+          </ds:SettingRow>
+          <!-- WD-MENU (Zielstruktur „Seite Modi“ 1, R-14): die Freischaltung steht bei den Plätzen, nicht mehr auf „Text“. -->
+          <ds:SettingRow Path="refine.promptEnabled">
+            <ToggleSwitch x:Name="PromptEnabledToggle" IsChecked="{Binding Session.PromptEnabled}" OnContent="" OffContent="" />
+          </ds:SettingRow>
+        </StackPanel>
+      </ds:SettingsGroup>
+
+      <!-- WD-MENU (R-4): Standard-Modus, vorher Text › Stufe. -->
+      <ds:SettingsGroup TitleKey="Nav_G_DefaultMode">
+        <StackPanel>
+          <ds:SettingRow Path="refine.stage" Stacked="True" Bare="True">
+            <ds:OptionGroup x:Name="StageBox" ItemsSource="{Binding Session.Stages}" SelectedItem="{Binding Session.Stage}" />
+          </ds:SettingRow>
+        </StackPanel>
+      </ds:SettingsGroup>
+
+      <!-- WD-MENU (R-4): je eingebautem Modus seine Optionen und sein Modell (vorher Text › Stufen-Optionen und KI-Anbieter › Erweitert). -->
+      <ds:SettingsGroup TitleKey="Nav_G_BuiltinModes" IntroKey="Nav_G_BuiltinModes_Intro">
+        <StackPanel Spacing="{DynamicResource Loom.Space.2}" Margin="12">
+          <Expander x:Name="PolishExpander" Classes="item" Header="{Binding [Stage_polish], Source={x:Static l:Loc.Instance}}">
+            <StackPanel>
+              <ds:SettingRow Path="refine.polishCleanup" Stacked="True">
+                <ds:OptionGroup x:Name="PolishCleanupBox" ItemsSource="{Binding CleanupChoices}" SelectedItem="{Binding PolishCleanup}" />
+              </ds:SettingRow>
+              <ds:SettingRow Path="refine.paragraphsPolish">
+                <ToggleSwitch x:Name="ParagraphsPolishToggle" IsChecked="{Binding ParagraphsPolish}" OnContent="" OffContent="" />
+              </ds:SettingRow>
+              <ds:SettingRow Path="llm.stageModels.polish">
+                <ds:CustomChoiceBox x:Name="ModelPolishBox" DataContext="{Binding StagePolish}" />
+              </ds:SettingRow>
+            </StackPanel>
+          </Expander>
+          <Expander x:Name="BeautifyExpander" Classes="item" Header="{Binding [Stage_beautify], Source={x:Static l:Loc.Instance}}">
+            <StackPanel>
+              <ds:SettingRow Path="refine.paragraphsBeautify">
+                <ToggleSwitch x:Name="ParagraphsBeautifyToggle" IsChecked="{Binding ParagraphsBeautify}" OnContent="" OffContent="" />
+              </ds:SettingRow>
+              <ds:SettingRow Path="llm.stageModels.beautify">
+                <ds:CustomChoiceBox x:Name="ModelBeautifyBox" DataContext="{Binding StageBeautify}" />
+              </ds:SettingRow>
+            </StackPanel>
+          </Expander>
+          <Expander x:Name="SummarizeExpander" Classes="item" Header="{Binding [Stage_summarize], Source={x:Static l:Loc.Instance}}">
+            <StackPanel>
+              <ds:SettingRow Path="refine.summarizeForm" Stacked="True">
+                <ds:OptionGroup x:Name="SummarizeFormBox" ItemsSource="{Binding FormChoices}" SelectedItem="{Binding SummarizeForm}" />
+              </ds:SettingRow>
+              <ds:SettingRow Path="llm.stageModels.summarize">
+                <ds:CustomChoiceBox x:Name="ModelSummarizeBox" DataContext="{Binding StageSummarize}" />
+              </ds:SettingRow>
+            </StackPanel>
+          </Expander>
+          <Expander x:Name="PromptExpander" Classes="item" Header="{Binding [Stage_prompt], Source={x:Static l:Loc.Instance}}">
+            <StackPanel>
+              <ds:SettingRow Path="llm.stageModels.prompt">
+                <ds:CustomChoiceBox x:Name="ModelPromptBox" DataContext="{Binding StagePrompt}" />
+              </ds:SettingRow>
+            </StackPanel>
+          </Expander>
+        </StackPanel>
+      </ds:SettingsGroup>
+
+      <ds:SettingsGroup TitleKey="Modes_CustomGroup">
+        <StackPanel>
+          <ds:SettingRow Path="refine.customActive">
+            <ComboBox x:Name="ActiveBox" Classes="row" ItemsSource="{Binding ActiveChoices}" SelectedItem="{Binding Active}" />
+          </ds:SettingRow>
+          <ds:SettingRow Path="refine.customModes" Stacked="True">
+            <StackPanel Spacing="{DynamicResource Loom.Space.2}">
+              <Button x:Name="AddModeButton" Classes="secondary" Command="{Binding AddCommand}"
+                      Content="{Binding [Modes_Add], Source={x:Static l:Loc.Instance}}" />
+              <Border x:Name="Editor" IsVisible="{Binding IsEditing}" Padding="12" BorderThickness="1"
+                      BorderBrush="{DynamicResource Loom.Separator}" CornerRadius="{DynamicResource Loom.Radius.Control}">
+                <StackPanel Spacing="{DynamicResource Loom.Space.2}">
+                  <TextBlock Text="{Binding [Modes_Name], Source={x:Static l:Loc.Instance}}" />
+                  <TextBox x:Name="NameBox" Text="{Binding EditName}" Watermark="{Binding [Modes_NewName], Source={x:Static l:Loc.Instance}}"
+                           AutomationProperties.Name="{Binding [Modes_Name], Source={x:Static l:Loc.Instance}}" />
+                  <TextBlock Text="{Binding EditError}" IsVisible="{Binding HasEditError}" Foreground="{DynamicResource Loom.Error}" />
+                  <TextBlock Text="{Binding [Modes_Instruction], Source={x:Static l:Loc.Instance}}" />
+                  <TextBox x:Name="InstructionBox" Text="{Binding EditInstruction}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
+                           Watermark="{Binding [Modes_InstructionHint], Source={x:Static l:Loc.Instance}}"
+                           AutomationProperties.Name="{Binding [Modes_Instruction], Source={x:Static l:Loc.Instance}}" />
+                  <TextBlock Text="{Binding [Modes_Model], Source={x:Static l:Loc.Instance}}" />
+                  <TextBox x:Name="ModelBox" Text="{Binding EditModel}" Watermark="{Binding [Modes_ModelHint], Source={x:Static l:Loc.Instance}}"
+                           AutomationProperties.Name="{Binding [Modes_Model], Source={x:Static l:Loc.Instance}}" />
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+                    <Button x:Name="ApplyModeButton" Classes="primary" Command="{Binding ApplyEditCommand}"
+                            Content="{Binding [Modes_Apply], Source={x:Static l:Loc.Instance}}" />
+                    <Button x:Name="CancelModeButton" Classes="secondary" Command="{Binding CancelEditCommand}"
+                            Content="{Binding [Modes_Cancel], Source={x:Static l:Loc.Instance}}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <StackPanel x:Name="UndoBar" Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}" IsVisible="{Binding CanUndo}">
+                <TextBlock Text="{Binding DeletedText}" VerticalAlignment="Center" />
+                <Button x:Name="UndoButton" Classes="text" Command="{Binding UndoCommand}" Content="{Binding [Modes_Undo], Source={x:Static l:Loc.Instance}}" />
+              </StackPanel>
+              <TextBlock x:Name="EmptyText" IsVisible="{Binding IsEmpty}" Text="{Binding [Modes_Empty], Source={x:Static l:Loc.Instance}}"
+                         TextWrapping="Wrap" Foreground="{DynamicResource Loom.TextSecondary}" />
+              <ScrollViewer x:Name="ModeScroll" MaxHeight="420" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="ModeList" ItemsSource="{Binding Modes}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CustomModeRow">
+                      <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                        <StackPanel VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{Binding FirstLine}" Foreground="{DynamicResource Loom.TextSecondary}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <Button Classes="icon" Content="↑" Command="{Binding $parent[ItemsControl].((vm:ModesPageViewModel)DataContext).MoveUpCommand}"
+                                  CommandParameter="{Binding}" ToolTip.Tip="{Binding [Modes_Up], Source={x:Static l:Loc.Instance}}"
+                                  AutomationProperties.Name="{Binding [Modes_Up], Source={x:Static l:Loc.Instance}}" />
+                          <Button Classes="icon" Content="↓" Command="{Binding $parent[ItemsControl].((vm:ModesPageViewModel)DataContext).MoveDownCommand}"
+                                  CommandParameter="{Binding}" ToolTip.Tip="{Binding [Modes_Down], Source={x:Static l:Loc.Instance}}"
+                                  AutomationProperties.Name="{Binding [Modes_Down], Source={x:Static l:Loc.Instance}}" />
+                          <Button Classes="text" Content="{Binding [Modes_Edit], Source={x:Static l:Loc.Instance}}"
+                                  Command="{Binding $parent[ItemsControl].((vm:ModesPageViewModel)DataContext).EditCommand}" CommandParameter="{Binding}" />
+                          <Button Classes="text" Content="{Binding [Modes_Delete], Source={x:Static l:Loc.Instance}}"
+                                  Command="{Binding $parent[ItemsControl].((vm:ModesPageViewModel)DataContext).DeleteCommand}" CommandParameter="{Binding}" />
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </StackPanel>
+          </ds:SettingRow>
+        </StackPanel>
+      </ds:SettingsGroup>
+    </StackPanel>
+  </ds:SettingsPage>
+</UserControl>

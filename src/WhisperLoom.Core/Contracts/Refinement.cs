@@ -69,6 +69,23 @@ public sealed record Refinement(RefineMode Mode, bool SmartFillers = false, bool
     public static readonly Refinement Off = new(RefineMode.Off);
 
     /// <summary>
+    /// Eigener Modus (nur mit <see cref="RefineMode.Instruct"/>): seine Anweisung ersetzt die Vorlage „Nach Anweisung“, sein
+    /// Modell gilt statt des Stufen-Modells. null = eingebaute Stufe.
+    /// </summary>
+    public Settings.CustomMode? Custom { get; init; }
+
+    /// <summary>Die Verarbeitung eines eigenen Modus.</summary>
+    public static Refinement ForCustom(Settings.CustomMode mode) => new(RefineMode.Instruct) { Custom = mode };
+
+    /// <summary>Anzeige wie bisher; ein eigener Modus nur mit seiner ID (<see cref="Settings.CustomMode.ToString"/>), nie mit der Anweisung.</summary>
+    private bool PrintMembers(System.Text.StringBuilder builder)
+    {
+        builder.Append($"Mode = {Mode}, SmartFillers = {SmartFillers}, Paragraphs = {Paragraphs}");
+        if (Custom is not null) builder.Append($", Custom = {Custom}");
+        return true;
+    }
+
+    /// <summary>
     /// Die wirksame Verarbeitung der gespeicherten Stufe <paramref name="stage"/> auf dem Weg
     /// <paramref name="way"/>. Die Bereinigung zählt nur beim Glätten, die Form nur beim Zusammenfassen.
     /// Absätze wählt das Diktat je Stufe; Sprachnachrichten sind immer gegliedert. „Prompt“ gliedert selbst.
@@ -93,6 +110,7 @@ public sealed record Refinement(RefineMode Mode, bool SmartFillers = false, bool
             RefineMode.Beautify => new Refinement(RefineMode.Beautify, Paragraphs: p),
             RefineMode.Summarize => new Refinement(RefineMode.Summarize, Paragraphs: form == SummarizeForm.Auto),
             RefineMode.Prompt => new Refinement(RefineMode.Prompt),
+            RefineMode.Instruct => new Refinement(RefineMode.Instruct),
             _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, null),
         };
     }

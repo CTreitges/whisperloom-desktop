@@ -83,9 +83,9 @@ public class DictationControllerTest
     public void Stage_next_cycles_and_saves()
     {
         using var f = new ControllerFixture();
+        // WD-MODES-UI (N-UI-2): „next“ folgt den Plätzen; „Prompt“ und „Nach Anweisung“ sind ohne Freischaltung gesperrt.
         Assert.Equal(RefineMode.Polish, f.Controller.SetStage("next"));
         Assert.Equal(RefineMode.Beautify, f.Controller.SetStage("next"));
-        Assert.Equal(RefineMode.Summarize, f.Controller.SetStage("next"));
         Assert.Equal(RefineMode.Off, f.Controller.SetStage("next"));
         Assert.Equal("off", f.Store.Load().Refine.Stage);
     }

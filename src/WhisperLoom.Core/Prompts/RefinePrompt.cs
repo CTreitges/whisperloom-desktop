@@ -31,6 +31,8 @@ public sealed class RefinePrompt : IRefinePromptBuilder
             throw new ArgumentException("RefineMode.Off hat keine Anweisung", nameof(mode));
         }
         var lang = german ? "de" : "en";
+        // Vorlage „Nach Anweisung“ ist vollständig (Vertrag), ohne Schlussformel.
+        if (mode == RefineMode.Instruct) return PromptTemplates.Load(lang, "instruct");
         var sb = new StringBuilder(mode switch
         {
             RefineMode.Polish => PromptTemplates.Render(lang, "polish", paragraphs, smartFillers),
@@ -60,13 +62,18 @@ public sealed class RefinePrompt : IRefinePromptBuilder
 
     /// <summary>
     /// Was als Nutzer-Nachricht rausgeht: das Diktat zwischen Markierungen. Es ist oft selbst eine Frage oder
-    /// Bitte — ohne klare Grenze beantwortet das Modell sie, statt sie zu bearbeiten (Spotlighting).
+    /// Bitte — ohne klare Grenze beantwortet das Modell sie, statt sie zu bearbeiten (Spotlighting). Marker im Text
+    /// selbst werden entschärft, sonst bräche ein „&lt;/diktat&gt;“ aus dem Rahmen aus (WD-FIXES X-1).
     /// </summary>
     public string UserText(string raw, bool german)
     {
         var tag = german ? TagDe : TagEn;
-        return $"<{tag}>\n{raw}\n</{tag}>";
+        return $"<{tag}>\n{PromptMarkers.Neutralize(raw)}\n</{tag}>";
     }
+
+    /// <summary>Wie <see cref="UserText(string, bool)"/>, die Tags mit dem Zufallsteil der Anfrage (Vertrag V5).</summary>
+    public string UserText(string raw, bool german, string boundary) =>
+        PromptBoundary.Block(german ? TagDe : TagEn, boundary, raw);
 
     public static int WordCount(string text) => Whitespace.Split(text).Count(w => w.Length > 0);
 

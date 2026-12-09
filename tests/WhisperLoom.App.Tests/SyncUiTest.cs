@@ -51,7 +51,7 @@ public class SyncUiTest
         page = SettingsUi.Show(window, "text");
         var llmGroup = window.GetVisualDescendants().OfType<SettingsGroup>().Single(g => g.TitleKey == "G_Llm");
         Assert.False(llmGroup.IsShown);
-        Assert.True(window.GetVisualDescendants().OfType<SettingsGroup>().Single(g => g.TitleKey == "G_StageChoice").IsShown);
+        Assert.True(window.GetVisualDescendants().OfType<SettingsGroup>().Single(g => g.TitleKey == "G_Cleanup").IsShown); // WD-MENU: Stufe steht auf „Modi“
         Assert.True(page.HasManagedRows);
 
         // Fester Verlauf → Zeile weg.

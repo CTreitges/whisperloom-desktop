@@ -69,7 +69,7 @@ public sealed class TranscriptionEngineTest : IAsyncLifetime
     private static (string System, string User) Messages(FakeRequest r)
     {
         var m = JsonNode.Parse(r.Text)!["messages"]!.AsArray();
-        return ((string)m[0]!["content"]!, (string)m[1]!["content"]!);
+        return Boundary.Strip(((string)m[0]!["content"]!, (string)m[1]!["content"]!));
     }
 
     private string Build(RefineMode mode, bool smartFillers = false, bool paragraphs = true, bool german = true) =>

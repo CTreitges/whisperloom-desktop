@@ -17,7 +17,9 @@ public sealed record HelpSearchResult(HelpSectionViewModel Section, string Title
 /// </summary>
 public sealed partial class HelpViewModel : ObservableObject, IDisposable
 {
-    public HelpViewModel(IReadOnlyList<HelpShot>? shots = null)
+    /// <param name="shots">Screenshot-Liste; null = eingebettete <c>screens.json</c>.</param>
+    /// <param name="shortcuts">Eingestellte Tastenkürzel für „Kurz erklärt“; null = Standards.</param>
+    public HelpViewModel(IReadOnlyList<HelpShot>? shots = null, HelpShortcuts? shortcuts = null)
     {
         var all = shots ?? HelpShots.Load();
         Sections.Add(new HelpSectionViewModel(null, []));
@@ -26,13 +28,17 @@ public sealed partial class HelpViewModel : ObservableObject, IDisposable
             Sections.Add(new HelpSectionViewModel(topic, [.. all.Where(s => s.Section == topic.Id)]));
         }
         Overview = Sections[0];
-        Overview.TaskSections = [.. HelpCatalog.Tasks.Select(Section)];
+        Overview.TaskList = [.. HelpCatalog.Tasks.Select(t => (t, Section(t.Topic)))];
+        SetShortcuts(shortcuts ?? HelpShortcuts.Defaults);
         UpdateGroupTitles();
         _selectedSection = Overview;
         Loc.Instance.PropertyChanged += OnLanguageChanged;
     }
 
     public ObservableCollection<HelpSectionViewModel> Sections { get; } = [];
+
+    /// <summary>Neue Tastenkürzel für „Kurz erklärt“ (X-6, WD-FIXES); die Karte zeigt sie sofort.</summary>
+    public void SetShortcuts(HelpShortcuts shortcuts) => Overview.SetShortcuts(shortcuts.Rows, shortcuts.WhereKey);
 
     public HelpSectionViewModel Overview { get; }
 

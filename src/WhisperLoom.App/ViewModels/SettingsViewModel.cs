@@ -30,11 +30,23 @@ public sealed partial class SettingsViewModel : ObservableObject
     public static readonly IReadOnlyList<string> RecognitionLanguages =
         ["auto", "de", "en", WhisperLoomSettings.LanguageDeEn, "fr", "es", "it", "nl", "pl", "pt", "tr"];
 
-    /// <summary>Anzeige einer Erkennungssprache: „Automatisch“, „Deutsch + Englisch“, sonst der Code in Großbuchstaben.</summary>
+    /// <summary>
+    /// Anzeige einer Erkennungssprache in der Sprache der Oberfläche: „Automatisch“, „Deutsch“, „Deutsch + Englisch“ (R-26,
+    /// EXTRA-DETAILS); ein unbekannter Code bleibt in Großbuchstaben.
+    /// </summary>
     public static string LanguageLabel(string code) => code switch
     {
         "auto" => Loc.Instance["Language_auto"],
         WhisperLoomSettings.LanguageDeEn => Loc.Instance["Language_deEn"],
+        "de" => Loc.Instance["Extra_Lang_de"],
+        "en" => Loc.Instance["Extra_Lang_en"],
+        "fr" => Loc.Instance["Extra_Lang_fr"],
+        "es" => Loc.Instance["Extra_Lang_es"],
+        "it" => Loc.Instance["Extra_Lang_it"],
+        "nl" => Loc.Instance["Extra_Lang_nl"],
+        "pl" => Loc.Instance["Extra_Lang_pl"],
+        "pt" => Loc.Instance["Extra_Lang_pt"],
+        "tr" => Loc.Instance["Extra_Lang_tr"],
         _ => code.ToUpperInvariant(),
     };
 
@@ -70,7 +82,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         EnsureChoice(LlmProviders, _s.Llm.ProviderId);
         EnsureChoice(LlmFallbackProviders, _s.LlmFallback.ProviderId);
         Languages = [.. RecognitionLanguages.Select(l => new Choice(l, LanguageLabel(l)))];
-        Stages = [.. RefineModes.SettingsFor(true).Select(m => new Choice(m.Key(), loc["Stage_" + m.Key()], loc["Stage_" + m.Key() + "_Desc"]))];
+        Stages = [.. RefineModes.SettingsFor(true).Select(m => new Choice(m.Key(), loc["Stage_" + m.Key()], loc["Stage_" + m.Key() + "_Desc"])),
+            // WD-MODES-UI: „Nach Anweisung“ ist wählbar (Platz 4 im Standard); fehlte es, schriebe jede Änderung „Aus“ zurück.
+            new Choice(RefineMode.Instruct.Key(), loc["Stage_instruct"], loc["Modes_InstructDesc"])];
         ProxyModes = [.. new[] { "system", "off", "manual" }.Select(m => new Choice(m, loc["Proxy_" + m], loc["Proxy_" + m + "_Desc"]))];
         HistorySizes = [.. HistorySettings.Sizes];
         Outputs = [new Choice("clipboard", loc["Output_clipboard"])];
@@ -231,12 +245,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Anbieter, gegen den llm.baseUrl geprüft wird („wie Erkennung“ = Erkennungs-Anbieter).</summary>
     private string LlmUrlProvider => LlmProvider.Value == LlmSettings.Same ? SttProvider.Value : LlmProvider.Value;
 
-    /// <summary>Übernimmt die ganze Kopie: App, settings.json und Oberflächensprache. „Verlauf aus“ leert den Verlauf.</summary>
+    /// <summary>
+    /// Übernimmt die Kopie: App, settings.json und Oberflächensprache. „Verlauf aus“ leert den Verlauf. Wie
+    /// <see cref="CommitAsync"/> nur die geänderten Pfade (<see cref="SettingsMerge"/>) — X-8 (WD-FIXES): die Einrichtung
+    /// schrieb ihre ganze Kopie und verlor, was sich währenddessen an anderer Stelle änderte. Schreibt auch ohne Änderung
+    /// (Status „Gespeichert“ für „Fertig“).
+    /// </summary>
     [RelayCommand]
     public async Task Save()
     {
         var result = BuildResult();
-        if (await ApplyAsync(result))
+        var merged = SettingsMerge.Apply(_controller.Settings, result, SettingsMerge.Changed(_baseline, result));
+        if (await ApplyAsync(merged))
         {
             _baseline = result;
         }
@@ -273,7 +293,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         Touch();
     }
     partial void OnLanguageChanged(Choice value) => Touch();
-    partial void OnStageChanged(Choice value) => Touch();
+    partial void OnStageChanged(Choice value)
+    {
+        EndCustomOnStageChange();
+        Touch();
+    }
     partial void OnProxyModeChanged(Choice value) => Touch();
     partial void OnHistorySizeChanged(int value)
     {

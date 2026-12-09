@@ -87,7 +87,7 @@ internal static class UxWindowScenes
         }
         var actions = new HistoryActions(_ => Task.FromResult(true), _ => Task.FromResult("Pasted"),
             (id, stage) => f.Controller.ReprocessVersionAsync(id, stage), f.Controller.EditHistoryAsync,
-            [.. RefineModes.SettingsFor(true).Select(m => (m.Key(), Loc.Instance["Stage_" + m.Key()]))], StartKeys: ["Ctrl+Win", "Ctrl+Space"]);
+            [.. RefineModes.SettingsFor(true).Select(m => (m.Key(), Loc.Instance["Stage_" + m.Key()]))], StartKeys: HistoryActions.StartKeysFor(new Services.DesktopSettings(), windows: true));
         var vm = new HistoryViewModel(f.History, actions, () => now);
         await vm.LoadAsync();
         var window = new HistoryWindow(vm) { Width = 1040, Height = 640, RequestedThemeVariant = theme };
@@ -108,6 +108,16 @@ internal static class UxWindowScenes
         {
             window.ShowTopic(topic);
         }
+        UxStage.FitHeight(window);
+        return Task.FromResult(new UxScene(window, window, null));
+    }
+
+    /// <summary>Einstiegs-Tour (WD-TOUR): erster Schritt bzw. das Angebot „Neu: Tour ansehen?“ nach einem Update.</summary>
+    public static Task<UxScene> Tour(ThemeVariant theme, bool offer)
+    {
+        var vm = new Views.Tour.TourViewModel(offer ? Views.Tour.TourMode.Offer : Views.Tour.TourMode.Full, windows: true);
+        var window = new Views.Tour.TourWindow(vm) { RequestedThemeVariant = theme };
+        window.Show();
         UxStage.FitHeight(window);
         return Task.FromResult(new UxScene(window, window, null));
     }

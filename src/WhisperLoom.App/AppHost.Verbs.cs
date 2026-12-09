@@ -14,7 +14,7 @@ public sealed partial class AppHost
         var ok = true;
         switch (verb)
         {
-            case "toggle": message = await Controller.ToggleAsync(); break;
+            case "toggle": message = (FinishInstruction is { } finish ? await finish() : null) ?? await Controller.ToggleAsync(); break;
             case "start": message = Controller.Start(); break;
             case "stop": message = await Controller.StopAsync(); break;
             case "cancel": message = Controller.Cancel(); break;
@@ -29,7 +29,8 @@ public sealed partial class AppHost
             case "stage":
                 try
                 {
-                    message = "stage=" + Controller.SetStage(args.Count > 0 ? args[0] : "next").Key();
+                    // WD-MODES-UI: auch custom:<id> bzw. "custom" (Platz „Eigene“); "next" schaltet über die Plätze.
+                    message = "stage=" + Controller.SelectMode(args.Count > 0 ? args[0] : "next");
                 }
                 catch (ArgumentException)
                 {

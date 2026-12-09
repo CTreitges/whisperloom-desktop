@@ -117,9 +117,13 @@
           <TextBlock x:Name="StepTitle" Text="{Binding Title}" FontSize="{DynamicResource Loom.Font.PageTitle}" FontWeight="SemiBold"
                      Foreground="{DynamicResource Loom.Text}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
         </StackPanel>
-        <Button x:Name="HelpButton" Grid.Column="1" Classes="icon" CornerRadius="16" Margin="12,0,0,0" VerticalAlignment="Top" Click="OnHelp"
+        <!-- WD-HELP (Hilfe-Konzept 1): Symbol und das Wort „Hilfe“ wie in Einstellungen, Verlauf und Bühne. -->
+        <Button x:Name="HelpButton" Grid.Column="1" Classes="secondary" Margin="12,0,0,0" VerticalAlignment="Top" Click="OnHelp"
                 ToolTip.Tip="{Binding HelpName}" AutomationProperties.Name="{Binding HelpName}">
-          <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" Width="20" Height="20" />
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+            <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" Width="20" Height="20" VerticalAlignment="Center" Foreground="{DynamicResource Loom.Accent}" />
+            <TextBlock Text="{Binding [Help_Button], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" />
+          </StackPanel>
         </Button>
       </Grid>
 
@@ -287,6 +291,8 @@
                 <ds:OptionGroup x:Name="StageBox" ItemsSource="{Binding Settings.Stages}" SelectedItem="{Binding Settings.Stage}" />
               </ds:SettingRow>
             </Border>
+            <TextBlock x:Name="StageDefaultNote" Classes="foot" TextWrapping="Wrap" Text="{Binding StageDefaultNote}"
+                       IsVisible="{Binding StageDefaultNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock Classes="foot" Text="{Binding [Setup_StageNote], Source={x:Static l:Loc.Instance}}" />
           </StackPanel>
 
@@ -295,10 +301,10 @@
             <Border Classes="card" IsVisible="{Binding Windows}">
               <StackPanel>
                 <ds:SettingRow TitleKey="Hotkey_Hold" DescriptionKey="Setup_HoldDesc">
-                  <Border Classes="keycap"><TextBlock x:Name="HoldCombo" Text="{Binding Settings.Hotkeys.Hold.Value}" /></Border>
+                  <Border Classes="keycap"><TextBlock x:Name="HoldCombo" Text="{Binding Settings.Hotkeys.Hold.Display}" /></Border>
                 </ds:SettingRow>
                 <ds:SettingRow TitleKey="Hotkey_Toggle" DescriptionKey="Setup_ToggleDesc">
-                  <Border Classes="keycap"><TextBlock x:Name="ToggleCombo" Text="{Binding Settings.Hotkeys.Toggle.Value}" /></Border>
+                  <Border Classes="keycap"><TextBlock x:Name="ToggleCombo" Text="{Binding Settings.Hotkeys.Toggle.Display}" /></Border>
                 </ds:SettingRow>
                 <ds:SettingRow TitleKey="Setup_HotkeyTest" DescriptionKey="Setup_HotkeyTestDesc" Stacked="True" IsVisible="{Binding Hotkey.Available}">
                   <StackPanel Spacing="{DynamicResource Loom.Space.2}">

@@ -41,7 +41,7 @@ public static class PolishPlan
         bool paragraphs = true)
     {
         var refined = refineMode != RefineMode.Off;
-        var prompt = refineMode == RefineMode.Prompt;
+        var prompt = refineMode.IsGenerative();
         return new PolishOptions(
             RemoveFillers: removeFillers && !prompt,
             AutoCapitalize: autoCapitalize && !prompt,

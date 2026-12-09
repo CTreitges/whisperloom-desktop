@@ -218,15 +218,22 @@ public sealed partial class InputFlow
 
     internal static Pill.HintTone ToneOf(string key) => key switch
     {
-        "Recording_Capped" or "Output_Hint_Password" or "Rewrite_TargetChanged" or "Rewrite_Locked" or "Selection_StageUnavailable" => Pill.HintTone.Warning,
+        "Recording_Capped" or "Output_Hint_Password" or "Rewrite_TargetChanged" or "Rewrite_Locked" or "Selection_StageUnavailable"
+            or "Nav_ModesLockedHint" => Pill.HintTone.Warning,
         _ when key.StartsWith("Error_", StringComparison.Ordinal) || key == "Overlay_Error" => Pill.HintTone.Error,
         _ => Pill.HintTone.Info,
     };
 
-    /// <summary>Stufe des laufenden Diktats; mit Profil als „Profil · Stufe“.</summary>
+    /// <summary>
+    /// Modus des laufenden Diktats; mit Profil als „Profil · Stufe“. Ohne eigene Profil-Stufe gilt der aktive eigene Modus
+    /// (WD-MODES-UI: Chip nennt ihn, auch ohne Platz).
+    /// </summary>
     private string StageLabel()
     {
-        var stage = Loc.Instance["Stage_" + _controller.EffectiveStage.Key()];
-        return _controller.ActiveProfile is { } m ? $"{AppProfiles.DisplayName(m.Profile)} · {stage}" : stage;
+        var m = _controller.ActiveProfile;
+        var stage = m is { Profile.Stage.Length: > 0 } || _controller.StageLocked
+            ? Loc.Instance["Stage_" + _controller.EffectiveStage.Key()]
+            : _controller.ActiveModeLabel;
+        return m is not null ? $"{AppProfiles.DisplayName(m.Profile)} · {stage}" : stage;
     }
 }

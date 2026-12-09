@@ -149,10 +149,14 @@
       <Grid ColumnDefinitions="*,Auto" Margin="24,20,24,0">
         <TextBlock x:Name="HeaderText" Text="{Binding HeaderText}" Margin="17,0,0,0" FontSize="{DynamicResource Loom.Font.PageTitle}" FontWeight="SemiBold"
                    Foreground="{DynamicResource Loom.Text}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.HeadingLevel="1" />
-        <Button x:Name="HelpButton" Grid.Column="1" Classes="icon" CornerRadius="16" Margin="12,0,0,0" VerticalAlignment="Top" Click="OnHelp"
+        <!-- WD-HELP (Hilfe-Konzept 1): Symbol und das Wort „Hilfe“ wie in Einstellungen, Einrichtung und Bühne. -->
+        <Button x:Name="HelpButton" Grid.Column="1" Classes="secondary" Margin="12,0,0,0" VerticalAlignment="Top" Click="OnHelp"
                 ToolTip.Tip="{Binding [History_HelpName], Source={x:Static l:Loc.Instance}}"
                 AutomationProperties.Name="{Binding [History_HelpName], Source={x:Static l:Loc.Instance}}">
-          <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" Width="20" Height="20" />
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+            <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" Width="20" Height="20" VerticalAlignment="Center" Foreground="{DynamicResource Loom.Accent}" />
+            <TextBlock Text="{Binding [Help_Button], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" />
+          </StackPanel>
         </Button>
       </Grid>
 
@@ -284,7 +288,9 @@
               </StackPanel>
             </Button>
           </WrapPanel>
-          <WrapPanel x:Name="Toolbar" HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8" IsVisible="{Binding ShowToolbar}">
+          <!-- R-25 (EXTRA-DETAILS): die Hauptaktion „Einfügen“ steht fest rechts in Zeile 1, nur die Nebenaktionen brechen um. -->
+          <Grid x:Name="Toolbar" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding ShowToolbar}">
+          <WrapPanel x:Name="SecondaryActions" HorizontalAlignment="Right" VerticalAlignment="Top" ItemSpacing="8" LineSpacing="8">
             <!-- Löschen als eigener Textknopf (UX-6 N15: ein Menü erst ab drei Einträgen); Rückgängig mit Strg+Z. -->
             <Button x:Name="DeleteButton" Classes="text danger" VerticalAlignment="Center" Command="{Binding DeleteSelectedCommand}"
                     AutomationProperties.Name="{Binding [Action_Delete], Source={x:Static l:Loc.Instance}}"
@@ -322,7 +328,8 @@
                 <Border Classes="keycap"><TextBlock Text="{Binding [History_KeyCopy], Source={x:Static l:Loc.Instance}}" /></Border>
               </StackPanel>
             </Button>
-            <Button x:Name="InsertButton" Classes="accent" Command="{Binding InsertSelectedCommand}"
+          </WrapPanel>
+            <Button x:Name="InsertButton" Grid.Column="1" Classes="accent" VerticalAlignment="Top" Command="{Binding InsertSelectedCommand}"
                     AutomationProperties.Name="{Binding [History_Insert], Source={x:Static l:Loc.Instance}}"
                     AutomationProperties.AcceleratorKey="{Binding [History_KeyInsert], Source={x:Static l:Loc.Instance}}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
@@ -331,7 +338,7 @@
                 <Border Classes="keycap"><TextBlock Text="{Binding [History_KeyInsert], Source={x:Static l:Loc.Instance}}" /></Border>
               </StackPanel>
             </Button>
-          </WrapPanel>
+          </Grid>
         </StackPanel>
       </Border>
     </Grid>

@@ -18,6 +18,9 @@ public static class SettingsJson
         RespectNullableAnnotations = true,
     };
 
+    /// <summary>Dieselben Optionen für die Feldnamen des Binders (<see cref="WhisperLoom.Core.Settings.SyncFieldNames"/>, FIX-CASE-KEYS).</summary>
+    internal static JsonSerializerOptions TypeInfoOptions => Options;
+
     public static string Serialize(WhisperLoomSettings settings) => JsonSerializer.Serialize(settings, Options);
 
     /// <exception cref="JsonException">Kein gültiges JSON-Objekt.</exception>

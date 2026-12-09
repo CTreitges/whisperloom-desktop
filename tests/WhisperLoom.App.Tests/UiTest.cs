@@ -164,7 +164,7 @@ public class UiTest
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("Prompt", vm.StageText);
-        Assert.Equal("EN", vm.LanguageText);
+        Assert.Equal("English", vm.LanguageText); // R-26: Sprache ausgeschrieben statt Kürzel
         Assert.Equal("01:05", window.FindControl<TextBlock>("Timer")!.Text);
         Assert.Contains("recording", window.FindControl<WhisperLoom.App.Design.LoomIcon>("RecordDot")!.Classes);
         Assert.True(window.FindControl<ProgressBar>("LevelBar")!.Value > 0.5);
@@ -181,18 +181,20 @@ public class UiTest
         var headers = tray.Menu.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header).ToList();
         // HIG (W2-UI1, tray.html): Hauptaktion oben, Häufiges zuerst, „…“ bei Fenstern mit Eingaben, „App beenden“ zuletzt;
         // Einrichtung und Version wählen stehen in Einstellungen › System (Entscheidung 20).
-        Assert.Equal(["Aufnahme starten", "Stufe: Aus", "Letzte Diktate", "Verlauf", "Bühne", "Einstellungen …", "Hilfe", "WhisperLoom beenden"], headers);
-        // Gruppen durch Trenner: Hauptaktion | Stufe, Letzte | Verlauf, Bühne | Einstellungen, Hilfe (W2-HELP) | Beenden.
+        // WD-MENU: Bühne vor Verlauf, „Hilfe und Tour“, Kopf „Modus“ (F3).
+        Assert.Equal(["Aufnahme starten", "Modus: Aus", "Letzte Diktate", "Bühne", "Verlauf", "Einstellungen …", "Hilfe und Tour", "WhisperLoom beenden"], headers);
+        // Gruppen durch Trenner: Hauptaktion | Modus, Letzte | Bühne, Verlauf | Einstellungen, Hilfe (W2-HELP) | Beenden.
         var shape = tray.Menu.Items.Select(i => i is NativeMenuItemSeparator ? "|" : "x");
         Assert.Equal("x|xx|xx|xx|x", string.Concat(shape));
-        var stages = tray.Menu.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).ElementAt(1).Menu!.Items.OfType<NativeMenuItem>().Select(i => i.Header);
-        Assert.Equal(["Aus", "Glätten", "Verschönern", "Zusammenfassen"], stages);
+        var stages = tray.Menu.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).ElementAt(1).Menu!.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header);
+        // WD-MODES-UI (N-UI-2): „Aus“ + die vier Plätze; „Prompt“ und „Nach Anweisung“ ohne Freischaltung gesperrt.
+        Assert.Equal(["Aus", "Glätten", "Verschönern", "Prompt – gesperrt", "Nach Anweisung – gesperrt", "Modi bearbeiten …"], stages);
 
         foreach (var item in tray.Menu.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Skip(3))
         {
             item.Command!.Execute(null);
         }
-        Assert.Equal(["history", "stage", "settings", "help", "quit"], opened);
+        Assert.Equal(["stage", "history", "settings", "help", "quit"], opened);
 
         f.Controller.Start();
         Assert.Equal("Aufnahme beenden", tray.Menu.Items.OfType<NativeMenuItem>().First().Header);

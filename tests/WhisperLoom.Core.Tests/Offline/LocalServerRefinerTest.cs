@@ -61,8 +61,8 @@ public sealed class LocalServerRefinerTest : IAsyncLifetime
         var json = JsonNode.Parse(call.Text)!;
         Assert.Equal("qwen2.5-1.5b-instruct", (string)json["model"]!);
         Assert.Equal(_prompts.Build(RefineMode.Polish, german: true, smartFillers: false, paragraphs: false, isShort: true),
-            (string)json["messages"]![0]!["content"]!);
-        Assert.Equal("<diktat>\nalso ähm hallo welt\n</diktat>", (string)json["messages"]![1]!["content"]!);
+            Boundary.Strip((string)json["messages"]![0]!["content"]!));
+        Assert.Equal("<diktat>\nalso ähm hallo welt\n</diktat>", Boundary.Strip((string)json["messages"]![1]!["content"]!));
         Assert.Equal("qwen2.5-1.5b-instruct", refiner.ModelLabel);
     }
 

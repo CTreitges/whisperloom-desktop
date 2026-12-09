@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:WhisperLoom.App.ViewModels.Settings"
         xmlns:vs="using:WhisperLoom.App.Views.Settings"
+        xmlns:tour="using:WhisperLoom.App.Views.Tour"
         xmlns:ds="using:WhisperLoom.App.Design"
         xmlns:l="using:WhisperLoom.App.Localization"
         x:Class="WhisperLoom.App.Views.SettingsWindow"
@@ -11,13 +12,15 @@
         Icon="/Assets/whisperloom.ico"
         Width="920" Height="660" MinWidth="720" MinHeight="480">
   <!--
-    Hülle (UX-2, zielstruktur.md §1): links die Suche mit sichtbarer Beschriftung (D8) und die Seitenleiste – sieben Aufgaben-
-    Seiten, „Firma“ abgesetzt als Konto-Eintrag (Entscheidung 17) –, rechts die Seite bzw. die Treffer der Suche. Kein
+    Hülle (UX-2, zielstruktur.md §1): links die Suche mit sichtbarer Beschriftung (D8) und die Seitenleiste – acht Aufgaben-
+    Seiten in den Gruppen „Diktieren“ und „App“, „Firma“ abgesetzt in „Konto“ (Entscheidung 17, WD-MENU R-5) –, rechts die
+    Seite bzw. die Treffer der Suche. Kein
     Speichern-Knopf, jede Änderung gilt sofort. Esc leert zuerst die Suche, sonst schließt es; Strg+F springt in die Suche.
   -->
   <Window.DataTemplates>
     <DataTemplate DataType="vm:DictationPageViewModel"><vs:DictationPage /></DataTemplate>
     <DataTemplate DataType="vm:RecognitionPageViewModel"><vs:RecognitionPage /></DataTemplate>
+    <DataTemplate DataType="vm:ModesPageViewModel"><vs:ModesPage /></DataTemplate>
     <DataTemplate DataType="vm:TextPageViewModel"><vs:TextPage /></DataTemplate>
     <DataTemplate DataType="vm:OutputPageViewModel"><vs:OutputPage /></DataTemplate>
     <DataTemplate DataType="vm:ConnectionsPageViewModel"><vs:ConnectionsPage /></DataTemplate>
@@ -60,19 +63,33 @@
         </StackPanel>
 
         <!-- TS-WKLEIN (Christof 05.11.: „?“ schlecht sichtbar): Hilfe als erster Eintrag der Seitenleiste, mit Text; öffnet den Abschnitt der Seite. -->
-        <Button x:Name="HelpNavButton" DockPanel.Dock="Top" Classes="sideNav" Click="OnHelpNav"
-                AutomationProperties.Name="{Binding [Help_SidebarEntry], Source={x:Static l:Loc.Instance}}"
-                ToolTip.Tip="{Binding [Help_PageButton_Tip], Source={x:Static l:Loc.Instance}}">
-          <Border Classes="sideItem">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Loom.Space.3}">
-              <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" Width="20" Height="20" VerticalAlignment="Top" />
-              <TextBlock Grid.Column="1" Text="{Binding [Help_SidebarEntry], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" TextWrapping="Wrap" />
-            </Grid>
-          </Border>
-        </Button>
+        <!-- WD-HELP (R-2): sichtbar eine Aktion (Knopf mit Rahmen), kein Seiteneintrag mit Auswahl-Zustand; daneben der Platz für
+             „Tour ansehen“, den WD-TOUR füllt (bis dahin leer und unsichtbar). -->
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="12,0,12,0">
+          <Button x:Name="HelpNavButton" Classes="secondary" Click="OnHelpNav" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                  AutomationProperties.Name="{Binding [Help_SidebarEntry], Source={x:Static l:Loc.Instance}}"
+                  ToolTip.Tip="{Binding [Help_PageButton_Tip], Source={x:Static l:Loc.Instance}}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+              <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" Width="20" Height="20" VerticalAlignment="Center" Foreground="{DynamicResource Loom.Accent}" />
+              <TextBlock Text="{Binding [Help_SidebarEntry], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </StackPanel>
+          </Button>
+          <ContentControl x:Name="TourNavSlot" Grid.Column="1" Margin="8,0,0,0"
+                          IsVisible="{Binding $self.Content, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <!-- WD-TOUR: „Tour“ neben „Hilfe“, öffnet die Einstiegs-Tour. -->
+            <tour:TourButton x:Name="TourNavButton" Classes="secondary"
+                             AutomationProperties.Name="{Binding [Tour_Button_Name], Source={x:Static l:Loc.Instance}}"
+                             ToolTip.Tip="{Binding [Tour_Button_Tip], Source={x:Static l:Loc.Instance}}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+                <ds:LoomIcon Data="{DynamicResource Loom.Icon.Presentation}" Width="20" Height="20" VerticalAlignment="Center" Foreground="{DynamicResource Loom.Accent}" />
+                <TextBlock Text="{Binding [Tour_Button], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" />
+              </StackPanel>
+            </tour:TourButton>
+          </ContentControl>
+        </Grid>
         <Border DockPanel.Dock="Top" Classes="accountGap" Margin="12,8,12,8" />
 
-        <ListBox x:Name="PageList" Classes="sidebar" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}"
+        <ListBox x:Name="PageList" Classes="sidebar" ItemsSource="{Binding Pages}" SelectedItem="{Binding SidebarPage}"
                  AutomationProperties.Name="{Binding [Sidebar_Name], Source={x:Static l:Loc.Instance}}">
           <ListBox.Styles>
             <Style Selector="ListBoxItem" x:DataType="vm:SettingsPageViewModel">
@@ -84,6 +101,9 @@
               <StackPanel>
                 <!-- Konto-Eintrag: abgesetzt durch Abstand und Linie. -->
                 <Border Classes="accountGap" IsVisible="{Binding IsAccount}" />
+                <!-- WD-MENU (R-5): Überschrift der Gruppe („Diktieren“, „App“, „Konto“) über ihrer ersten Seite. -->
+                <TextBlock Classes="sideGroup" Text="{Binding GroupTitle}" IsVisible="{Binding StartsGroup}" TextWrapping="Wrap"
+                           AutomationProperties.HeadingLevel="2" />
                 <Border Classes="sideItem">
                   <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Loom.Space.3}">
                     <ds:LoomIcon Data="{Binding Icon, Converter={x:Static ds:ResourceKeyConverter.Instance}}" Width="20" Height="20" VerticalAlignment="Top" />

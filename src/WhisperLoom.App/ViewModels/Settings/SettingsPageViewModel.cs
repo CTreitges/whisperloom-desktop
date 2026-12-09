@@ -35,15 +35,20 @@ public abstract class SettingsPageViewModel : ObservableObject, IDisposable
 
     public string Id { get; }
 
-    public string TitleKey => "Page_" + Id;
+    public virtual string TitleKey => "Page_" + Id;
 
     public string Title => Loc.Instance[TitleKey];
 
     /// <summary>Lokalisierungs-Schlüssel des Einleitungssatzes unter dem Titel (<c>PageIntro_&lt;Seite&gt;</c>).</summary>
-    public string IntroKey => "PageIntro_" + Id;
+    public virtual string IntroKey => "PageIntro_" + Id;
 
     /// <summary>Konto-Eintrag am Ende der Seitenleiste (Firma), abgesetzt von den Aufgaben-Seiten.</summary>
     public bool IsAccount => Id == SettingsCatalog.AccountPage;
+
+    /// <summary>Überschrift der Gruppe in der Seitenleiste über dieser Seite (WD-MENU, R-5); leer = keine (nicht erste der Gruppe).</summary>
+    public string GroupTitle => SettingsCatalog.GroupStartingAt(Id) is { } key ? Loc.Instance[key] : "";
+
+    public bool StartsGroup => SettingsCatalog.GroupStartingAt(Id) is not null;
 
     /// <summary>Ressourcen-Schlüssel des Symbols.</summary>
     public string Icon { get; }
@@ -56,7 +61,11 @@ public abstract class SettingsPageViewModel : ObservableObject, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    protected virtual void OnLanguageChanged(object? sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(Title));
+    protected virtual void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(GroupTitle));
+    }
 
     /// <summary>Zahl in einem Textfeld: gültig → schreiben und speichern, sonst nur Fehler am Pfad.</summary>
     protected void SetNumber(string path, string text, int min, int max, bool zeroAllowed, Action<int> write)
@@ -74,9 +83,18 @@ public abstract class SettingsPageViewModel : ObservableObject, IDisposable
     protected static IEnumerable<Choice> ModelChoices(IReadOnlyList<ModelOption> models, string defaultLabel) =>
         [new Choice("", defaultLabel), .. models.Select(m => new Choice(m.Id, m.Label))];
 
-    /// <summary>„Empfehlung (X)“ bzw. „Standard des Anbieters“ ohne Katalog-Modelle.</summary>
+    /// <summary>„Empfehlung: X“ bzw. „Standard des Anbieters“ ohne Katalog-Modelle.</summary>
     protected static string Recommended(IReadOnlyList<ModelOption> models) =>
-        models.Count > 0 ? Loc.Instance.Format("Model_Recommended", models[0].Label) : Loc.Instance["Model_ProviderDefault"];
+        models.Count > 0 ? Loc.Instance.Format("Model_Recommended", WithoutRecommendedMark(models[0].Label)) : Loc.Instance["Model_ProviderDefault"];
+
+    /// <summary>
+    /// R-26 (EXTRA-DETAILS): „Empfehlung: GPT Transcribe (empfohlen)“ sagt es doppelt. Der Katalog-Name behält den Zusatz für die
+    /// Modellliste; hinter „Empfehlung:“ fällt er weg.
+    /// </summary>
+    internal static string WithoutRecommendedMark(string label) =>
+        label.EndsWith(" (empfohlen)", StringComparison.Ordinal) ? label[..^" (empfohlen)".Length]
+        : label.EndsWith(" (recommended)", StringComparison.Ordinal) ? label[..^" (recommended)".Length]
+        : label;
 
     protected static CustomChoiceViewModel Picker(IEnumerable<Choice> options, Func<string> read, Action<string> write) =>
         new(options, read, v =>

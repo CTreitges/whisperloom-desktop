@@ -157,6 +157,23 @@ public sealed class RefineSettings
     public bool ParagraphsPolish { get; set; } = true;
 
     public bool ParagraphsBeautify { get; set; } = true;
+
+    /// <summary>Eigene Modi (Vertrag <c>contract-slots.md</c>); Reihenfolge = Durchschalten. Beim Import ganz ersetzt.</summary>
+    public List<CustomMode> CustomModes { get; set; } = [];
+
+    /// <summary>ID des aktiven eigenen Modus; "" = keiner, dann gilt <see cref="Stage"/> (<see cref="CustomModeRules.Active"/>).</summary>
+    public string CustomActive { get; set; } = "";
+
+    /// <summary>
+    /// Die vier frei belegbaren Plätze: eingebaute Schlüssel oder <c>custom:&lt;id&gt;</c>. Roh gespeichert; wirksam ist
+    /// <see cref="CustomModeRules.Slots"/> (Ungültiges fällt auf den Standard). null = Standard.
+    /// </summary>
+    [JsonConverter(typeof(SlotListConverter))]
+    public List<string>? Slots { get; set; } = [.. CustomModeRules.DefaultSlots];
+
+    /// <summary>Unbekannte Felder in <c>refine</c> (z. B. von Android oder einer neueren Version) bleiben erhalten.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 
 public sealed class ShareSettings

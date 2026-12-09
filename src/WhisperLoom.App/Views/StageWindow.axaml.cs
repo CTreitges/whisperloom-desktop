@@ -52,6 +52,11 @@ public partial class StageWindow : Window
         {
             _applyTheme?.Invoke();
         }
+        else if (e.PropertyName == nameof(StageViewModel.IsStagePickerOpen) && ViewModel is { IsStagePickerOpen: true })
+        {
+            // Wähler offen: Fokus hinein, damit ↑/↓, 0–9, Enter und Esc dort ankommen.
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => StagePickerView.Focus(), Avalonia.Threading.DispatcherPriority.Loaded);
+        }
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -82,6 +87,9 @@ public partial class StageWindow : Window
         }
         base.OnKeyDown(e);
     }
+
+    /// <summary>WD-HELP (R-1): Knopf „Hilfe“ öffnet den Abschnitt zur Bühne (wie F1).</summary>
+    private void OnHelp(object? sender, RoutedEventArgs e) => Help.HelpLauncher.Open(Help.HelpLauncher.TopicFor(this));
 
     private void OnCopyRaw(object? sender, RoutedEventArgs e) => Copy(ViewModel?.RawText);
 

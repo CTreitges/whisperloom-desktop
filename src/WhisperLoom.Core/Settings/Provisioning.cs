@@ -84,6 +84,7 @@ public static class Provisioning
         var warnings = new List<string>();
         PolicySettings policy;
         file = file with { Settings = ManagementInput(file.Settings, warnings) };
+        DeviceLocal.Strip(file.Settings); // X-10: gerätelokale Felder setzt keine Datei (Kopie aus ManagementInput)
         try
         {
             // Die Key-Pfade kommen erst nach der Zuordnung dazu (unten).

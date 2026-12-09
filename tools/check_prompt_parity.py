@@ -11,7 +11,8 @@ Fragment = ein Stück Prompt-Text zwischen zwei Nähten, exakt verglichen (keine
   (``$FRAME``) und ``${…}``-Ausdrücke; die String-Literale in einem Ausdruck (``if (p) "A" else "B"``) sind
   eigene Fragmente.
 - C#: Ressourcentext mit LF, ohne abschließenden Umbruch. Nähte sind Zeilenumbrüche und Vorlagen-Marken
-  ``{{FRAME}}`` und ``{{p?A|B}}``/``{{f?A|B}}``; A und B sind eigene Fragmente.
+  ``{{FRAME}}``, ``{{b}}`` (Zufalls-Begrenzer, Kotlin ``$b``, Vertrag V5a), ``{{TASK}}`` (Auftrags-Block eigener
+  Modi, Kotlin ``PromptMarkers.wrap(…)``) und ``{{p?A|B}}``/``{{f?A|B}}``; A und B sind eigene Fragmente.
 - Fragmente nur aus Leerraum zählen nicht. Verglichen wird als Multimenge („Beispiele:“ steht in vier Stufen).
 
 Ausnahmen: ``docs/parity-exceptions.md``, Abschnitt ``## Prompts``, Tabelle ``| Fragment | Seite | Begründung |``
@@ -36,7 +37,7 @@ RESOURCE_DIR = Path("src/WhisperLoom.Core/Prompts")
 SEAM = "\x00"
 EXCLUDED_FUNS = ("build", "userText")
 SUBSTITUTED = re.compile(r"const\s+val\s+(TAG_\w+)\s*=\s*$")
-TEMPLATE_TOKEN = re.compile(r"\{\{(?:(FRAME)|([pf])\?([^|}]*)\|([^}]*))\}\}")
+TEMPLATE_TOKEN = re.compile(r"\{\{(?:(FRAME|TASK|b)|([pf])\?([^|}]*)\|([^}]*))\}\}")
 ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", '"': '"', "'": "'", "\\": "\\", "$": "$"}
 
 

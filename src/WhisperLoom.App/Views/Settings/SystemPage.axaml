@@ -2,20 +2,32 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:WhisperLoom.App.ViewModels.Settings"
              xmlns:avm="using:WhisperLoom.App.ViewModels"
+             xmlns:tour="using:WhisperLoom.App.Views.Tour"
              xmlns:ds="using:WhisperLoom.App.Design"
              xmlns:l="using:WhisperLoom.App.Localization"
              x:Class="WhisperLoom.App.Views.Settings.SystemPage"
              x:DataType="vm:SystemPageViewModel">
   <!--
-    Seite „System“ (UX-2, zielstruktur.md §1): Oberfläche, Updates (W3-CHAN; Vorabversionen nur bei Beta/Test; policy
-    updatesEnabled=false sperrt alles), Einstellungen übertragen, Einrichtung (aus dem Tray hierher, B43, Entscheidung 20).
+    Seite „System“ (UX-2, zielstruktur.md §1): Oberfläche mit Bühne (WD-MENU R-6), Updates (W3-CHAN; Vorabversionen nur bei
+    Beta/Test; policy updatesEnabled=false sperrt alles), Einstellungen übertragen, Einführung mit „Einrichtung starten …“
+    (aus dem Tray hierher, B43, Entscheidung 20).
   -->
   <ds:SettingsPage TitleKey="Page_system" IntroKey="PageIntro_system">
     <StackPanel Spacing="{DynamicResource Loom.Space.5}">
-      <ds:SettingsGroup TitleKey="G_Interface">
+      <!-- WD-MENU (R-6): die Bühne (Schriftgröße, Dunkel für Beamer) gehört zur Oberfläche, vorher unter „Diktat“. -->
+      <ds:SettingsGroup TitleKey="G_Interface" FooterKey="Stage_Footer">
         <StackPanel>
           <ds:SettingRow Path="desktop.uiLanguage" Stacked="True">
             <ds:OptionGroup x:Name="UiLanguageBox" ItemsSource="{Binding Session.UiLanguages}" SelectedItem="{Binding Session.UiLanguage}" />
+          </ds:SettingRow>
+          <ds:SettingRow Path="desktop.stageFontSize" Error="{Binding Session.Errors[desktop.stageFontSize]}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+              <TextBox x:Name="StageFontSizeBox" Width="72" Text="{Binding StageFontSize, UpdateSourceTrigger=LostFocus}" />
+              <TextBlock Text="{Binding [Unit_Point], Source={x:Static l:Loc.Instance}}" Classes="caption" VerticalAlignment="Center" />
+            </StackPanel>
+          </ds:SettingRow>
+          <ds:SettingRow Path="desktop.stageDark">
+            <ToggleSwitch x:Name="StageDarkToggle" IsChecked="{Binding StageDark}" OnContent="" OffContent="" />
           </ds:SettingRow>
         </StackPanel>
       </ds:SettingsGroup>
@@ -77,8 +89,19 @@
         </StackPanel>
       </ds:SettingsGroup>
 
-      <ds:SettingsGroup TitleKey="G_Setup">
+      <!-- WD-MENU: Gruppe „Einführung“ (vorher „Einrichtung“); „Tour ansehen“ ergänzt WD-TOUR. -->
+      <ds:SettingsGroup x:Name="IntroGroup" TitleKey="Nav_G_Intro">
         <StackPanel>
+          <!-- WD-TOUR (R-13): die Tour ist hier wiederzufinden. -->
+          <ds:SettingRow TitleKey="Tour_RowTitle" DescriptionKey="Tour_RowDesc">
+            <tour:TourButton x:Name="OpenTourButton" Classes="secondary"
+                             AutomationProperties.Name="{Binding [Tour_RowButton], Source={x:Static l:Loc.Instance}}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+                <ds:LoomIcon Data="{DynamicResource Loom.Icon.Presentation}" Width="16" Height="16" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding [Tour_RowButton], Source={x:Static l:Loc.Instance}}" />
+              </StackPanel>
+            </tour:TourButton>
+          </ds:SettingRow>
           <ds:SettingRow TitleKey="Setup_RowTitle" DescriptionKey="Setup_RowDesc">
             <Button x:Name="OpenSetupButton" Classes="secondary" Command="{Binding OpenSetupCommand}"
                     AutomationProperties.Name="{Binding [Setup_Start], Source={x:Static l:Loc.Instance}}">

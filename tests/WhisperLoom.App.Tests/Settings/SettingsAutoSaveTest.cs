@@ -66,12 +66,13 @@ public sealed class SettingsAutoSaveTest
         using var f = new ControllerFixture();
         var (window, shell, _) = Open(f);
         var cleanup = (TextPageViewModel)shell.Page("text");
-        var text = (TextPageViewModel)shell.Page("text");
+        // WD-MENU (R-4): Stufen-Optionen stehen auf „Modi“.
+        var modes = (ModesPageViewModel)shell.Page("modes");
 
         cleanup.RemoveFillers = false;
         cleanup.CustomFillers = "Halt, ÄH, halt";
-        text.PolishCleanup = text.CleanupChoices.Single(c => c.Value == "readable");
-        text.ParagraphsBeautify = false;
+        modes.PolishCleanup = modes.CleanupChoices.Single(c => c.Value == "readable");
+        modes.ParagraphsBeautify = false;
         await shell.Session.Pending;
 
         var s = f.Controller.Settings;
@@ -193,7 +194,7 @@ public sealed class SettingsAutoSaveTest
         Loc.Instance.SetLanguage("de");
         using var f = new ControllerFixture();
         var (window, _, vm) = Open(f);
-        SettingsUi.Show(window, "dictation");
+        SettingsUi.Show(window, "system"); // WD-MENU (R-6): Bühne unter System › Oberfläche
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         var toggle = window.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "StageDarkToggle");
         Assert.False(toggle.IsChecked);

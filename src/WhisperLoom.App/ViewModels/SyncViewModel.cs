@@ -56,6 +56,13 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
             var stored = await SyncCommands.StoredKeysAsync(secrets, CancellationToken.None, controller.Settings, SyncImport.ProviderKeyNames(file));
             preview = SyncImport.Preview(controller.Settings, file, controller.Policy, stored);
         }
+        catch (SyncFormatException e) when (SyncCommands.RejectionText(e.Code) is { } text)
+        {
+            // FIX-CASE-KEYS: Köder-Name (Schreibweise, Punkt); Erkennung nur mit Metadaten.
+            controller.Log.Event("import.rejected", ("reason", e.Code), ("verb", "preview"));
+            Status = Loc.Instance["Sync_Invalid"] + " " + text;
+            return;
+        }
         catch (Exception e) when (e is SyncFormatException or NotSupportedException)
         {
             Status = Loc.Instance["Sync_Invalid"] + " " + e.Message;
@@ -79,7 +86,27 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
         {
             lines.Add(Loc.Instance.Format("Sync_Preview", preview.Changes.Count(c => !c.Locked)));
         }
-        lines.AddRange(preview.Warnings.Select(_ => Loc.Instance["Sync_SecretsIgnored"]));
+        // EXTRA-IMPORT-WARN: jede Import-Warnung einzeln und übersetzt; eine Core-Warnung ohne Art bleibt als Klartext
+        // sichtbar, statt auf einen Pauschalsatz abgebildet zu werden.
+        lines.AddRange(preview.ImportWarnings.Select(w => Loc.Instance[w.Kind switch
+        {
+            ImportWarningKind.SecretsIgnored => "Extra_SyncSecretsIgnored",
+            ImportWarningKind.PolicyIgnored => "Extra_SyncPolicyIgnored",
+            _ => "Extra_SyncManagementIgnored",
+        }]));
+        var known = preview.CustomModeWarnings.Select(w => w.Text).Concat(preview.ImportWarnings.Select(w => w.Text)).ToHashSet(StringComparer.Ordinal);
+        lines.AddRange(preview.Warnings.Where(w => !known.Contains(w)));
+        // X-3/X-4 (WD-FIXES): Warnungen zu eigenen Modi einzeln und übersetzt, dazu neue und geänderte Modi mit erster Zeile.
+        lines.AddRange(preview.CustomModeChanges.Select(c =>
+            Loc.Instance.Format(c.IsNew ? "Fix_SyncModeNew" : "Fix_SyncModeChanged", c.Name, c.FirstLine)));
+        lines.AddRange(preview.CustomModeWarnings.Select(w => Loc.Instance.Format(w.Kind switch
+        {
+            CustomModeWarningKind.NotActivated => "Fix_SyncModeNotActivated",
+            CustomModeWarningKind.ActiveMissing => "Fix_SyncModeActiveMissing",
+            CustomModeWarningKind.ActiveEnded => "Folge_SyncModeActiveEnded", // Vertrag Nachtrag V9
+            CustomModeWarningKind.UnlockEnabled => "Fix_SyncUnlockEnabled",
+            _ => "Fix_SyncModeInstructionChanged",
+        }, w.Mode)));
         lines.AddRange(preview.DroppedKeys.Select(d => d.EntryRemoved
             ? Loc.Instance.Format("Sync_KeyDropRemoved", d.Name)
             : Loc.Instance.Format("Sync_KeyDropWarning", d.Name, d.Target)));
@@ -118,9 +145,16 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
                 await controller.ApplySettingsAsync(settings);
                 Status = Loc.Instance["Sync_Applied"];
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                Status = Loc.Instance["Settings_HistoryClearError"];
+                // FOLGE-SYNC-ERRORS (wie SettingsViewModel.ApplyAsync): Hat die App den Stand nicht übernommen, scheiterte schon das
+                // Schreiben der Datei und nichts wurde importiert; sonst scheiterte erst das Löschen des Verlaufs.
+                // Review 1: Umgelenkte Keys sind zu diesem Zeitpunkt schon gelöscht (Reihenfolge oben bleibt: ein Key geht nie an
+                // ein neues Ziel); dann sagt die Meldung das, statt „nichts geändert“ zu behaupten.
+                Status = ReferenceEquals(controller.Settings, settings) ? Loc.Instance["Settings_HistoryClearError"]
+                    : preview.DroppedKeys.Count > 0
+                        ? Loc.Instance.Format("Folge_SyncSaveFailedKeysDropped", string.Join(", ", preview.DroppedKeys.Select(d => d.Name)))
+                        : Loc.Instance["Folge_SyncSaveFailed"];
             }
         }
         catch (IOException)

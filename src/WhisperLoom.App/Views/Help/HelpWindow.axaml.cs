@@ -143,6 +143,14 @@ public partial class HelpWindow : Window
         }
     }
 
+    private void OnOpenSetting(object? sender, RoutedEventArgs e)
+    {
+        if (Help?.SelectedSection?.Setting is { } setting)
+        {
+            HelpLauncher.OpenSetting(setting);
+        }
+    }
+
     private async void OnLinkClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: HelpLinkView link })

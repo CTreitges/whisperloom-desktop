@@ -107,10 +107,13 @@ public sealed class ExtrasFlowTest : IDisposable
     {
         await _flow.HandleAsync(HotkeyAction.Stage);
 
-        // Prompt ist die letzte wählbare Stufe: weiter geht es mit der ersten.
-        Assert.Equal("off", ProfileStageKey());
-        Assert.Equal(("stage", $"Terminal · {Label(RefineMode.Off)}"), (_ui.Hints[^1].Kind, _ui.Hints[^1].Message));
+        // WD-MODES-UI (N-UI-2): der Hotkey folgt den Plätzen (Aus, Glätten, Verschönern, Prompt, Nach Anweisung);
+        // nach Prompt kommt „Nach Anweisung“, danach geht es mit „Aus“ weiter.
+        Assert.Equal("instruct", ProfileStageKey());
+        Assert.Equal(("stage", $"Terminal · {Label(RefineMode.Instruct)}"), (_ui.Hints[^1].Kind, _ui.Hints[^1].Message));
         Assert.Equal(RefineMode.Off, _f.Controller.Stage);
+        await _flow.HandleAsync(HotkeyAction.Stage);
+        Assert.Equal("off", ProfileStageKey());
         await _flow.HandleAsync(HotkeyAction.Stage);
         Assert.Equal("polish", ProfileStageKey());
         Assert.Equal("off", _f.Controller.Settings.Refine.Stage);
@@ -134,6 +137,8 @@ public sealed class ExtrasFlowTest : IDisposable
     {
         await _flow.HandleAsync(HotkeyAction.Toggle);
         _rig.Windows.Current = 7;
+        // WD-MODES-UI (N-UI-2): Prompt → Nach Anweisung → Aus → Glätten.
+        await _flow.HandleAsync(HotkeyAction.Stage);
         await _flow.HandleAsync(HotkeyAction.Stage);
         await _flow.HandleAsync(HotkeyAction.Stage);
         Assert.Equal($"Terminal · {Label(RefineMode.Polish)}", _flow.Overlay.Stage);

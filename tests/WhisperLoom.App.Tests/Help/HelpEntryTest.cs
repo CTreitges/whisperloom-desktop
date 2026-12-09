@@ -51,7 +51,8 @@ public sealed class HelpEntryTest : IDisposable
             var view = SettingsUi.Show(window, page);
             var help = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Help");
             Assert.True(help.IsEffectivelyVisible, page);
-            Assert.Equal(Loc.Instance.Format("Help_PageButton_Name", Loc.Instance["Page_" + page]), AutomationProperties.GetName(help));
+            // Seitentitel aus dem Seitenmodell: „Modi“ nutzt Modes_PageTitle statt Page_modes (WD-MODES-UI).
+            Assert.Equal(Loc.Instance.Format("Help_PageButton_Name", window.Shell!.Page(page).Title), AutomationProperties.GetName(help));
             Assert.Equal(Loc.Instance["Help_PageButton_Tip"], ToolTip.GetTip(help));
             help.Command!.Execute(null);
             Assert.Equal(HelpCatalog.PageTopics[page], _opened[^1]);
@@ -98,7 +99,7 @@ public sealed class HelpEntryTest : IDisposable
         Assert.Equal(["providers"], _opened);
         SettingsUi.Show(window, "text");
         window.KeyPress(Key.F1, RawInputModifiers.None, PhysicalKey.F1, null);
-        Assert.Equal("stages", _opened[^1]);
+        Assert.Equal("modes", _opened[^1]);
         // Nur F1 ohne Modifier.
         window.KeyPress(Key.F1, RawInputModifiers.Shift, PhysicalKey.F1, null);
         Assert.Equal(2, _opened.Count);

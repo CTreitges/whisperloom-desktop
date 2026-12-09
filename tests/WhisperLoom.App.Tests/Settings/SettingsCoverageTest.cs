@@ -87,12 +87,16 @@ public sealed class SettingsCoverageTest
     }
 
     [Fact]
-    public void Sidebar_has_seven_task_pages_and_company_last()
+    public void Sidebar_has_eight_task_pages_in_three_groups_and_company_last()
     {
         // UX-2 (zielstruktur.md §1): Reihenfolge eines Diktats, dann Infrastruktur; „Firma“ als Konto-Eintrag am Ende (Entscheidung 17).
-        Assert.Equal(["dictation", "recognition", "text", "output", "connections", "privacy", "system", "company"], SettingsCatalog.Pages);
+        // WD-MODES-UI (Nachtrag V1, F1): Seite „Modi“ nach „Erkennung“. WD-MENU (R-5): Gruppen Diktieren, App, Konto.
+        Assert.Equal(["dictation", "recognition", "modes", "text", "output", "connections", "privacy", "system", "company"], SettingsCatalog.Pages);
         Assert.Equal(SettingsCatalog.AccountPage, SettingsCatalog.Pages[^1]);
         Assert.All(SettingsCatalog.Entries, e => Assert.Contains(e.Page, SettingsCatalog.Pages));
+        Assert.Equal(SettingsCatalog.Pages, SettingsCatalog.Groups.SelectMany(g => g.Pages));
+        Assert.Equal(["Nav_Group_Dictate", "Nav_Group_App", "Nav_Group_Account"], SettingsCatalog.Groups.Select(g => g.TitleKey));
+        Assert.Equal([SettingsCatalog.AccountPage], SettingsCatalog.Groups[^1].Pages);
     }
 
     [Fact]

@@ -8,39 +8,12 @@
              x:Class="WhisperLoom.App.Views.Settings.TextPage"
              x:DataType="vm:TextPageViewModel">
   <!--
-    Seite „Text“ (UX-2, zielstruktur.md §1): Stufe, Stufen-Optionen, KI-Anbieter, Bei lokaler Erkennung (nur bei lokaler
-    Erkennung, sonst Hinweis mit Sprung, B25), Ersatzanbieter, Bereinigung (früher eigene Seite).
+    Seite „Text“ (UX-2, zielstruktur.md §1): KI-Anbieter, Bei lokaler Erkennung (nur bei lokaler Erkennung, sonst Hinweis
+    mit Sprung, B25), Ersatzanbieter, Bereinigung (früher eigene Seite). Stufe, Stufen-Optionen und Modell je Stufe stehen
+    seit WD-MENU (R-4) auf der Seite „Modi“.
   -->
   <ds:SettingsPage TitleKey="Page_text" IntroKey="PageIntro_text">
     <StackPanel Spacing="{DynamicResource Loom.Space.5}">
-      <ds:SettingsGroup TitleKey="G_StageChoice">
-        <StackPanel>
-          <ds:SettingRow Path="refine.stage" Stacked="True" Bare="True">
-            <ds:OptionGroup x:Name="StageBox" ItemsSource="{Binding Session.Stages}" SelectedItem="{Binding Session.Stage}" />
-          </ds:SettingRow>
-          <ds:SettingRow Path="refine.promptEnabled">
-            <ToggleSwitch IsChecked="{Binding Session.PromptEnabled}" OnContent="" OffContent="" />
-          </ds:SettingRow>
-        </StackPanel>
-      </ds:SettingsGroup>
-
-      <ds:SettingsGroup TitleKey="G_StageOptions">
-        <StackPanel>
-          <ds:SettingRow Path="refine.polishCleanup" Stacked="True">
-            <ds:OptionGroup ItemsSource="{Binding CleanupChoices}" SelectedItem="{Binding PolishCleanup}" />
-          </ds:SettingRow>
-          <ds:SettingRow Path="refine.paragraphsPolish">
-            <ToggleSwitch IsChecked="{Binding ParagraphsPolish}" OnContent="" OffContent="" />
-          </ds:SettingRow>
-          <ds:SettingRow Path="refine.paragraphsBeautify">
-            <ToggleSwitch IsChecked="{Binding ParagraphsBeautify}" OnContent="" OffContent="" />
-          </ds:SettingRow>
-          <ds:SettingRow Path="refine.summarizeForm" Stacked="True">
-            <ds:OptionGroup ItemsSource="{Binding FormChoices}" SelectedItem="{Binding SummarizeForm}" />
-          </ds:SettingRow>
-        </StackPanel>
-      </ds:SettingsGroup>
-
       <ds:SettingsGroup TitleKey="G_Llm" IntroKey="G_Llm_Intro">
         <StackPanel>
           <ds:SettingRow Path="llm.providerId">
@@ -57,18 +30,6 @@
             <StackPanel>
               <ds:SettingRow Path="llm.baseUrl" Error="{Binding Session.Errors[llm.baseUrl]}">
                 <TextBox Classes="row" Text="{Binding Session.LlmBaseUrl, UpdateSourceTrigger=LostFocus}" />
-              </ds:SettingRow>
-              <ds:SettingRow Path="llm.stageModels.polish">
-                <ds:CustomChoiceBox DataContext="{Binding StagePolish}" />
-              </ds:SettingRow>
-              <ds:SettingRow Path="llm.stageModels.beautify">
-                <ds:CustomChoiceBox DataContext="{Binding StageBeautify}" />
-              </ds:SettingRow>
-              <ds:SettingRow Path="llm.stageModels.summarize">
-                <ds:CustomChoiceBox DataContext="{Binding StageSummarize}" />
-              </ds:SettingRow>
-              <ds:SettingRow Path="llm.stageModels.prompt">
-                <ds:CustomChoiceBox DataContext="{Binding StagePrompt}" />
               </ds:SettingRow>
             </StackPanel>
           </Expander>

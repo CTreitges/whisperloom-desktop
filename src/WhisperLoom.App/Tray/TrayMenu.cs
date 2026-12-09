@@ -9,8 +9,9 @@ using WhisperLoom.Core.Contracts;
 namespace WhisperLoom.App.Tray;
 
 /// <summary>
-/// Tray-Menü nach HIG (W2-UI1, tray.html): zehn Einträge in fünf Gruppen, Häufiges zuerst – Aufnahme (danach „Erneut senden“
-/// nach einem Fehler) | Stufe, Letzte Diktate, Markierung | Verlauf, Bühne | Einstellungen, Hilfe | Beenden. „Einrichtung …“
+/// Tray-Menü nach HIG (W2-UI1, tray.html; Ordnung WD-MENU): zehn Einträge in fünf Gruppen, Häufiges zuerst – Aufnahme (danach
+/// „Erneut senden“ nach einem Fehler) | Modus, Markierung, Letzte Diktate | Bühne, Verlauf | Einstellungen, Hilfe und Tour |
+/// Beenden. „Einrichtung …“
 /// und „Version wählen …“ stehen in Einstellungen › System (Entscheidung 20). Texte folgen Zustand, Stufe und
 /// Oberflächensprache. Unter Linux exportiert Avalonia es als StatusNotifierItem; zeigt der Desktop kein Tray, reichen
 /// Bühnenansicht und CLI.
@@ -21,6 +22,7 @@ public sealed class TrayMenu
     private readonly DictationController _controller;
     private readonly Func<HistoryEntry, Task>? _onRecent;
     private readonly Func<bool> _pastes;
+    private readonly Action<string> _open;
     private readonly NativeMenuItem _toggle;
     private readonly NativeMenuItem _retry;
     private readonly NativeMenuItem _selection;
@@ -44,6 +46,7 @@ public sealed class TrayMenu
         _controller = controller;
         _onRecent = onRecent;
         _pastes = pastes ?? (() => true);
+        _open = open;
         // Wie die Taste (W3-NEXT, TS-WTRAY): Der Stopp-Aufruf läuft bis zur Ausgabe; ohne parallele Ausführung sperrte sich der
         // Eintrag so lange, und „nächstes Diktat während der Verarbeitung“ ging übers Tray nicht. Ob gestartet, gestoppt oder
         // übersprungen wird, entscheidet allein ToggleAsync.
@@ -63,11 +66,13 @@ public sealed class TrayMenu
         _help = new NativeMenuItem { Command = new RelayCommand(() => open("help")) };
         _quit = new NativeMenuItem { Command = new RelayCommand(() => open("quit")) };
         Menu = new NativeMenu();
+        // WD-MENU (WD-REVIEW „Tray-Menü neu“, R-3): „Markierung verarbeiten …“ direkt unter dem Modus (dieselbe Aufgabe),
+        // „Bühne“ vor „Verlauf“ (Ziel des Linksklicks zuerst), „Hilfe und Tour“.
         foreach (var item in new NativeMenuItemBase[]
         {
             _toggle, new NativeMenuItemSeparator(),
-            _stage, _recent, _selection, new NativeMenuItemSeparator(),
-            _history, _show, new NativeMenuItemSeparator(),
+            _stage, _selection, _recent, new NativeMenuItemSeparator(),
+            _show, _history, new NativeMenuItemSeparator(),
             _settings, _help, new NativeMenuItemSeparator(),
             _quit,
         })
@@ -95,10 +100,12 @@ public sealed class TrayMenu
         get
         {
             var loc = Loc.Instance;
-            var stage = loc["Stage_" + _controller.EffectiveStage.Key()];
+            var stage = _controller.ActiveProfile is { Profile.Stage.Length: > 0 } || _controller.StageLocked
+                ? loc["Stage_" + _controller.EffectiveStage.Key()]
+                : _controller.ActiveModeLabel;
             return _controller.ActiveProfile is { } m
                 ? $"WhisperLoom · {AppProfiles.DisplayName(m.Profile)} · {stage}"
-                : $"WhisperLoom · {loc["Stage_Label"]}: {stage}";
+                : $"WhisperLoom · {loc["Menu_Mode"]}: {stage}";
         }
     }
 
@@ -137,7 +144,8 @@ public sealed class TrayMenu
         {
             Menu.Items.Remove(_retry);
         }
-        _stage.Header = $"{loc["Stage_Label"]}: {loc["Stage_" + _controller.Stage.Key()]}";
+        // Nachtrag V1 F3: sichtbar „Modus“ statt „Stufe“ (Schlüssel und Feldnamen bleiben).
+        _stage.Header = $"{loc["Menu_Mode"]}: {_controller.ActiveModeLabel}";
         _show.Header = loc["Tray_Stage"];
         _history.Header = loc["Tray_History"];
         _selection.Header = loc["Tray_Selection"];
@@ -145,18 +153,8 @@ public sealed class TrayMenu
         _help.Header = loc["Tray_Help"];
         _quit.Header = loc["Tray_Quit"];
 
-        _stage.Menu!.Items.Clear();
-        foreach (var mode in RefineModes.SettingsFor(_controller.Settings.Refine.PromptEnabled))
-        {
-            var key = mode.Key();
-            _stage.Menu.Items.Add(new NativeMenuItem
-            {
-                Header = loc["Stage_" + key],
-                ToggleType = MenuItemToggleType.Radio,
-                IsChecked = mode == _controller.Stage,
-                Command = new RelayCommand(() => _controller.SetStage(key)),
-            });
-        }
+        // WD-MODES-UI: „Aus“ + 4 Plätze + „Eigene“ wie in den Wählern (TrayModes).
+        TrayModes.Fill(_stage.Menu!, _controller, _open);
         RefreshRecent();
     }
 

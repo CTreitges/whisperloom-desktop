@@ -90,6 +90,9 @@ public sealed partial class DictationController : ObservableObject
 
     public double Level => State == DictationState.Recording ? _recorder.Level : 0;
 
+    /// <summary>Metadaten-Log der App (FIX-CASE-KEYS: abgewiesener Import aus der Vorschau).</summary>
+    internal AppLog Log => _log;
+
     /// <summary>Aufnahmedauer ohne Pausen.</summary>
     public TimeSpan Elapsed => State == DictationState.Recording ? _recorded + (_now() - _segmentStart) : _recorded;
 
@@ -230,7 +233,11 @@ public sealed partial class DictationController : ObservableObject
     /// <summary>Die Stufe ist von IT festgelegt (<c>refine.stage</c> gesperrt).</summary>
     public bool StageLocked => Policy.IsLocked("refine.stage");
 
-    /// <summary><c>next</c> oder ein Stufen-Schlüssel; „prompt“ nur, wenn freigeschaltet. Gesperrt: bleibt, wie sie ist.</summary>
+    /// <summary>
+    /// <c>next</c> (= <see cref="NextMode"/> über die Plätze) oder ein Stufen-Schlüssel; „prompt“ und „instruct“ nur, wenn
+    /// freigeschaltet. Eine eingebaute Stufe beendet einen aktiven eigenen Modus (<c>customActive</c> = "", N-UI-4). Gesperrt:
+    /// bleibt, wie sie ist.
+    /// </summary>
     /// <exception cref="ArgumentException">Unbekannte oder nicht wählbare Stufe.</exception>
     public RefineMode SetStage(string name)
     {
@@ -240,21 +247,17 @@ public sealed partial class DictationController : ObservableObject
             _log.Event("stage.locked");
             return Stage;
         }
-        var choices = RefineModes.SettingsFor(Settings.Refine.PromptEnabled);
-        RefineMode target;
         if (name == "next")
         {
-            var index = choices.ToList().IndexOf(Stage);
-            target = choices[(index + 1) % choices.Count];
+            NextMode();
+            return Stage;
         }
-        else
+        var target = RefineModes.FromKey(name);
+        if (target.Key() != name || !ModeSlots.Stages(Settings.Refine).Contains(target))
         {
-            target = RefineModes.FromKey(name);
-            if (target.Key() != name || !choices.Contains(target))
-            {
-                throw new ArgumentException($"Stufe nicht wählbar: {name}", nameof(name));
-            }
+            throw new ArgumentException($"Modus nicht wählbar: {name}", nameof(name));
         }
+        Settings.Refine.CustomActive = "";
         Settings.Refine.Stage = target.Key();
         _saveSettings(Settings);
         OnPropertyChanged(nameof(Stage));
@@ -299,10 +302,14 @@ public sealed partial class DictationController : ObservableObject
             ct.ThrowIfCancellationRequested();
             LastRaw = result.Raw;
             LastResult = result.Text;
+            LastResultCustom = refinement.Custom is not null;
             LastRefined = job.Refined = result.Result;
             try
             {
-                await job.Output.WriteAsync(result.Text, CancellationToken.None);
+                // Eigener Modus: die Senke gibt in Konsolen ohne Enter und einzeilig aus (Vertrag Nachtrag V2).
+                await (job.Output is ICustomModeAwareOutput aware
+                    ? aware.WriteAsync(result.Text, refinement.Custom is not null, CancellationToken.None)
+                    : job.Output.WriteAsync(result.Text, CancellationToken.None));
             }
             catch (IOException)
             {

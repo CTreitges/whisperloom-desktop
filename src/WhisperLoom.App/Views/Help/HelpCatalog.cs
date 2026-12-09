@@ -2,6 +2,15 @@ using WhisperLoom.App.Setup;
 
 namespace WhisperLoom.App.Views.Help;
 
+/// <summary>Aufgabe der Übersicht „Was willst du tun?“: Text <c>Help_Task_&lt;Key&gt;</c>, Abschnitt <see cref="Topic"/>.</summary>
+public sealed record HelpTask(string Key, string Topic)
+{
+    public string TextKey => $"Help_Task_{Key}";
+}
+
+/// <summary>Ziel von „Einstellung öffnen“: Einstellungsseite (Id aus dem SettingsCatalog) und optional die Zeile (Pfad).</summary>
+public sealed record HelpSetting(string Page, string? Path);
+
 /// <summary>Link im Abschnitt (Doku im Repository); Text über <see cref="LabelKey"/>.</summary>
 public sealed record HelpLink(string LabelKey, string Url);
 
@@ -45,7 +54,8 @@ public static class HelpCatalog
     [
         new("start", "basics", "Loom.Icon.Info", "Teal"),
         new("dictation", "basics", "Loom.Icon.Dictation", "Teal", LinuxShortcuts),
-        new("stages", "basics", "Loom.Icon.TextStage", "Violet"),
+        // WD-HELP (F3, R-11): Thema „Stufen“ heißt „Modi“ (Plätze, „Eigene“, „Nach Anweisung“, Prompt einschalten).
+        new("modes", "basics", "Loom.Icon.TextStage", "Violet"),
         new("hotkeys", "basics", "Loom.Icon.Hotkeys", "Gray", LinuxShortcuts),
         new("selection", "features", "Loom.Icon.Selection", "Violet", LinuxShortcuts),
         new("history", "features", "Loom.Icon.History", "Blue"),
@@ -60,10 +70,16 @@ public static class HelpCatalog
     ];
 
     /// <summary>
-    /// Übersicht „Was willst du tun?“ (UX-3, hilfe.html Befund 1): sieben Aufgaben als ganze Sätze (<c>Help_Task_&lt;Topic&gt;</c>)
-    /// mit dem Abschnitt dahinter; die Themen selbst stehen nur in der Seitenleiste.
+    /// Übersicht „Was willst du tun?“ (UX-3, hilfe.html Befund 1): Aufgaben als ganze Sätze (<c>Help_Task_&lt;Key&gt;</c>) mit dem
+    /// Abschnitt dahinter; die Themen selbst stehen nur in der Seitenleiste. WD-HELP (R-9): „Einen eigenen Modus anlegen“ und
+    /// „Prompt einschalten“ führen beide zu „Modi“.
     /// </summary>
-    public static readonly IReadOnlyList<string> Tasks = ["start", "hotkeys", "selection", "history", "recognition", "company", "trouble"];
+    public static readonly IReadOnlyList<HelpTask> Tasks =
+    [
+        new("start", "start"), new("hotkeys", "hotkeys"), new("customMode", "modes"), new("prompt", "modes"),
+        new("selection", "selection"), new("history", "history"), new("recognition", "recognition"), new("company", "company"),
+        new("trouble", "trouble"),
+    ];
 
     /// <summary>Einstellungsseite (Id aus dem SettingsCatalog) → Abschnitt.</summary>
     public static readonly IReadOnlyDictionary<string, string> PageTopics = new Dictionary<string, string>
@@ -71,7 +87,9 @@ public static class HelpCatalog
         // UX-2: sieben Aufgaben-Seiten plus Firma. „Verbindungen“ führt zu den Anbietern (der Proxy-Abschnitt verweist von dort).
         ["dictation"] = "hotkeys",
         ["recognition"] = "recognition",
-        ["text"] = "stages",
+        // WD-HELP: Seite „Modi“ (WD-MODES-UI) hat ihren eigenen Abschnitt; „Text“ erklärt dort „Wer verbessert den Text?“.
+        ["modes"] = "modes",
+        ["text"] = "modes",
         ["output"] = "output",
         ["connections"] = "providers",
         ["privacy"] = "privacy",
@@ -79,7 +97,45 @@ public static class HelpCatalog
         ["company"] = "company",
     };
 
+    /// <summary>
+    /// „Einstellung öffnen“ je Abschnitt (WD-HELP, R-10): Seite und Zeile (<c>SettingRow.Path</c>), zu der der Knopf springt und
+    /// die er kurz markiert wie ein Suchtreffer. Die Seite ist eine, die laut <see cref="PageTopics"/> zu diesem Abschnitt führt
+    /// (Ausnahmen ohne eigene Seite: Diktieren, Markierung, Verlauf, Netzwerk); null-Zeile = nur die Seite. Abschnitte ohne
+    /// Eintrag (Fehlerbehebung, IT) beschreiben keine einzelne Einstellung.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, HelpSetting> TopicSettings = new Dictionary<string, HelpSetting>
+    {
+        ["start"] = new("system", null),
+        ["dictation"] = new("dictation", "desktop.hotkeyHold"),
+        ["modes"] = new("modes", "refine.promptEnabled"),
+        ["hotkeys"] = new("dictation", "desktop.hotkeyHold"),
+        ["selection"] = new("dictation", "selection.hotkeyCombo"),
+        ["history"] = new("privacy", "history.enabled"),
+        ["output"] = new("output", "desktop.insertMode"),
+        ["recognition"] = new("recognition", "engine"),
+        ["providers"] = new("connections", null),
+        ["company"] = new("company", null),
+        ["network"] = new("connections", "desktop.proxyMode"),
+        ["privacy"] = new("privacy", "history.enabled"),
+    };
+
+    /// <summary>
+    /// Zusätzliche Zeilen am Ende eines Abschnittstexts (eigene Schlüssel statt Änderung am <c>_Body</c>, Sammeldateien nur additiv).
+    /// FOLGE-PRIVACY-HINTS P2: Win+V-Verlauf und Cloud-Abgleich unter „Datenschutz“.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string[]> BodyAddenda = new Dictionary<string, string[]>
+    {
+        ["privacy"] = ["Folge_Help_privacy_Clipboard"],
+    };
+
     public static HelpTopic? Find(string id) => Topics.FirstOrDefault(t => t.Id == id);
+
+    /// <summary>Schlüssel der Zusatz-Zeilen eines Abschnitts (<see cref="BodyAddenda"/>); leer = keine.</summary>
+    public static IReadOnlyList<string> AddendaFor(string topic) => BodyAddenda.TryGetValue(topic, out var keys) ? keys : [];
+
+    /// <summary>Ziel von „Einstellung öffnen“ für den Abschnitt; null = Abschnitt ohne Knopf.</summary>
+    public static HelpSetting? SettingFor(string? topic) =>
+        topic is not null && TopicSettings.TryGetValue(topic, out var setting) ? setting : null;
 
     /// <summary>Abschnitt zur Einstellungsseite; unbekannte Seite → Übersicht.</summary>
     public static string TopicForPage(string? page) =>
@@ -90,7 +146,7 @@ public static class HelpCatalog
     {
         SetupStep.Company => "company",
         SetupStep.Recognition => "recognition",
-        SetupStep.Stage => "stages",
+        SetupStep.Stage => "modes",
         SetupStep.Hotkey => "hotkeys",
         _ => "start",
     };

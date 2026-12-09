@@ -52,7 +52,7 @@ public sealed partial class DictationController
         {
             return Stage;
         }
-        var choices = RefineModes.SettingsFor(Settings.Refine.PromptEnabled);
+        var choices = ProfileCycle();
         var next = choices[(choices.ToList().IndexOf(ProfileStage(desktop.Profiles[index])) + 1) % choices.Count];
         return SetProfileStage(index, next.Key());
     }
@@ -68,7 +68,7 @@ public sealed partial class DictationController
         }
         var profile = desktop.Profiles[index];
         var target = RefineModes.FromKey(stage);
-        if (StageLocked || target.Key() != stage || !RefineModes.SettingsFor(Settings.Refine.PromptEnabled).Contains(target))
+        if (StageLocked || target.Key() != stage || !ModeSlots.Stages(Settings.Refine).Contains(target))
         {
             if (StageLocked)
             {
@@ -99,6 +99,30 @@ public sealed partial class DictationController
     public async Task<IReadOnlyList<HistoryEntry>> HistoryIfEnabledAsync() =>
         Settings.History.Enabled ? await _history.ListAsync(CancellationToken.None) : [];
 
+    /// <summary>Ob <see cref="LastResult"/> aus einem eigenen Modus stammt (X-5, WD-FIXES).</summary>
+    public bool LastResultCustom { get; private set; }
+
+    /// <summary>
+    /// X-5 (WD-FIXES, Vertrag V2): Stammt <paramref name="text"/> aus einem eigenen Modus — letztes Ergebnis dieser Sitzung
+    /// oder ein Verlaufseintrag mit gleichem Text? Dann gibt die Senke in Konsolen ohne Enter und einzeilig aus. Im Zweifel
+    /// (gleicher Text aus beiden Arten) gilt die Regel für eigene Modi, die sichere Seite.
+    /// </summary>
+    public async Task<bool> IsCustomModeTextAsync(string text)
+    {
+        if (LastResultCustom && text == LastResult)
+        {
+            return true;
+        }
+        try
+        {
+            return (await HistoryIfEnabledAsync()).Any(e => e.Refinement.Custom is not null && e.Text == text);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Text fürs erneute Einfügen: letztes Ergebnis dieser Sitzung, sonst der neueste Verlaufseintrag.</summary>
     public async Task<string?> LatestTextAsync()
     {
@@ -128,7 +152,7 @@ public sealed partial class DictationController
         var target = RefineModes.FromKey(stage);
         if (target.Key() != stage || !RefineModes.SettingsFor(Settings.Refine.PromptEnabled).Contains(target))
         {
-            throw new ArgumentException($"Stufe nicht wählbar: {stage}", nameof(stage));
+            throw new ArgumentException($"Modus nicht wählbar: {stage}", nameof(stage));
         }
         if (StageLocked && target != Stage)
         {
@@ -165,6 +189,7 @@ public sealed partial class DictationController
             var refined = await _pipeline.RefineAsync(entry.Raw, entry.Language, RefinementOf(WithStage(Settings.Refine, stage)), ct);
             LastRaw = entry.Raw;
             LastResult = refined.Text;
+            LastResultCustom = false;
             LastRefined = refined;
             try
             {
@@ -176,7 +201,8 @@ public sealed partial class DictationController
             }
             await AddHistoryAsync(new DictationResult(entry.Raw, entry.Language, entry.DurationMs, refined, entry.SttLabel));
             _log.Event("reprocess", ("status", "ok"), ("stage", stage), ("model", refined.Model), ("refineSkipped", refined.Skipped is not null),
-                ("processingMs", watch.ElapsedMilliseconds), ("output", _output.Kind));
+                // Wie die dictation-Zeile: warum ohne KI, nur als Fehlerklasse (FOLGE-REPROCESS-LOG).
+                ("refineErrorClass", refined.SkippedClass), ("processingMs", watch.ElapsedMilliseconds), ("output", _output.Kind));
             return LastErrorClass is not null ? "error" : refined.Skipped is null ? "done" : "skipped";
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -281,9 +307,13 @@ public sealed partial class DictationController
         return LastErrorClass is null ? "done" : "error";
     }
 
-    /// <summary>Stufen-Einstellungen mit der Stufe des Profils (sonst unverändert).</summary>
+    /// <summary>
+    /// Stufen-Einstellungen mit der Stufe des Profils (sonst unverändert). Eine von der IT gesperrte Stufe schaltet einen
+    /// aktiven eigenen Modus ab (Konzept custom-modes.md §4) — <see cref="WithStage"/> übernimmt keine eigenen Modi.
+    /// </summary>
     private RefineSettings EffectiveRefine() =>
-        ActiveProfile is { Profile.Stage.Length: > 0 } m && !StageLocked ? WithStage(Settings.Refine, m.Profile.Stage) : Settings.Refine;
+        StageLocked ? WithStage(Settings.Refine, Settings.Refine.Stage)
+        : ActiveProfile is { Profile.Stage.Length: > 0 } m ? WithStage(Settings.Refine, m.Profile.Stage) : Settings.Refine;
 
     private static RefineSettings WithStage(RefineSettings refine, string stage) => new()
     {

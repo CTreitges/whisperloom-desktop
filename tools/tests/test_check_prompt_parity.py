@@ -157,6 +157,25 @@ class CheckPromptParityTest(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn("nur in C# (1×, de/extra.txt, de/polish.txt): Beispiele:", lines)
 
+    def test_begrenzer_und_auftrags_block_sind_naehte(self) -> None:
+        # V5a: Kotlin "<$TAG_DE-$b>" und PromptMarkers.wrap(…) ↔ C# "<diktat-{{b}}>" und "{{TASK}}".
+        kotlin = KOTLIN.replace(
+            '    }\n}\n',
+            '        fun custom(i: String, b: String) = "Zwischen <$TAG_DE-$b> und </$TAG_DE-$b> gilt „$b“.\\n\\n" +\n'
+            '            PromptMarkers.wrap(TAG_DE, b, i.trim()) + "\\n\\n" +\n'
+            '            "Schluss <$TAG_DE-$b>."\n    }\n}\n',
+        )
+        (self.android / cpp.KOTLIN_FILE).write_text(kotlin, encoding="utf-8")
+        custom = "Zwischen <diktat-{{b}}> und </diktat-{{b}}> gilt „{{b}}“.\n\n{{TASK}}\n\nSchluss <diktat-{{b}}>.\n"
+        self.write_resource("de/custom.txt", custom)
+        code, lines = self.run_check()
+        self.assertEqual(0, code, lines)
+        # Ohne Naht (wörtliches {b}) fällt jede Abweichung auf.
+        self.write_resource("de/custom.txt", custom.replace("{{b}}", "{b}"))
+        code, lines = self.run_check()
+        self.assertEqual(1, code)
+        self.assertIn("nur in C# (1×, de/custom.txt): Schluss <diktat-{b}>.", lines)
+
     def test_crlf_ressourcen_sind_gleich(self) -> None:
         # Git mit autocrlf checkt die .txt unter Windows mit CRLF aus.
         for name, text in RESOURCES.items():

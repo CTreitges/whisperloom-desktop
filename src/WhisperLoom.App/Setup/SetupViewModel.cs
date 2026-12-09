@@ -2,6 +2,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WhisperLoom.App.Localization;
+using WhisperLoom.App.Services;
 using WhisperLoom.App.ViewModels;
 using WhisperLoom.Core.Contracts;
 
@@ -86,6 +87,7 @@ public sealed partial class SetupViewModel : ObservableObject
         _current = _steps[0];
         Managed = ManagedFor(settings);
         Attach(settings);
+        InitStageDefault();
         if (Mic is not null)
         {
             Mic.PropertyChanged += OnMicChanged;
@@ -210,7 +212,7 @@ public sealed partial class SetupViewModel : ObservableObject
     /// <summary>Vorlage des Satzes auf „Fertig“; {0}, {1} stehen für <see cref="DoneKeys"/> (als Tastenkappen gezeigt).</summary>
     public string DoneTemplate => Loc.Instance[Windows ? "Setup_DoneWindows" : "Setup_DoneLinux"];
 
-    public IReadOnlyList<string> DoneKeys => Windows ? [Settings.Hotkeys.Hold.Value, Settings.Hotkeys.Toggle.Value] : [ToggleCommand];
+    public IReadOnlyList<string> DoneKeys => Windows ? [Settings.Hotkeys.Hold.Display, Settings.Hotkeys.Toggle.Display] : [ToggleCommand];
 
     /// <summary>Schritte nach Richtlinie: ein Schritt entfällt, wenn alle seine Felder gesperrt sind.</summary>
     internal static IReadOnlyList<SetupStep> VisibleSteps(LockMap editable, string engine)
@@ -264,6 +266,7 @@ public sealed partial class SetupViewModel : ObservableObject
         StopMic(); // Verlassen des Mikrofon-Schritts beendet den Pegel-Test
         Join?.Deactivate();
         Current = Steps[index];
+        ApplyStageDefault();
         if (Current == SetupStep.Company)
         {
             Join?.Activate();
@@ -378,7 +381,10 @@ public sealed partial class SetupViewModel : ObservableObject
         }
     }
 
-    /// <summary>Stufe Prompt wirkt nur mit „Stufe Prompt anbieten“, sonst rechnet die App mit Verschönern.</summary>
+    /// <summary>
+    /// Freischaltpflichtige Stufen („Prompt“, „Nach Anweisung“; zentrale Liste <see cref="ModeSlots.NeedsUnlock"/>) wirken nur
+    /// mit Freischaltung, sonst rechnet die App mit einer freien Stufe (FOLGE-IMPORT-V6 M3).
+    /// </summary>
     internal static bool NeedsPromptEnabled(SettingsViewModel s) =>
-        s.Stage.Value == RefineMode.Prompt.Key() && !s.PromptEnabled && s.Editable["refine.promptEnabled"];
+        ModeSlots.NeedsUnlock(s.Stage.Value) && !s.PromptEnabled && s.Editable["refine.promptEnabled"];
 }

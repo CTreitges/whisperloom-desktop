@@ -33,7 +33,7 @@ public sealed class LanguageDeEnUiTest
         Loc.Instance.SetLanguage("de");
         Assert.Equal(["auto", "de", "en", "de+en"], SettingsViewModel.RecognitionLanguages.Take(4));
         Assert.Equal("Deutsch + Englisch", SettingsViewModel.LanguageLabel("de+en"));
-        Assert.Equal("DE", SettingsViewModel.LanguageLabel("de"));
+        Assert.Equal("Deutsch", SettingsViewModel.LanguageLabel("de")); // R-26 (EXTRA-DETAILS): ausgeschrieben statt „DE“
         Loc.Instance.SetLanguage("en");
         Assert.Equal("German + English", SettingsViewModel.LanguageLabel("de+en"));
         Loc.Instance.SetLanguage("de");

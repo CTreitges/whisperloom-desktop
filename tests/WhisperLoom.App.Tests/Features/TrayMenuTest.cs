@@ -33,8 +33,9 @@ public sealed class TrayMenuTest
         tray.Refresh();
 
         Assert.Equal(
-            ["Aufnahme starten", "Letztes Diktat erneut senden", "Stufe: Aus", "Letzte Diktate", "Markierung verarbeiten …", "Verlauf", "Bühne",
-                "Einstellungen …", "Hilfe", "WhisperLoom beenden"],
+            // WD-MENU: Markierung unter dem Modus, Bühne vor Verlauf, „Hilfe und Tour“, Kopf „Modus“ (F3).
+            ["Aufnahme starten", "Letztes Diktat erneut senden", "Modus: Aus", "Markierung verarbeiten …", "Letzte Diktate", "Bühne", "Verlauf",
+                "Einstellungen …", "Hilfe und Tour", "WhisperLoom beenden"],
             Headers(tray));
         Assert.DoesNotContain("Einrichtung …", Headers(tray)); // nur unter Einstellungen › System (Entscheidung 20)
     }
@@ -45,7 +46,7 @@ public sealed class TrayMenuTest
         Loc.Instance.SetLanguage("de");
         using var f = new ControllerFixture(new WhisperLoomSettings { Refine = new RefineSettings { Stage = "polish" } });
         var tray = new TrayMenu(f.Controller, _ => { });
-        Assert.Equal("WhisperLoom · Stufe: Glätten", tray.ToolTip);
+        Assert.Equal("WhisperLoom · Modus: Glätten", tray.ToolTip);
 
         f.Controller.ActiveProfile = new ProfileMatch(0, new AppProfile { Name = "Outlook", Process = "OUTLOOK.EXE", Stage = "beautify" });
         Assert.Equal("WhisperLoom · Outlook · Verschönern", tray.ToolTip);

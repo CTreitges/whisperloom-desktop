@@ -272,7 +272,7 @@ public sealed class SetupStepsTest
         }
         var policy = new PolicySettings { Locked = ["engine", "stt", "secrets.stt", "refine"] };
         using var s = new SetupFixture(policy: policy);
-        Assert.Equal("Einige Schritte hat deine IT bereits festgelegt; sie entfallen: Erkennung, Stufe.", s.Vm.SkippedStepsText);
+        Assert.Equal("Einige Schritte hat deine IT bereits festgelegt; sie entfallen: Erkennung, Modus.", s.Vm.SkippedStepsText);
         var window = SetupUiTest.Show(s.Vm);
         Assert.True(SetupUiTest.Named<HintRow>(window, "PolicyHint").IsVisible);
         window.Close();
@@ -313,7 +313,7 @@ public sealed class SetupStepsTest
         Dispatcher.UIThread.RunJobs();
         var text = SetupUiTest.Named<KeycapText>(window, "DoneHintText");
         var runs = text.Inlines!.OfType<Avalonia.Controls.Documents.Run>().ToList();
-        Assert.Contains(runs, r => r.Text!.Contains(s.Settings.Hotkeys.Hold.Value, StringComparison.Ordinal) && r.FontWeight == Avalonia.Media.FontWeight.SemiBold);
+        Assert.Contains(runs, r => r.Text!.Contains(KeyNames.Display(s.Settings.Hotkeys.Hold.Value), StringComparison.Ordinal) && r.FontWeight == Avalonia.Media.FontWeight.SemiBold);
         Assert.Equal("Alles bereit", s.Vm.Title);
         Assert.False(SetupUiTest.Named<Button>(window, "SkipButton").IsVisible); // am Ende kein Überspringen
         Assert.True(SetupUiTest.Named<Button>(window, "FinishButton").IsVisible);

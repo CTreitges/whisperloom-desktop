@@ -29,7 +29,8 @@ public partial class App : Application
     private HistoryWindow? _historyWindow;
     private SettingsWindow? _settingsWindow;
     private SetupWindow? _setupWindow;
-    private Views.Help.HelpWindow? _helpWindow;
+    private Views.Help.HelpHost? _help;
+    private Views.Tour.TourHost? _tour;
     private Views.Updates.VersionListWindow? _versionsWindow;
     private VelopackUpdateClient? _updateClient;
     private IDisposable? _input;
@@ -57,7 +58,11 @@ public partial class App : Application
         _host.ShowWindow = Open;
         // Hilfe (W2-HELP): „?“ der Einstellungen, Assistent, Tray und F1 in jedem Fenster.
         Views.Help.HelpLauncher.Handler = OpenHelp;
+        Views.Help.HelpLauncher.SettingsHandler = OpenSetting;
         Views.Help.HelpLauncher.Install();
+        // Einstiegs-Tour (WD-TOUR): Tour-Knöpfe in Einstellungen, Hilfe-Übersicht, Abschlussseite und System › Einführung.
+        var tour = _tour = new Views.Tour.TourHost(_host.Controller);
+        Views.Tour.TourLauncher.Handler = () => tour.Open();
         _host.Log.Event("app.start", ("pid", Environment.ProcessId), ("secretStore", _host.Secrets.Kind.Replace(' ', '-')));
 
         _server = new IpcServer(new InstanceEndpoint(options.DataDir), (request, _) =>
@@ -79,10 +84,18 @@ public partial class App : Application
         {
             Open("setup");
         }
-        else if (_tray is null)
+        else
         {
-            // Ohne Tray bliebe die App unsichtbar: Bühnenansicht zeigen.
-            Open("stage");
+            if (_tray is null)
+            {
+                // Ohne Tray bliebe die App unsichtbar: Bühnenansicht zeigen.
+                Open("stage");
+            }
+            // Bestehende Nutzer nach einem Update: einmal „Neu: Tour ansehen?“; nie im Testbetrieb (wie die Einrichtung).
+            if (options.TestAudio is null && options.OutputFile is null)
+            {
+                tour.OfferOnStart(new SetupState(options.DataDir));
+            }
         }
     }
 
@@ -174,6 +187,7 @@ public partial class App : Application
                 new Platform.Linux.PrimarySelection(Secrets.ProcessRunner.Instance, Environment.GetEnvironmentVariable),
                 Features.Selection.LinuxSelectionFlow.PickInWindowAsync, text => _ = Output.DesktopNotify.ShowAsync(text));
             host.ProcessSelection = (stage, _) => flow.RunAsync(stage);
+            host.FinishInstruction = flow.FinishInstructionAsync;
         }
         if (OperatingSystem.IsLinux() && host.Options.OutputFile is null)
         {
@@ -198,6 +212,8 @@ public partial class App : Application
         {
             _input = input;
             _flow = input.Flow;
+            // „Bearbeiten …“ in den Modus-Wählern (WD-MODES-UI): Einstellungen auf der Seite „Modi“.
+            input.Flow.OpenModes = () => Open(Tray.TrayModes.OpenTarget);
             host.InputStatus = () =>
             {
                 var status = input.Flow.Status();
@@ -250,7 +266,7 @@ public partial class App : Application
     /// <summary>Rekorder für die Einstellungen (nur mit laufendem Hook).</summary>
     internal Func<Task<string?>>? RecordHotkey { get; private set; }
 
-    /// <summary>"stage", "history", "settings", "setup", "help" oder "quit".</summary>
+    /// <summary>"stage", "history", "settings", "settings:modes" (Seite „Modi“), "setup", "help" oder "quit".</summary>
     private void Open(string what)
     {
         var host = _host;
@@ -266,7 +282,7 @@ public partial class App : Application
                 if (_stage is null)
                 {
                     // Knopf „Einstellungen“ im Bühnenkopf: dieselbe Öffnen-Logik wie das Tray-Menü.
-                    _stage = new StageWindow(new StageViewModel(host.Controller, () => Open("settings")));
+                    _stage = new StageWindow(new StageViewModel(host.Controller, () => Open("settings"), () => Open(Tray.TrayModes.OpenTarget)));
                     _stage.Closed += (_, _) => _stage = null;
                 }
                 Activate(_stage);
@@ -280,6 +296,13 @@ public partial class App : Application
                     _ = vm.LoadAsync();
                 }
                 Activate(_historyWindow);
+                break;
+            case Tray.TrayModes.OpenTarget:
+                Open("settings");
+                if (_settingsWindow?.Shell is { } shell)
+                {
+                    shell.SelectedPage = shell.Page("modes");
+                }
                 break;
             case "settings":
                 if (_settingsWindow is null)
@@ -300,7 +323,8 @@ public partial class App : Application
                     var recorder = CreateTestRecorder(host);
                     SetupViewModel? current = null;
                     // Die Arbeitskopie wird nach einer Firmen-Freigabe neu aufgebaut: Mikrofon immer aus der aktuellen lesen.
-                    var setup = new SetupViewModel(settings, new SetupState(host.Options.DataDir), Autostart.ForCurrentOs(),
+                    var state = new SetupState(host.Options.DataDir);
+                    var setup = new SetupViewModel(settings, state, Autostart.ForCurrentOs(),
                         new MicLevelTest(recorder, () => (current?.Settings ?? settings).Microphone.Value), RecordHotkey,
                         OperatingSystem.IsWindows(), ToggleCommand(), host.Manager);
                     current = setup;
@@ -310,6 +334,8 @@ public partial class App : Application
                         _setupWindow = null;
                         (recorder as IDisposable)?.Dispose();
                     };
+                    // WD-TOUR: Nach der ersten Einrichtung startet die Tour.
+                    _tour?.AfterSetup(_setupWindow, state);
                     _ = settings.LoadKeysAsync();
                 }
                 if (host.PendingJoin is { } link && _setupWindow.DataContext is SetupViewModel wizard)
@@ -413,13 +439,16 @@ public partial class App : Application
     /// <summary>Hilfe-Fenster öffnen bzw. nach vorn holen, beim Abschnitt <paramref name="topic"/>.</summary>
     private void OpenHelp(string topic)
     {
-        if (_helpWindow is null)
-        {
-            _helpWindow = new Views.Help.HelpWindow(new Views.Help.HelpViewModel());
-            _helpWindow.Closed += (_, _) => _helpWindow = null;
-        }
-        Activate(_helpWindow);
-        _helpWindow.ShowTopic(topic);
+        // WD-HELP: „Kurz erklärt“ zeigt die eingestellten Tastenkürzel; X-6 (WD-FIXES): bei jedem Anzeigen frisch gelesen.
+        _help ??= Views.Help.HelpHost.ForSettings(() => _host?.Controller.Settings);
+        _help.Open(topic);
+    }
+
+    /// <summary>„Einstellung öffnen“ aus der Hilfe (WD-HELP, R-10): Einstellungen auf der Seite, Zeile markiert.</summary>
+    private void OpenSetting(Views.Help.HelpSetting setting)
+    {
+        Open("settings");
+        _settingsWindow?.Shell?.OpenAt(setting.Page, setting.Path);
     }
 
     private static void Activate(Window window)

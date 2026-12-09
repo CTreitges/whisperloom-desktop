@@ -18,9 +18,9 @@ public sealed record HelpLegend(int Number, string Text);
 public sealed record HelpShotView(HelpShot Shot, string Caption, IReadOnlyList<HelpLegend> Legend);
 
 /// <summary>Aufgabe der Übersicht: Satz der aktuellen Sprache und der Abschnitt dahinter.</summary>
-public sealed record HelpTaskView(HelpSectionViewModel Section)
+public sealed record HelpTaskView(HelpTask Task, HelpSectionViewModel Section)
 {
-    public string Text => Loc.Instance["Help_Task_" + Section.Id];
+    public string Text => Loc.Instance[Task.TextKey];
 
     public string SectionTitle => Section.Title;
 }
@@ -56,9 +56,32 @@ public sealed partial class HelpSectionViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string? _groupTitle;
 
     /// <summary>Nur in der Übersicht: Aufgaben „Was willst du tun?“ mit dem Abschnitt dahinter.</summary>
-    public IReadOnlyList<HelpTaskView> Tasks => [.. TaskSections.Select(s => new HelpTaskView(s))];
+    public IReadOnlyList<HelpTaskView> Tasks => [.. TaskList.Select(t => new HelpTaskView(t.Task, t.Section))];
 
-    internal IReadOnlyList<HelpSectionViewModel> TaskSections { get; set; } = [];
+    internal IReadOnlyList<(HelpTask Task, HelpSectionViewModel Section)> TaskList { get; set; } = [];
+
+    /// <summary>Nur in der Übersicht: Karte „Kurz erklärt“ mit den eingestellten Tastenkürzeln (WD-HELP, R-9).</summary>
+    public IReadOnlyList<HelpShortcutView> Shortcuts => [.. ShortcutRows];
+
+    internal IReadOnlyList<HelpShortcutView> ShortcutRows { get; set; } = [];
+
+    /// <summary>Satz unter der Karte „Kurz erklärt“ (Windows: wo man die Tasten ändert; Linux: Befehle fürs Desktop-Kürzel).</summary>
+    public string ShortcutsWhere => Loc.Instance[ShortcutsWhereKey];
+
+    internal string ShortcutsWhereKey { get; set; } = "Help_Short_Where";
+
+    internal void SetShortcuts(IReadOnlyList<HelpShortcutView> rows, string whereKey)
+    {
+        ShortcutRows = rows;
+        ShortcutsWhereKey = whereKey;
+        OnPropertyChanged(nameof(Shortcuts));
+        OnPropertyChanged(nameof(ShortcutsWhere));
+    }
+
+    /// <summary>Ziel von „Einstellung öffnen“ (WD-HELP, R-10); null = Abschnitt ohne Knopf.</summary>
+    public HelpSetting? Setting => HelpCatalog.SettingFor(Topic?.Id);
+
+    public bool HasSetting => Setting is not null;
 
     public Geometry? IconGeometry { get; }
 
@@ -72,7 +95,8 @@ public sealed partial class HelpSectionViewModel : ObservableObject, IDisposable
 
     public string? Illustration => Topic?.Illustration;
 
-    public IReadOnlyList<HelpLine> Lines => Topic is null ? [] : Parse(Loc.Instance[Topic.BodyKey]);
+    public IReadOnlyList<HelpLine> Lines => Topic is null ? []
+        : Parse(string.Join('\n', [Loc.Instance[Topic.BodyKey], .. HelpCatalog.AddendaFor(Topic.Id).Select(k => Loc.Instance[k])]));
 
     public IReadOnlyList<HelpShotView> Shots =>
     [

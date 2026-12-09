@@ -50,13 +50,39 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
 
     public ManagedContext Managed { get; private set; } = ManagedContext.None;
 
-    [ObservableProperty] private SettingsPageViewModel? _selectedPage;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SidebarPage))]
+    private SettingsPageViewModel? _selectedPage;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSearching))]
+    [NotifyPropertyChangedFor(nameof(IsSearching), nameof(SidebarPage))]
     private string _searchText = "";
 
     public bool IsSearching => SearchText.Trim().Length > 0;
+
+    /// <summary>
+    /// Markierung der Seitenleiste (R-8, EXTRA-DETAILS): während der Suche keine Seite, denn rechts stehen die Treffer; nach dem
+    /// Leeren wieder <see cref="SelectedPage"/>. Ein Klick auf eine Seite während der Suche öffnet sie und beendet die Suche.
+    /// </summary>
+    public SettingsPageViewModel? SidebarPage
+    {
+        get => IsSearching ? null : SelectedPage;
+        set
+        {
+            if (value is null)
+            {
+                return;
+            }
+            if (IsSearching)
+            {
+                OpenAt(value.Id, null);
+            }
+            else
+            {
+                SelectedPage = value;
+            }
+        }
+    }
 
     /// <summary>
     /// Rückmeldung nach dem Sofort-Speichern (TP-WSETTINGS): kurz „Gespeichert“, danach leer; ein Fehler bleibt stehen, bis
@@ -95,11 +121,20 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
 
     /// <summary>Wechselt zur Seite des Treffers, beendet die Suche (die Treffer stehen im Inhaltsbereich) und zeigt die Zeile.</summary>
     [RelayCommand]
-    public void Open(SearchResult result)
+    public void Open(SearchResult result) => OpenAt(result.Entry.Page, result.Entry.Path);
+
+    /// <summary>
+    /// Seite zeigen, Suche beenden und die Zeile (Pfad) wie einen Suchtreffer ins Bild holen und kurz markieren; ohne Pfad nur
+    /// die Seite. Auch für „Einstellung öffnen“ aus der Hilfe (WD-HELP, R-10).
+    /// </summary>
+    public void OpenAt(string page, string? path)
     {
-        SelectedPage = Page(result.Entry.Page);
+        SelectedPage = Page(page);
         SearchText = "";
-        RevealRequested?.Invoke(result.Entry.Path);
+        if (path is not null)
+        {
+            RevealRequested?.Invoke(path);
+        }
     }
 
     /// <summary>Firmenwert setzen, dann alles vom neuen Stand neu aufbauen (die Arbeitskopie ist danach veraltet).</summary>
@@ -113,14 +148,23 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
     /// Neue Arbeitskopie vom aktuellen Stand der App (nach Zurücksetzen bzw. Import), gleiche Seite. Die Hülle hängt sich
     /// dabei selbst an den Import der neuen Session – ein Abo von außen hinge sonst an der alten (Review W2-UI1 R2).
     /// </summary>
-    private void Reload()
+    private void Reload(string syncStatus = "")
     {
         Load(Session.Reopen(), SelectedPage?.Id ?? "dictation");
+        Session.Sync.Status = syncStatus;
         _ = Session.LoadKeysAsync();
         _ = Session.Local.RefreshOllamaCommand.ExecuteAsync(null);
     }
 
-    private void OnImported() => Avalonia.Threading.Dispatcher.UIThread.Post(Reload);
+    /// <summary>
+    /// FOLGE-SYNC-ERRORS: Nur der Import nimmt seine Meldung („Importiert.“ bzw. der Fehler) über das Neuladen mit; Zurücksetzen
+    /// und Richtlinienwechsel bauen ohne alten Vorschau- oder Fehlertext auf (Review 1).
+    /// </summary>
+    private void OnImported()
+    {
+        var status = Session.Sync.Status;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => Reload(status));
+    }
 
     /// <summary>
     /// Jedes Sofort-Speichern setzt <see cref="SettingsViewModel.SaveStatus"/>: „Gespeichert“ zeigen und später ausblenden, sonst
@@ -218,6 +262,11 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
             page.Navigate = id => SelectedPage = Page(id);
             Pages.Add(page);
         }
+        // WD-MENU (R-4): Modelle vom Server lädt die Seite „Text“, die Modellwahl je Modus steht auf „Modi“.
+        if (Pages.OfType<TextPageViewModel>().FirstOrDefault() is { } text && Pages.OfType<ModesPageViewModel>().FirstOrDefault() is { } modes)
+        {
+            text.LlmModelsChanged = modes.RefreshStagePickers;
+        }
         OnPropertyChanged(nameof(Session));
         OnPropertyChanged(nameof(Managed));
         SelectedPage = Pages.FirstOrDefault(p => p.Id == pageId) ?? Pages[0];
@@ -227,7 +276,8 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
     /// <summary>Reihenfolge wie <see cref="SettingsCatalog.Pages"/>.</summary>
     private IEnumerable<SettingsPageViewModel> CreatePages(SettingsViewModel s) =>
     [
-        new DictationPageViewModel(s, _toggleCommand), new RecognitionPageViewModel(s), new TextPageViewModel(s), new OutputPageViewModel(s),
+        new DictationPageViewModel(s, _toggleCommand), new RecognitionPageViewModel(s), new ModesPageViewModel(s), new TextPageViewModel(s),
+        new OutputPageViewModel(s),
         new ConnectionsPageViewModel(s), new PrivacyPageViewModel(s), new SystemPageViewModel(s), new CompanyPageViewModel(s),
     ];
 
@@ -264,7 +314,8 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
                 continue;
             }
             var title = loc[entry.TitleKey];
-            var location = $"{loc["Page_" + entry.Page]} › {loc[entry.GroupKey]}";
+            // Seitenname wie in der Seitenleiste: Seiten mit eigenem Titelschlüssel (Modi) haben keinen „Page_<id>“.
+            var location = $"{Page(entry.Page).Title} › {loc[entry.GroupKey]}";
             var haystack = string.Join(' ', title, entry.DescriptionKey is { } d ? loc[d] : "", location, entry.Path);
             if (words.All(w => haystack.Contains(w, StringComparison.CurrentCultureIgnoreCase)))
             {

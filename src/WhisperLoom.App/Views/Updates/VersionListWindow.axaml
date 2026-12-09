@@ -55,11 +55,22 @@
 
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="24,20,24,24" Spacing="{DynamicResource Loom.Space.4}">
-      <StackPanel Margin="17,0,0,0" Spacing="{DynamicResource Loom.Space.1}">
-        <TextBlock Text="{Binding [Channel_ListTitle], Source={x:Static l:Loc.Instance}}" FontSize="{DynamicResource Loom.Font.PageTitle}"
-                   FontWeight="SemiBold" Foreground="{DynamicResource Loom.Text}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
-        <TextBlock Text="{Binding [Channel_ListHint], Source={x:Static l:Loc.Instance}}" TextWrapping="Wrap" Foreground="{DynamicResource Loom.TextSecondary}" />
-      </StackPanel>
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Margin="17,0,0,0" Spacing="{DynamicResource Loom.Space.1}">
+          <TextBlock Text="{Binding [Channel_ListTitle], Source={x:Static l:Loc.Instance}}" FontSize="{DynamicResource Loom.Font.PageTitle}"
+                     FontWeight="SemiBold" Foreground="{DynamicResource Loom.Text}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
+          <TextBlock Text="{Binding [Channel_ListHint], Source={x:Static l:Loc.Instance}}" TextWrapping="Wrap" Foreground="{DynamicResource Loom.TextSecondary}" />
+        </StackPanel>
+        <!-- EXTRA-UI-SMALL (U3): Knopf „Hilfe“ mit Symbol und Text wie in Verlauf, Bühne, Einstellungen und Einrichtung. -->
+        <Button x:Name="HelpButton" Grid.Column="1" Classes="secondary" Margin="12,0,0,0" VerticalAlignment="Top" Click="OnHelp"
+                ToolTip.Tip="{Binding [Extra_VersionList_HelpName], Source={x:Static l:Loc.Instance}}"
+                AutomationProperties.Name="{Binding [Extra_VersionList_HelpName], Source={x:Static l:Loc.Instance}}">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+            <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" Width="20" Height="20" VerticalAlignment="Center" Foreground="{DynamicResource Loom.Accent}" />
+            <TextBlock Text="{Binding [Help_Button], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Grid>
 
       <ds:HintRow x:Name="DisabledHint" Kind="Managed" TextKey="Channel_Disabled" IsVisible="{Binding !Allowed}" />
 

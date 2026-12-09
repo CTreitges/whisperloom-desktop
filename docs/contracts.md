@@ -236,3 +236,31 @@ darf auf `key` enden, Test `KeinKeyFeldImSchema`); `local.servers[].kind` (`stt`
 | `TranscriptResult.DetectedLanguage` (unverändert) | kommt jetzt auch aus `languages[0].code` (gpt-transcribe), ISO 639-3 → 639-1 |
 | `SyncDocument.RetiredModels`, `ImportPreview.RetiredModels`, `ProvisioningPlan.RetiredFixed` | TD-A4: Pfade, deren abgeschaltetes OpenAI-Modell beim Lesen (nur Abschnitte mit eigenem `providerId`) bzw. auf dem zusammengeführten Stand auf den Nachfolger ging (`ProviderCatalog.SuccessorOf`, `RetiredModels.Apply`/`ApplyFull`), bzw. die davon festen (Fest) — nur Pfade, kein Wert. `RetiredModels.ApplyDefaults` stellt Vorgabe-Werte der Richtlinie um. |
 
+### WD-MODES-CORE: Eigene Modi, Plätze, Modus „Nach Anweisung“ (additiv)
+
+Vertrag für Format, Plätze und Vorlage: `contract-slots.md` des Runs (gleich auf Android); Format in `docs/settings-format.md`.
+
+| Typ / Member | Inhalt |
+|---|---|
+| `RefineMode.Instruct` (Schlüssel `instruct`) | „Nach Anweisung“: das Diktat ist die Anweisung, das Modell schreibt den Text. `ModelStage()` = `Prompt` (kein Schlüssel `llm.stageModels.instruct`); nicht in `RefineModes.Settings`/`SettingsFor`/`ModelStages` — die Plätze kommen aus `CustomModeRules.Slots`. Gesperrt (`refine.promptEnabled` aus) gilt er wie `Prompt` als `Polish` (`SettingsAccess.DictationStage`) |
+| `RefineModes.IsGenerative(mode)` | `Prompt` und `Instruct`: keine Füllwort-/Groß-Regeln danach, Gliederung bleibt (`PolishPlan`) |
+| `Refinement.Custom` (`CustomMode?`, init) / `Refinement.ForCustom(mode)` | eigener Modus, läuft als `Instruct` mit der Anweisung des Modus; `ToString()` nennt nur `CustomMode(<id>)`, nie die Anweisung |
+| `CustomMode` (`Id`, `Name`, `Instruction`, `Model`, `Extra`) | Eintrag von `refine.customModes`; unbekannte Felder in `Extra` |
+| `RefineSettings.CustomModes` / `CustomActive` / `Slots` / `Extra` | neue Felder; `Slots` roh (`null` = Standard), unbekannte `refine`-Felder in `Extra` |
+| `CustomModeRules` | `DefaultSlots`, `BuiltinSlotKeys`, `CustomPrefix` (`custom:`), `SlotCount` (4), `IsValidId`, `Unlocked(refine)` (= `PromptEnabled`), `Find`, `Active(refine)` (freigeschaltet und vorhanden, sonst `null`), `Slots(refine)` (Leseregeln), `CustomIdOf(slot)`, `Next(refine)` (Durchschalten mit Umlauf, `""` ohne Modi), `Validate(refine, errors)` (Import), `MsgNoInstruction`/`EmptyInstructionClass` |
+| `SettingsAccess.DictationRefinement(refine)` | aktiver eigener Modus vor der Stufe |
+| `SettingsAccess.LlmModelFor(s, Refinement)`, `ModelMode(Refinement)`, `Llm(s, keys, lookup, Refinement)`, `LlmFallback(s, keys, lookup, Refinement)` | Modell je Modus: `model` des Modus, leer = Stufe `polish`; Empfehlung wie Glätten |
+| `InstructPrompt.Messages(raw, german, refinement)` | `instruct`: System = `Prompts/<lang>/instruct.txt`, Nutzer = `<anweisung>`-Block (beide Sprachen); eigener Modus: System = `Prompts/<lang>/custom.txt` (wortgleich Android `RefinePrompt.custom`) mit der Anweisung im Block `<auftrag>`/`<task>`, Nutzer = Diktat in `<diktat>`/`<dictation>`; Block-Tags im Text entschärft (`Neutralize`) |
+| `TextCleanup.CleanGenerated(output)` | Nacharbeit für `Instruct`: Vorrede und Verpackung weg, ohne Längenprüfung |
+| `ImportPreview.CustomModeChanges` (`CustomModeChange(Id, Name, FirstLine, IsNew)`) | Nachtrag V2: neue und geänderte eigene Modi einer Import-Datei; `SyncImport.Preview` setzt `refine.customActive`/`desktop.profiles[].customActive` nie auf sie (Warnung, bisherige Wahl bleibt); Provisioning ausgenommen |
+| `RefinedText.Skipped` = `CustomModeRules.MsgNoInstruction`, `SkippedClass` = `EmptyInstruction` | eigener Modus mit leerer Anweisung: kein Aufruf, Rohtext mit Regeln |
+| `SyncValidator` | zusätzlich `refine.customModes[i].id` (Muster, doppelt) und `refine.customActive`; `refine.slots` nie ein Fehler |
+
+### WD-TOUR: Einstiegs-Tour „gesehen“ (additiv)
+
+Kein neuer Typ im Core: Der Stand steht im App-Abschnitt `desktop`, den der Core nur durchreicht (`Sections`).
+
+| Typ / Member | Inhalt |
+|---|---|
+| App-Abschnitt `desktop.tourSeenVersion` (`DesktopSettings.TourSeenVersion`, Zahl) | zuletzt gesehene Tour-Version (`TourCatalog.Version`, derzeit 1); fehlt das Feld oder ist es 0, gilt die Tour als nie gesehen. Gerätelokal (`DeviceLocal`): Export, Sync und Provisioning lassen es weg, ein Import überschreibt es nicht. Format in `docs/settings-format.md` |
+
