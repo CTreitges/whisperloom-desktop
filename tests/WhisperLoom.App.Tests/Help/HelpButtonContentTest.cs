@@ -152,6 +152,12 @@ public sealed class HelpButtonContentTest : IDisposable
                 continue;
             }
             Assert.Equal(target.Page, SettingsCatalog.Find(target.Path)?.Page);
+            if (!OperatingSystem.IsWindows() && target.Page == "dictation")
+            {
+                // Wie SettingsCoverageTest/SelectionSettingsTest: unter Linux erzeugt „Diktat“ die Zeilen für Tastenkürzel und
+                // Markierung nicht (Desktop-Kürzel statt Windows-Startern); „Einstellung öffnen“ zeigt dann nur die Seite.
+                continue;
+            }
             var view = SettingsUi.Show(settings, target.Page);
             Assert.Contains(view.GetLogicalDescendants().OfType<SettingRow>(), r => r.Path == target.Path);
         }

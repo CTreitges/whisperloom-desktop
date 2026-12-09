@@ -63,8 +63,9 @@
   </Window.Styles>
 
   <Grid RowDefinitions="Auto,Auto,*" Margin="24,20,24,24" RowSpacing="{DynamicResource Loom.Space.4}">
-    <!-- Kopf: Zustand, Pegel und Hauptaktion links; Stufe, Sprache, Schrift und Thema rechts. -->
-    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Loom.Space.5}">
+    <!-- Kopf: Zustand, Pegel und Hauptaktion links; Einstellungen, Hilfe, Modus, Sprache, Schrift und Thema rechts.
+         WD-HELP: links hat Vorrang (Auto), rechts bricht um, wenn der Platz nicht reicht (200 % Text, schmales Fenster). -->
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Loom.Space.5}">
       <StackPanel Margin="17,0,0,0" Spacing="{DynamicResource Loom.Space.3}">
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.3}">
           <ds:LoomIcon x:Name="RecordDot" Data="{DynamicResource Loom.Icon.Record}" Width="32" Height="32" VerticalAlignment="Center"
