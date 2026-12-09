@@ -2,6 +2,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WhisperLoom.App.Localization;
+using WhisperLoom.App.Services;
 using WhisperLoom.App.ViewModels;
 using WhisperLoom.Core.Contracts;
 
@@ -380,7 +381,10 @@ public sealed partial class SetupViewModel : ObservableObject
         }
     }
 
-    /// <summary>Stufe Prompt wirkt nur mit „Stufe Prompt anbieten“, sonst rechnet die App mit Verschönern.</summary>
+    /// <summary>
+    /// Freischaltpflichtige Stufen („Prompt“, „Nach Anweisung“; zentrale Liste <see cref="ModeSlots.NeedsUnlock"/>) wirken nur
+    /// mit Freischaltung, sonst rechnet die App mit einer freien Stufe (FOLGE-IMPORT-V6 M3).
+    /// </summary>
     internal static bool NeedsPromptEnabled(SettingsViewModel s) =>
-        s.Stage.Value == RefineMode.Prompt.Key() && !s.PromptEnabled && s.Editable["refine.promptEnabled"];
+        ModeSlots.NeedsUnlock(s.Stage.Value) && !s.PromptEnabled && s.Editable["refine.promptEnabled"];
 }
