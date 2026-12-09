@@ -148,17 +148,23 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
     /// Neue Arbeitskopie vom aktuellen Stand der App (nach Zurücksetzen bzw. Import), gleiche Seite. Die Hülle hängt sich
     /// dabei selbst an den Import der neuen Session – ein Abo von außen hinge sonst an der alten (Review W2-UI1 R2).
     /// </summary>
-    private void Reload()
+    private void Reload(string syncStatus = "")
     {
-        // FOLGE-SYNC-ERRORS: Die Meldung des Imports („Importiert.“ bzw. der Fehler) bleibt nach dem Neuladen stehen.
-        var importStatus = Session.Sync.Status;
         Load(Session.Reopen(), SelectedPage?.Id ?? "dictation");
-        Session.Sync.Status = importStatus;
+        Session.Sync.Status = syncStatus;
         _ = Session.LoadKeysAsync();
         _ = Session.Local.RefreshOllamaCommand.ExecuteAsync(null);
     }
 
-    private void OnImported() => Avalonia.Threading.Dispatcher.UIThread.Post(Reload);
+    /// <summary>
+    /// FOLGE-SYNC-ERRORS: Nur der Import nimmt seine Meldung („Importiert.“ bzw. der Fehler) über das Neuladen mit; Zurücksetzen
+    /// und Richtlinienwechsel bauen ohne alten Vorschau- oder Fehlertext auf (Review 1).
+    /// </summary>
+    private void OnImported()
+    {
+        var status = Session.Sync.Status;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => Reload(status));
+    }
 
     /// <summary>
     /// Jedes Sofort-Speichern setzt <see cref="SettingsViewModel.SaveStatus"/>: „Gespeichert“ zeigen und später ausblenden, sonst

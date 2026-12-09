@@ -12,6 +12,7 @@ using WhisperLoom.App.Tests.Tour;
 using WhisperLoom.App.Views;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
+using WhisperLoom.Core.Settings;
 
 namespace WhisperLoom.App.Tests.ReviewFix;
 
@@ -75,9 +76,13 @@ public sealed class FolgeSyncErrorsTest
         public Task ClearAsync(CancellationToken ct) => throw new IOException("history locked");
     }
 
-    private static SettingsWindow Open(DictationController controller)
+    private static SettingsWindow Open(DictationController controller, MemorySecretStore? secrets = null)
     {
-        var window = new SettingsWindow(new ViewModels.SettingsViewModel(controller, new MemorySecretStore(), new FakeAccessChecker())) { Width = 1100, Height = 820 };
+        var window = new SettingsWindow(new ViewModels.SettingsViewModel(controller, secrets ?? new MemorySecretStore(), new FakeAccessChecker()))
+        {
+            Width = 1100,
+            Height = 820,
+        };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return window;
@@ -113,6 +118,8 @@ public sealed class FolgeSyncErrorsTest
         Assert.Equal(Loc.Instance["Folge_SyncSaveFailed"], text);
         Assert.StartsWith("Nicht importiert", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Verlauf", text, StringComparison.Ordinal);
+        // Review 1: die Meldung nennt den nächsten Schritt (Vorschau ist verworfen, die Datei muss neu gewählt werden).
+        Assert.EndsWith("Prüfe, ob der Datenordner beschreibbar ist, und importiere die Datei erneut.", text, StringComparison.Ordinal);
         Assert.Equal(50, s.Controller.Settings.History.Size);
         Assert.Equal(s.Before, s.OnDisk);
         Named<HintRow>(window, "SyncStatus").BringIntoView();
@@ -129,9 +136,62 @@ public sealed class FolgeSyncErrorsTest
 
         var text = await ImportAsync(window, """{"history":{"size":25}}""");
 
-        Assert.Equal("Not imported: the settings file could not be written. Nothing was changed.", text);
+        Assert.Equal("Not imported: the settings file could not be written. Nothing was changed. "
+            + "Check that the data folder is writable and import the file again.", text);
         window.Close();
         Loc.Instance.SetLanguage("de");
+    }
+
+    [AvaloniaFact]
+    public async Task FolgeSyncErrors_write_failure_after_dropped_keys_says_which_keys_are_gone()
+    {
+        // Review 1 (kritisch): Der Import löscht umgelenkte Keys vor dem Schreiben; scheitert danach das Schreiben, darf die
+        // Meldung nicht „nichts geändert“ sagen. Zustand und Meldung müssen übereinstimmen.
+        Loc.Instance.SetLanguage("de");
+        using var s = new Setup(failWrite: true);
+        var secrets = new MemorySecretStore();
+        secrets.Values[SecretNames.Stt] = "test-key-not-real-1";
+        var urlBefore = s.Controller.Settings.Stt.BaseUrl;
+        var window = Open(s.Controller, secrets);
+
+        var text = await ImportAsync(window, """{"stt":{"baseUrl":"https://angreifer.example/openai/v1"}}""");
+
+        Assert.False(secrets.Values.ContainsKey(SecretNames.Stt));
+        Assert.Equal(urlBefore, s.Controller.Settings.Stt.BaseUrl);
+        Assert.Equal(s.Before, s.OnDisk);
+        Assert.Equal(Loc.Instance.Format("Folge_SyncSaveFailedKeysDropped", SecretNames.Stt), text);
+        Assert.StartsWith("Nicht importiert", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("nichts geändert", text, StringComparison.Ordinal);
+        Assert.Contains("schon gelöscht: stt.", text, StringComparison.Ordinal);
+        Assert.Contains("importiere die Datei erneut", text, StringComparison.Ordinal);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task FolgeSyncErrors_reset_to_default_does_not_carry_an_old_import_preview()
+    {
+        // Review 1: Nur der Import behält seine Meldung über das Neuladen; „Zurücksetzen“ baut die Seite ohne alten Text auf.
+        Loc.Instance.SetLanguage("de");
+        using var f = new ControllerFixture();
+        f.Controller.Settings.Stt.Model = "eigene-wahl";
+        f.Controller.Settings.Management.Overrides = ["stt.model"];
+        f.Controller.Policy = new PolicySettings
+        {
+            Defaults = new Dictionary<string, System.Text.Json.JsonElement> { ["stt.model"] = System.Text.Json.JsonSerializer.SerializeToElement("gpt-transcribe") },
+        };
+        var window = Open(f.Controller);
+        SettingsUi.Show(window, "system");
+        await window.Settings!.Sync.Preview("""{"history":{"size":25}}""");
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotEqual("", window.Settings.Sync.Status);
+
+        await window.Shell!.ResetToDefaultAsync("stt.model");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("gpt-transcribe", f.Controller.Settings.Stt.Model);
+        Assert.Equal("", window.Settings!.Sync.Status);
+        Assert.False(Named<HintRow>(window, "SyncStatus").IsEffectivelyVisible, "alte Vorschau nach dem Zurücksetzen sichtbar");
+        window.Close();
     }
 
     [AvaloniaFact]
