@@ -195,10 +195,12 @@ public sealed partial class ModesPageViewModel
             DeletedText = null;
             return;
         }
+        // R2 (WD-FIXES Runde 2): Wurde inzwischen ein anderer Modus aktiv (Tray, Overlay, Hotkey), bleibt er aktiv.
+        Session.AdoptLiveCustomActive();
         Session.ChangeModes(r =>
         {
             r.CustomModes.Insert(Math.Min(deleted.Index, r.CustomModes.Count), deleted.Mode);
-            if (deleted.WasActive)
+            if (deleted.WasActive && r.CustomActive.Length == 0)
             {
                 r.CustomActive = deleted.Mode.Id;
             }

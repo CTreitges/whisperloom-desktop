@@ -24,7 +24,7 @@ namespace WhisperLoom.App.Tests.ReviewFix;
 /// </summary>
 public sealed class ReviewFixGesamtTest
 {
-    private static WhisperLoomSettings TwoModes(string active = "") => new()
+    internal static WhisperLoomSettings TwoModes(string active = "") => new()
     {
         Refine = new RefineSettings
         {
@@ -39,7 +39,7 @@ public sealed class ReviewFixGesamtTest
         },
     };
 
-    private static SettingsWindow OpenSettings(ControllerFixture f, string page)
+    internal static SettingsWindow OpenSettings(ControllerFixture f, string page)
     {
         Loc.Instance.SetLanguage("de");
         var window = new SettingsWindow(new SettingsViewModel(f.Controller, new MemorySecretStore(), new FakeAccessChecker())) { Width = 900, Height = 1100 };
@@ -48,7 +48,7 @@ public sealed class ReviewFixGesamtTest
         return window;
     }
 
-    private static Button DeleteButton(Window window, string modeName) =>
+    internal static Button DeleteButton(Window window, string modeName) =>
         ModesUiKit.Named<ItemsControl>(window, "ModeList").GetVisualDescendants().OfType<Button>()
             .First(b => b.DataContext is CustomModeRow r && r.Name == modeName && (b.Content as string) == "Löschen");
 
@@ -60,6 +60,7 @@ public sealed class ReviewFixGesamtTest
 
         f.Controller.SelectMode(CustomModeRules.CustomPrefix + "mail"); // wie Tray, Overlay, Hotkey bei offenem Fenster
         Assert.Equal("mail", f.Store.Load().Refine.CustomActive);
+        ModesUiKit.Settle(window); // seit R2 (Runde 2) baut die Seite die Liste beim Live-Wechsel neu
         ModesUiKit.Click(window, DeleteButton(window, "E-Mail"));
         await window.Settings!.Pending;
 

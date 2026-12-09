@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using WhisperLoom.Core.Contracts.Settings;
 
 namespace WhisperLoom.App.ViewModels;
@@ -24,17 +25,27 @@ public sealed partial class SettingsViewModel
     /// Kopie kennt dann den alten. Hat das Fenster <c>customActive</c> selbst nicht geändert, übernehmen Kopie und Vergleichsstand
     /// den Live-Wert — eine folgende Änderung (Löschen, Standard-Modus) wird so ein geänderter Pfad und gespeichert.
     /// </summary>
-    internal void AdoptLiveCustomActive()
+    /// <returns>true, wenn die Kopie den Live-Wert übernommen hat.</returns>
+    internal bool AdoptLiveCustomActive()
     {
         var live = _controller.Settings.Refine.CustomActive;
         if (_s.Refine.CustomActive == live || _s.Refine.CustomActive != _baseline.Refine.CustomActive)
         {
-            return;
+            return false;
         }
         _s.Refine.CustomActive = live;
         _baseline.Refine.CustomActive = live;
         OnPropertyChanged(nameof(ModesRefine));
+        return true;
     }
+
+    /// <summary>
+    /// R2 (WD-FIXES Runde 2): meldet einen Moduswechsel außerhalb des Fensters (Tray, Overlay, Hotkey, Bühne, CLI), damit die
+    /// Seite „Modi“ dem Live-Stand folgt. Abmelden über <see cref="UnwatchLiveMode"/> (Fenster zu).
+    /// </summary>
+    internal void WatchLiveMode(PropertyChangedEventHandler handler) => _controller.PropertyChanged += handler;
+
+    internal void UnwatchLiveMode(PropertyChangedEventHandler handler) => _controller.PropertyChanged -= handler;
 
     /// <summary>
     /// Standard-Modus auf der Seite „Modi“ geändert: eine eingebaute Stufe beendet einen aktiven eigenen Modus (N-UI-4, wie

@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WhisperLoom.App.Localization;
@@ -50,12 +52,35 @@ public sealed partial class ModesPageViewModel : SettingsPageViewModel
             }
         };
         session.PropertyChanged += OnBuiltinSessionChanged;
+        session.WatchLiveMode(OnLiveModeChanged);
     }
 
     public override void Dispose()
     {
         Session.PropertyChanged -= OnBuiltinSessionChanged;
+        Session.UnwatchLiveMode(OnLiveModeChanged);
         base.Dispose();
+    }
+
+    /// <summary>
+    /// R2 (WD-FIXES Runde 2): Modus über Tray, Overlay, Hotkey oder Bühne gewechselt, während das Fenster offen ist — Auswahl
+    /// „Aktiv“ und Markierung der Liste folgen dem Live-Stand (wie G1/G3), „Keiner“ ist danach wählbar.
+    /// </summary>
+    private void OnLiveModeChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(DictationController.Stage))
+        {
+            return;
+        }
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => OnLiveModeChanged(sender, e));
+            return;
+        }
+        if (Session.AdoptLiveCustomActive())
+        {
+            RebuildCustom();
+        }
     }
 
     public override string TitleKey => "Modes_PageTitle";
