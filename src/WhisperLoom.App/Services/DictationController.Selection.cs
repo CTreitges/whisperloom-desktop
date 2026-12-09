@@ -32,18 +32,22 @@ public sealed partial class DictationController
         StageLocked ? [.. SelectionStages().Select(m => new ModeEntry(m.Key(), ModeSlots.Label(Settings.Refine, m.Key())))]
         : ModeSlots.Selection(Settings.Refine);
 
-    /// <summary>Schlüssel des Wähler-Eintrags „Nach Anweisung umschreiben …“ (mit IT-Sperre statt des Platzes „Nach Anweisung“).</summary>
-    public const string InstructionKey = "instruction";
-
     /// <summary>
     /// Einträge des Markierungs-Wählers unter Windows und Linux (EXTRA-UI-SMALL, U2: gleiche Ziffern): <see cref="SelectionModes"/>,
-    /// mit IT-Sperre zusätzlich „Nach Anweisung umschreiben …“.
+    /// mit IT-Sperre zusätzlich „Nach Anweisung umschreiben …“ (<see cref="ModeSlots.RewriteKey"/>), aber nur freigeschaltet
+    /// (Vertrag Nachtrag V7, Prüfung über die eine Liste <see cref="ModeSlots.IsLocked"/>).
     /// </summary>
     public IReadOnlyList<ModeEntry> SelectionPickerModes() =>
-        StageLocked ? [.. SelectionModes(), new ModeEntry(InstructionKey, Localization.Loc.Instance["Selection_Instruction"])] : SelectionModes();
+        StageLocked && !ModeSlots.IsLocked(Settings.Refine, ModeSlots.RewriteKey)
+            ? [.. SelectionModes(), new ModeEntry(ModeSlots.RewriteKey, Localization.Loc.Instance["Selection_Instruction"])]
+            : SelectionModes();
 
-    /// <summary>Wählt <paramref name="key"/> das Umschreiben nach gesprochener Anweisung (Platz „Nach Anweisung“ bzw. Eintrag mit IT-Sperre)?</summary>
-    public static bool IsInstruction(string key) => key is InstructionKey or "instruct";
+    /// <summary>
+    /// Wählt <paramref name="key"/> das Umschreiben nach gesprochener Anweisung (Platz „Nach Anweisung“ bzw. Eintrag mit IT-Sperre)?
+    /// Groß/klein egal wie in <see cref="ModeSlots.IsLocked"/>, damit Erkennung und Freischaltprüfung dieselben Schreibweisen meinen.
+    /// </summary>
+    public static bool IsInstruction(string key) =>
+        string.Equals(key, ModeSlots.RewriteKey, StringComparison.OrdinalIgnoreCase) || string.Equals(key, "instruct", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Verarbeitung einer Markierung: eigener Modus (<c>custom:&lt;id&gt;</c>, „Eigene“ = aktiver bzw. erster) oder Stufe.</summary>
     /// <exception cref="ArgumentException">Nicht wählbar (unbekannt, gesperrt, IT-Sperre).</exception>

@@ -342,12 +342,8 @@ public sealed partial class InputFlow
     {
         var s = Selection!;
         // WD-MODES-UI (R-15): dieselben 4 Plätze + „Eigene“ wie beim Diktat; mit IT-Sperre die Stufe und, nur freigeschaltet
-        // (Vertrag Nachtrag V7), „Nach Anweisung umschreiben …“.
-        var entries = _controller.SelectionModes().ToList();
-        if (_controller.StageLocked && !ModeSlots.IsLocked(_controller.Settings.Refine, InstructionKey))
-        {
-            entries.Add(new ModeEntry(InstructionKey, Loc.Instance["Selection_Instruction"]));
-        }
+        // (Vertrag Nachtrag V7), „Nach Anweisung umschreiben …“ — eine Quelle mit dem Linux-Wähler (EXTRA-UI-SMALL).
+        var entries = _controller.SelectionPickerModes();
         var current = ProfileFor(_target) is { Profile.Stage.Length: > 0 } match ? _controller.ProfileStage(match.Profile).Key() : _controller.ActiveModeKey;
         var picker = new StagePickerViewModel(entries, current, ModeSlots.Customs(_controller.Settings.Refine));
         picker.Chosen += key => _ = ChooseSelectionAsync(key);

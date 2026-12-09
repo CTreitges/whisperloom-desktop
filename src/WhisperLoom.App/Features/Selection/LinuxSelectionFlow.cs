@@ -22,7 +22,7 @@ internal sealed class LinuxSelectionFlow(
     /// <summary>Markierung, deren Anweisung gerade aufgenommen wird; null = kein Umschreiben offen.</summary>
     private string? _rewrite;
 
-    /// <returns>"done", "error", "empty", "no-tool", "cancelled", "busy", "stage-locked", "stage-unavailable" oder "instruction"
+    /// <returns>"done", "error", "empty", "no-tool", "cancelled", "busy", "stage-locked", "stage-unavailable", "mode-locked" oder "instruction"
     /// (Aufnahme der Anweisung läuft) bzw. ein Fehler-Code von <see cref="DictationController.Start"/>.</returns>
     public async Task<string> RunAsync(string? stage)
     {
@@ -102,14 +102,16 @@ internal sealed class LinuxSelectionFlow(
         return result;
     }
 
-    /// <summary>Platz „Nach Anweisung“ nur freigeschaltet (wie im Wähler), Eintrag „Nach Anweisung umschreiben …“ nur mit IT-Sperre.</summary>
+    /// <summary>
+    /// Umschreiben nach Anweisung nur freigeschaltet, auch unter IT-Sperre (Vertrag Nachtrag V7), über die eine Liste
+    /// <see cref="ModeSlots.IsLocked"/> wie unter Windows (<c>InputFlow.ChooseSelectionAsync</c>).
+    /// </summary>
     private string StartInstruction(string selection, string key)
     {
-        var allowed = controller.StageLocked ? key == DictationController.InstructionKey : !ModeSlots.IsLocked(controller.Settings.Refine, "instruct");
-        if (!allowed)
+        if (ModeSlots.IsLocked(controller.Settings.Refine, key))
         {
-            notify(Loc.Instance["Selection_StageUnavailable"]);
-            return "stage-unavailable";
+            notify(Loc.Instance["Nav_ModesLockedHint"]);
+            return "mode-locked";
         }
         var started = controller.Start();
         if (started != "recording")

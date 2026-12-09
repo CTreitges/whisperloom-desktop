@@ -34,8 +34,8 @@ public sealed class ExtraUiSmallLinuxPickerTest
     }
 
     /// <summary>Linux-Ablauf mit dem echten Wähler-Fenster; <paramref name="press"/> drückt im Fenster (null = Abbrechen per Esc).</summary>
-    private static (ControllerFixture F, List<string> Notes, LinuxSelectionFlow Flow, List<StageOption> Shown) LinuxFlow(
-        WhisperLoomSettings settings, Key press, PhysicalKey physical, string text)
+    internal static (ControllerFixture F, List<string> Notes, LinuxSelectionFlow Flow, List<StageOption> Shown) LinuxFlow(
+        WhisperLoomSettings settings, Key press, PhysicalKey physical, string text, string? snap = "EXTRA-UI-SMALL-U2.png")
     {
         var f = new ControllerFixture(settings);
         f.Controller.Rewriter = new FakeRewriter();
@@ -52,7 +52,10 @@ public sealed class ExtraUiSmallLinuxPickerTest
             ModesUiKit.Settle(window);
             shown.AddRange(window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("stageOption"))
                 .Select(b => (StageOption)b.DataContext!));
-            HelpButtonTest.Snap(window, "EXTRA-UI-SMALL-U2.png");
+            if (snap is not null)
+            {
+                HelpButtonTest.Snap(window, snap);
+            }
             window.View.Focus();
             window.KeyPress(press, RawInputModifiers.None, physical, text);
             window.Close();
@@ -106,9 +109,10 @@ public sealed class ExtraUiSmallLinuxPickerTest
         var (f, notes, flow, _) = LinuxFlow(settings, Key.Escape, PhysicalKey.Escape, "");
         using (f)
         {
-            Assert.Equal("stage-unavailable", await flow.RunAsync("instruct"));
+            // Wie Windows (EXTRA-CLI-IMPORT): ohne Freischaltung „mode-locked“ mit dem Sperr-Hinweis.
+            Assert.Equal("mode-locked", await flow.RunAsync("instruct"));
             Assert.False(f.Controller.IsRecording);
-            Assert.Equal(Loc.Instance["Selection_StageUnavailable"], notes[^1]);
+            Assert.Equal(Loc.Instance["Nav_ModesLockedHint"], notes[^1]);
         }
     }
 }

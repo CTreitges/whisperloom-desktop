@@ -136,8 +136,10 @@ public sealed class ExtraCliImportUnlockPathsTest : IDisposable
     [InlineData("INSTRUCT", false)]
     [InlineData("instruct", true)]
     [InlineData("instruction", true)]
-    public async Task Linux_cli_never_rewrites_by_instruction(string stage, bool promptEnabled)
+    public async Task Linux_cli_rewrites_by_instruction_only_with_unlock(string stage, bool promptEnabled)
     {
+        // Angepasst in EXTRA-UI-SMALL (Nacharbeit Runde 1): unter Linux gilt der Vertrag wie unter Windows — freigeschaltet wie
+        // „Prompt“ startet die Aufnahme der Anweisung (#79, U2), ohne Freischaltung „mode-locked“ und nichts ans Modell.
         var host = Host(promptEnabled);
         var flow = new LinuxSelectionFlow(host.Controller, new PrimarySelection(new XclipRunner(), _ => null),
             _ => throw new InvalidOperationException("kein Wähler bei --stage"), _ => { });
@@ -145,7 +147,8 @@ public sealed class ExtraCliImportUnlockPathsTest : IDisposable
 
         var response = await RunCliAsync(host, stage);
 
-        Assert.Equal(("stage-unavailable", false), (response.Message, response.Ok));
+        Assert.Equal(promptEnabled ? ("instruction", true) : ("mode-locked", false), (response.Message, response.Ok));
+        Assert.Equal(promptEnabled, _recorder.Running);
         Assert.Empty(_rewriter.Calls);
         Assert.Equal("", _rig.Keys.Target);
         Assert.Equal(0, _pipeline.Runs);
