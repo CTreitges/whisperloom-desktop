@@ -103,6 +103,14 @@ public static class EnrollInput
         return (text, null);
     }
 
+    /// <summary>
+    /// Geht die Adresse unverschlüsselt über das Netz (FOLGE-PRIVACY-HINTS P1)? <c>http://</c> zu einem anderen Rechner; Loopback
+    /// (localhost, 127.x, ::1) verlässt den PC nicht und zählt nicht (gleiche Ausnahme wie <c>NetworkAvailability.For</c>).
+    /// Nur für den Hinweis, die Prüfung bleibt <see cref="NormalizeServer"/>.
+    /// </summary>
+    public static bool IsUnencrypted(string? input) =>
+        Uri.TryCreate((input ?? "").Trim(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttp && !uri.IsLoopback;
+
     /// <summary>Gerätename fürs Portal: Rechnername, höchstens 64 Zeichen.</summary>
     public static string DefaultDeviceName() =>
         Environment.MachineName is { Length: > 0 } name ? (name.Length <= 64 ? name : name[..64]) : "WhisperLoom";

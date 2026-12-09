@@ -1217,5 +1217,6 @@
   "Fix_SyncUnlockEnabled": "Achtung: Dieser Import schaltet ‚Nach Anweisung‘ frei.",
   "Extra_Short_WhereLinux": "Linux: Lege in deiner Desktop-Umgebung ein Kürzel auf den Befehl. Den vollständigen Befehl zum Kopieren zeigt Einstellungen › Diktat.",
   "Extra_Selection_SpeakInstruction": "Sprich jetzt die Anweisung und drück dann dein Kürzel für „Diktat“ erneut. Das Ergebnis kommt in die Zwischenablage.",
-  "Extra_VersionList_HelpName": "Hilfe zu Updates (F1)"
+  "Extra_VersionList_HelpName": "Hilfe zu Updates (F1)",
+  "Folge_Company_HttpWarning": "Unverschlüsselt (http://): Firmencode, Firmen-Einstellungen samt Keys und Diktate über den Firmen-Server sind im Netz mitlesbar. Nur im eigenen Netz oder per VPN nutzen – besser die https://-Adresse von der IT."
 }

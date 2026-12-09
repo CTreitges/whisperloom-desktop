@@ -42,9 +42,14 @@ public sealed partial class CompanyJoinViewModel : ObservableObject
     /// <summary>Gerät ist freigegeben und die Firmen-Konfiguration angewandt.</summary>
     public event Action? Approved;
 
-    [ObservableProperty] private string _server = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ServerIsUnencrypted))]
+    private string _server = "";
 
     [ObservableProperty] private string _code = "";
+
+    /// <summary>Warnung unter „Server-Adresse“: <c>http://</c> zu einem anderen Rechner (FOLGE-PRIVACY-HINTS P1); nur Hinweis, keine Sperre.</summary>
+    public bool ServerIsUnencrypted => EnrollInput.IsUnencrypted(Server);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowInput), nameof(IsWaiting), nameof(IsApproved), nameof(IsBusy))]

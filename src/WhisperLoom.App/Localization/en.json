@@ -1217,5 +1217,6 @@
   "Fix_SyncUnlockEnabled": "Warning: This import unlocks ‘By instruction’.",
   "Extra_Short_WhereLinux": "Linux: assign a shortcut to the command in your desktop environment. Settings › Dictation shows the full command to copy.",
   "Extra_Selection_SpeakInstruction": "Speak the instruction now, then press your “dictation” shortcut again. The result goes to the clipboard.",
-  "Extra_VersionList_HelpName": "Help on updates (F1)"
+  "Extra_VersionList_HelpName": "Help on updates (F1)",
+  "Folge_Company_HttpWarning": "Unencrypted (http://): the company code, company settings including keys and dictations sent via the company server can be read on the network. Only use it on your own network or over a VPN – better ask IT for the https:// address."
 }
