@@ -62,16 +62,20 @@
         </StackPanel>
 
         <!-- TS-WKLEIN (Christof 05.11.: „?“ schlecht sichtbar): Hilfe als erster Eintrag der Seitenleiste, mit Text; öffnet den Abschnitt der Seite. -->
-        <Button x:Name="HelpNavButton" DockPanel.Dock="Top" Classes="sideNav" Click="OnHelpNav"
-                AutomationProperties.Name="{Binding [Help_SidebarEntry], Source={x:Static l:Loc.Instance}}"
-                ToolTip.Tip="{Binding [Help_PageButton_Tip], Source={x:Static l:Loc.Instance}}">
-          <Border Classes="sideItem">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Loom.Space.3}">
-              <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" Width="20" Height="20" VerticalAlignment="Top" />
-              <TextBlock Grid.Column="1" Text="{Binding [Help_SidebarEntry], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" TextWrapping="Wrap" />
-            </Grid>
-          </Border>
-        </Button>
+        <!-- WD-HELP (R-2): sichtbar eine Aktion (Knopf mit Rahmen), kein Seiteneintrag mit Auswahl-Zustand; daneben der Platz für
+             „Tour ansehen“, den WD-TOUR füllt (bis dahin leer und unsichtbar). -->
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="12,0,12,0">
+          <Button x:Name="HelpNavButton" Classes="secondary" Click="OnHelpNav" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                  AutomationProperties.Name="{Binding [Help_SidebarEntry], Source={x:Static l:Loc.Instance}}"
+                  ToolTip.Tip="{Binding [Help_PageButton_Tip], Source={x:Static l:Loc.Instance}}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+              <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" Width="20" Height="20" VerticalAlignment="Center" Foreground="{DynamicResource Loom.Accent}" />
+              <TextBlock Text="{Binding [Help_SidebarEntry], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </StackPanel>
+          </Button>
+          <ContentControl x:Name="TourNavSlot" Grid.Column="1" Margin="8,0,0,0"
+                          IsVisible="{Binding $self.Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Grid>
         <Border DockPanel.Dock="Top" Classes="accountGap" Margin="12,8,12,8" />
 
         <ListBox x:Name="PageList" Classes="sidebar" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}"

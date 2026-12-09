@@ -41,7 +41,7 @@ public sealed class HelpWindowTest
         var window = Open();
         Assert.True(window.Help!.SelectedSection!.IsOverview);
         // UX-3: sieben Aufgaben als ganze Sätze mit dem Abschnitt dahinter statt Kacheln aller Abschnitte.
-        Assert.Equal(HelpCatalog.Tasks, window.Help.Overview.Tasks.Select(t => t.Section.Id));
+        Assert.Equal(HelpCatalog.Tasks.Select(t => t.Topic), window.Help.Overview.Tasks.Select(t => t.Section.Id));
         Assert.All(window.Help.Overview.Tasks, t => Assert.False(t.Text.StartsWith('!')));
         var tasks = Named<ItemsControl>(window, "TaskList").GetVisualDescendants().OfType<Button>().ToList();
         Assert.Equal(HelpCatalog.Tasks.Count, tasks.Count);
@@ -109,7 +109,7 @@ public sealed class HelpWindowTest
         var window = Open();
         window.Help!.SearchText = "Firmencode Freigabe";
         Assert.Contains(window.Help.Results, r => r.Section.Id == "company");
-        Assert.DoesNotContain(window.Help.Results, r => r.Section.Id == "stages");
+        Assert.DoesNotContain(window.Help.Results, r => r.Section.Id == "modes");
         window.Help.SearchText = "xyzzy-gibt-es-nicht";
         Assert.Empty(window.Help.Results);
         Assert.True(Named<TextBlock>(window, "NoResults").IsEffectivelyVisible);

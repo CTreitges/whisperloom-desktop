@@ -18,9 +18,9 @@ public sealed record HelpLegend(int Number, string Text);
 public sealed record HelpShotView(HelpShot Shot, string Caption, IReadOnlyList<HelpLegend> Legend);
 
 /// <summary>Aufgabe der Übersicht: Satz der aktuellen Sprache und der Abschnitt dahinter.</summary>
-public sealed record HelpTaskView(HelpSectionViewModel Section)
+public sealed record HelpTaskView(HelpTask Task, HelpSectionViewModel Section)
 {
-    public string Text => Loc.Instance["Help_Task_" + Section.Id];
+    public string Text => Loc.Instance[Task.TextKey];
 
     public string SectionTitle => Section.Title;
 }
@@ -56,9 +56,19 @@ public sealed partial class HelpSectionViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string? _groupTitle;
 
     /// <summary>Nur in der Übersicht: Aufgaben „Was willst du tun?“ mit dem Abschnitt dahinter.</summary>
-    public IReadOnlyList<HelpTaskView> Tasks => [.. TaskSections.Select(s => new HelpTaskView(s))];
+    public IReadOnlyList<HelpTaskView> Tasks => [.. TaskList.Select(t => new HelpTaskView(t.Task, t.Section))];
 
-    internal IReadOnlyList<HelpSectionViewModel> TaskSections { get; set; } = [];
+    internal IReadOnlyList<(HelpTask Task, HelpSectionViewModel Section)> TaskList { get; set; } = [];
+
+    /// <summary>Nur in der Übersicht: Karte „Kurz erklärt“ mit den eingestellten Tastenkürzeln (WD-HELP, R-9).</summary>
+    public IReadOnlyList<HelpShortcutView> Shortcuts => [.. ShortcutRows];
+
+    internal IReadOnlyList<HelpShortcutView> ShortcutRows { get; set; } = [];
+
+    /// <summary>Ziel von „Einstellung öffnen“ (WD-HELP, R-10); null = Abschnitt ohne Knopf.</summary>
+    public HelpSetting? Setting => HelpCatalog.SettingFor(Topic?.Id);
+
+    public bool HasSetting => Setting is not null;
 
     public Geometry? IconGeometry { get; }
 

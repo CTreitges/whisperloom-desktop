@@ -114,6 +114,16 @@
               <TextBlock Text="{Binding [Stage_Settings], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
+          <!-- WD-HELP (R-1): „Hilfe“ neben „Einstellungen“, an derselben Stelle wie in den anderen Fenstern; Ziel der Tour (T-10). -->
+          <Button x:Name="HelpButton" Classes="secondary" Click="OnHelp" VerticalAlignment="Center"
+                  AutomationProperties.Name="{Binding [Help_Button], Source={x:Static l:Loc.Instance}}"
+                  AutomationProperties.HelpText="{Binding [Help_StageButton_Tip], Source={x:Static l:Loc.Instance}}"
+                  ToolTip.Tip="{Binding [Help_StageButton_Tip], Source={x:Static l:Loc.Instance}}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+              <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" VerticalAlignment="Center" Foreground="{DynamicResource Loom.Accent}" />
+              <TextBlock Text="{Binding [Help_Button], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
           <!-- WD-MODES-UI (R-27): der Chip öffnet denselben Modus-Wähler wie im Overlay, statt still weiterzuschalten. -->
           <Button x:Name="StageButton" Classes="text" Command="{Binding ToggleStagePickerCommand}" VerticalAlignment="Center"
                   AutomationProperties.Name="{Binding StageChipText}" AutomationProperties.HelpText="{Binding [Modes_ChipHelp], Source={x:Static l:Loc.Instance}}"

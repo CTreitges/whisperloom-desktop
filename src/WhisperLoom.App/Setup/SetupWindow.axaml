@@ -117,9 +117,13 @@
           <TextBlock x:Name="StepTitle" Text="{Binding Title}" FontSize="{DynamicResource Loom.Font.PageTitle}" FontWeight="SemiBold"
                      Foreground="{DynamicResource Loom.Text}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
         </StackPanel>
-        <Button x:Name="HelpButton" Grid.Column="1" Classes="icon" CornerRadius="16" Margin="12,0,0,0" VerticalAlignment="Top" Click="OnHelp"
+        <!-- WD-HELP (Hilfe-Konzept 1): Symbol und das Wort „Hilfe“ wie in Einstellungen, Verlauf und Bühne. -->
+        <Button x:Name="HelpButton" Grid.Column="1" Classes="secondary" Margin="12,0,0,0" VerticalAlignment="Top" Click="OnHelp"
                 ToolTip.Tip="{Binding HelpName}" AutomationProperties.Name="{Binding HelpName}">
-          <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" Width="20" Height="20" />
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Loom.Space.2}">
+            <ds:LoomIcon Data="{DynamicResource Loom.Icon.Help}" Width="20" Height="20" VerticalAlignment="Center" Foreground="{DynamicResource Loom.Accent}" />
+            <TextBlock Text="{Binding [Help_Button], Source={x:Static l:Loc.Instance}}" VerticalAlignment="Center" />
+          </StackPanel>
         </Button>
       </Grid>
 
