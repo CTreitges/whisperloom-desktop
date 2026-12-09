@@ -809,7 +809,7 @@
   "Download_Progress": "{0} von {1} MB",
   "Download_Eta": "{0} · noch etwa {1} Min.",
   "Download_EtaUnderMinute": "{0} · noch weniger als 1 Min.",
-  "Stage_off_Desc": "Rohtext, so wie erkannt",
+  "Stage_off_Desc": "Keine KI, nur die Bereinigung",
   "Stage_polish_Desc": "Korrigiert Zeichensetzung und Tippfehler, behält deine Worte (Bereinigung unten)",
   "Stage_beautify_Desc": "Formuliert flüssig und setzt Absätze",
   "Stage_summarize_Desc": "Kurzfassung als Liste oder Text",

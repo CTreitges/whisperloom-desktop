@@ -809,7 +809,7 @@
   "Download_Progress": "{0} of {1} MB",
   "Download_Eta": "{0} · about {1} min left",
   "Download_EtaUnderMinute": "{0} · less than 1 min left",
-  "Stage_off_Desc": "Raw text, as recognised",
+  "Stage_off_Desc": "No AI, cleanup only",
   "Stage_polish_Desc": "Fixes punctuation and typos, keeps your words (cleanup below)",
   "Stage_beautify_Desc": "Rephrases fluently and adds paragraphs",
   "Stage_summarize_Desc": "Short version as a list or text",
