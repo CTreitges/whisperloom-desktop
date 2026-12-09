@@ -82,6 +82,7 @@ public static class SyncImport
         // Textverbesserung, ohne Key, aber mit Diktattext). „local“ liest die App ohne Rücksicht auf Groß-/Kleinschreibung.
         var settings = (JsonObject)file.Settings.DeepClone();
         (settings["stt"] as JsonObject)?.Remove("vocabularyFile");
+        DeviceLocal.Strip(settings); // X-10: der lokale Wert bleibt
         // W2: eigene Whisper-Dateien und lokale Server sind gerätebezogen (Pfad bzw. Ziel für Diktattext).
         (settings["offline"] as JsonObject)?.Remove("customModels");
         if (settings[LocalSection] is JsonObject local)
@@ -239,6 +240,7 @@ public static class SyncExport
         tree.Remove(SyncDocument.PolicySection);
         (tree["stt"] as JsonObject)?.Remove("vocabularyFile");
         SyncImport.RemoveIgnoringCase(tree, ManagedPaths.ManagementSection);
+        DeviceLocal.Strip(tree); // X-10: gilt nur für dieses Gerät
         (tree["offline"] as JsonObject)?.Remove("customModels");
         foreach (var local in tree.Where(p => p.Key.Equals("local", StringComparison.OrdinalIgnoreCase)).Select(p => p.Value).OfType<JsonObject>())
         {
