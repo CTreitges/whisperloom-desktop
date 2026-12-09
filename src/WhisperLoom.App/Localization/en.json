@@ -1078,7 +1078,7 @@
   "Modes_Preview": "Bar: {0}",
   "Modes_LockedEntry": "{0} – locked",
   "Modes_LockedHint": "Locked: “Prompt”, “By instruction” and custom modes are off. Turn them on under Modes › “Offer the ‘Prompt’ mode”.",
-  "Modes_GoToText": "Go to “Text”",
+  "Modes_GoToText": "Go to “Modes”",
   "Modes_Own": "Custom",
   "Modes_OwnActive": "Custom: {0}",
   "Modes_CustomChoice": "{0} (custom mode)",

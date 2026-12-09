@@ -214,9 +214,28 @@ public static class SyncImport
             return [];
         }
         merged.Refine.CustomActive = "";
-        var text = $"Eigener Modus „{id}“ ist nicht vorhanden; es gilt kein eigener Modus.";
+        var shown = ShownId(id);
+        var text = $"Eigener Modus „{shown}“ ist nicht vorhanden; es gilt kein eigener Modus.";
         warnings.Add(text);
-        return [new CustomModeWarning(CustomModeWarningKind.ActiveMissing, id, text)];
+        return [new CustomModeWarning(CustomModeWarningKind.ActiveMissing, shown, text)];
+    }
+
+    /// <summary>Höchstlänge einer fremden ID in der Import-Vorschau (Runde 2, Detail).</summary>
+    internal const int ShownIdMax = 64;
+
+    /// <summary>
+    /// Die ID stammt aus der fremden Datei: ohne Steuerzeichen (Zeilenumbrüche, Escape-Folgen) und höchstens
+    /// <see cref="ShownIdMax"/> Zeichen, danach „…“ — so bringt eine Datei keinen beliebig langen Text in die Vorschau.
+    /// </summary>
+    internal static string ShownId(string id)
+    {
+        var clean = new string([.. id.Where(c => !char.IsControl(c))]);
+        if (clean.Length <= ShownIdMax)
+        {
+            return clean;
+        }
+        var cut = char.IsHighSurrogate(clean[ShownIdMax - 1]) ? ShownIdMax - 1 : ShownIdMax;
+        return clean[..cut] + "…";
     }
 
     /// <summary>Geänderte Blätter (ohne den Abschnitt <c>android</c>), sortiert nach Pfad.</summary>

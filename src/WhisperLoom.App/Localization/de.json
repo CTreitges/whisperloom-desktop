@@ -1078,7 +1078,7 @@
   "Modes_Preview": "Leiste: {0}",
   "Modes_LockedEntry": "{0} – gesperrt",
   "Modes_LockedHint": "Gesperrt: „Prompt“, „Nach Anweisung“ und eigene Modi sind aus. Einschalten unter Modi › „Modus „Prompt“ anbieten“.",
-  "Modes_GoToText": "Zu „Text“",
+  "Modes_GoToText": "Zu „Modi“",
   "Modes_Own": "Eigene",
   "Modes_OwnActive": "Eigene: {0}",
   "Modes_CustomChoice": "{0} (eigener Modus)",

@@ -1,6 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using WhisperLoom.App.Design;
+using WhisperLoom.App.Localization;
 using WhisperLoom.App.Tests.ModesUi;
 using WhisperLoom.App.Tests.Settings;
 using WhisperLoom.App.ViewModels;
@@ -77,5 +80,37 @@ public sealed class ReviewFixRunde2Test
         Assert.Equal("note", saved.CustomActive);
         Assert.Equal("note", Shown(window));
         window.Close();
+    }
+
+    /// <summary>Detail: Die fremde ID aus der Datei kommt gekürzt (64 Zeichen + „…“) und ohne Steuerzeichen in die Vorschau.</summary>
+    [AvaloniaFact]
+    public async Task Detail_import_warning_shortens_a_foreign_id_and_drops_control_characters()
+    {
+        using var f = new ControllerFixture(ReviewFixGesamtTest.TwoModes(active: "mail"));
+        var window = ReviewFixGesamtTest.OpenSettings(f, "system");
+        var tail = new string('a', 200);
+
+        await window.Settings!.Sync.Preview("{\"refine\":{\"customActive\":\"x\\n\\u001b[31m\\u0007" + tail + "\"}}");
+        Dispatcher.UIThread.RunJobs();
+        var status = window.GetVisualDescendants().OfType<HintRow>().Single(h => h.Name == "SyncStatus").Text!;
+
+        Assert.Contains(Loc.Instance.Format("Fix_SyncModeActiveMissing", "x[31m" + tail[..59] + "…"), status, StringComparison.Ordinal);
+        Assert.DoesNotContain('\u001b', status);
+        Assert.DoesNotContain('\u0007', status);
+        Assert.DoesNotContain(tail[..60], status, StringComparison.Ordinal);
+        window.Close();
+    }
+
+    /// <summary>Detail: Die Aufrufübersicht (<c>--help</c>) sagt „&lt;modus&gt;“ statt „&lt;stufe&gt;“.</summary>
+    [Fact]
+    public void Detail_cli_usage_says_mode()
+    {
+        using var output = new StringWriter();
+        Assert.Equal(0, Program.RunUsage(output));
+
+        var usage = output.ToString();
+        Assert.Contains("reprocess <modus> [<id>]", usage, StringComparison.Ordinal);
+        Assert.Contains("process-selection [--stage <modus>]", usage, StringComparison.Ordinal);
+        Assert.DoesNotContain("stufe", usage, StringComparison.OrdinalIgnoreCase);
     }
 }
