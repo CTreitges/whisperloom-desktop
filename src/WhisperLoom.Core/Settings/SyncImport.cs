@@ -188,7 +188,7 @@ public static class SyncImport
             return new ImportPreview(null, [], [$"Falscher Typ bei {e.Path ?? "?"}"], warnings);
         }
         policy.Enforce(merged);
-        var missing = DropMissingActive(merged, warnings);
+        var missing = ImportCustomModes.BringsActive(file.Settings) ? [] : DropMissingActive(merged, current, warnings);
         var errors = new List<string>(SyncValidator.Validate(merged));
         errors.AddRange(policy.Violations(merged));
 
@@ -202,11 +202,13 @@ public static class SyncImport
     }
 
     /// <summary>
-    /// G1 (WD-FIXES): Ein <c>refine.customActive</c> ohne passenden Modus (alte Export-Datei, Firmenvorgabe mit eigenen
-    /// Modi bei lokal aktivem eigenem Modus, Import ohne <c>customActive</c>) heißt „kein eigener Modus aktiv“ — mit
-    /// Warnung, statt die ganze Datei abzulehnen. Gilt für Import und Provisioning (beide über <see cref="Merge"/>).
+    /// Vertrag Nachtrag V6 (G1, WD-FIXES): Entfernt eine Datei ohne eigenes <c>refine.customActive</c> den bisher aktiven
+    /// eigenen Modus (Firmenvorgabe mit eigenen Modi, Sync), gilt „kein eigener Modus“ — mit Warnung, die den Namen des
+    /// entfernten Modus nennt, statt die ganze Datei abzulehnen. Bringt die Datei selbst ein <c>customActive</c> auf eine
+    /// fehlende ID mit, ruft <see cref="Merge"/> dies nicht auf: der Validator lehnt die Datei ab. Gilt für Import und
+    /// Provisioning (beide über <see cref="Merge"/>).
     /// </summary>
-    private static List<CustomModeWarning> DropMissingActive(WhisperLoomSettings merged, List<string> warnings)
+    private static List<CustomModeWarning> DropMissingActive(WhisperLoomSettings merged, WhisperLoomSettings current, List<string> warnings)
     {
         var id = merged.Refine.CustomActive;
         if (id.Length == 0 || CustomModeRules.Find(merged.Refine, id) is not null)
@@ -214,7 +216,8 @@ public static class SyncImport
             return [];
         }
         merged.Refine.CustomActive = "";
-        var shown = ShownId(id);
+        var removed = CustomModeRules.Find(current.Refine, id);
+        var shown = ShownId(removed is { Name: var name } && name.Trim().Length > 0 ? name.Trim() : id);
         var text = $"Eigener Modus „{shown}“ ist nicht vorhanden; es gilt kein eigener Modus.";
         warnings.Add(text);
         return [new CustomModeWarning(CustomModeWarningKind.ActiveMissing, shown, text)];
