@@ -197,14 +197,12 @@ public sealed partial class SettingsViewModel
         }
         // Nur bei geänderter Oberflächensprache umschalten: sonst setzte jeder Sofort-Commit „Wie System“ neu auf die OS-Sprache.
         var uiLanguage = SettingsStore.Desktop(result).UiLanguage;
-        if (uiLanguage != SettingsStore.Desktop(_controller.Settings).UiLanguage)
-        {
-            Loc.Instance.SetLanguage(uiLanguage);
-        }
+        var uiLanguageChanged = uiLanguage != SettingsStore.Desktop(_controller.Settings).UiLanguage;
+        string status;
         try
         {
             await _controller.ApplySettingsAsync(result);
-            SaveStatus = Loc.Instance["Settings_Saved"];
+            status = "Settings_Saved";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -215,8 +213,15 @@ public sealed partial class SettingsViewModel
                 SaveStatus = Loc.Instance["Settings.SaveFailed"];
                 return false;
             }
-            SaveStatus = Loc.Instance["Settings_HistoryClearError"];
+            status = "Settings_HistoryClearError";
         }
+        // FOLGE-SYNC-ERRORS: Sprache erst umschalten, wenn der neue Stand gilt (gescheitertes Schreiben lässt sie stehen).
+        // Nur bei geänderter Oberflächensprache: sonst setzte jeder Sofort-Commit „Wie System“ neu auf die OS-Sprache.
+        if (uiLanguageChanged)
+        {
+            Loc.Instance.SetLanguage(uiLanguage);
+        }
+        SaveStatus = Loc.Instance[status];
         return true;
     }
 
