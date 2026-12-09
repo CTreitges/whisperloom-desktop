@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using WhisperLoom.App.Audio;
 using WhisperLoom.App.Output;
 using WhisperLoom.App.Services;
@@ -124,5 +125,31 @@ internal sealed class ControllerFixture : IDisposable
 
     public string LogText => File.Exists(Log.FilePath) ? File.ReadAllText(Log.FilePath) : "";
 
-    public void Dispose() => Directory.Delete(DataDir, recursive: true);
+    /// <summary>
+    /// Löscht den Datenordner erst, wenn alle bis jetzt gestellten Verlaufszugriffe fertig sind (EXTRA-FLAKE): Das Tray liest
+    /// nach jedem Diktat ohne Warten neu (<c>TrayMenu</c>, <c>HistoryChanged</c>) und hielt beim Löschen evtl. noch eine
+    /// <c>&lt;id&gt;.json</c> offen (<see cref="IOException"/>). Der Speicher arbeitet Zugriffe der Reihe nach unter seiner
+    /// Sperre ab; ein Zugriff ohne Datei dahinter ist darum die Schranke.
+    /// </summary>
+    public void Dispose()
+    {
+        WaitPumping(History.GetAsync("-", CancellationToken.None));
+        Directory.Delete(DataDir, recursive: true);
+    }
+
+    /// <summary>Wartet höchstens 10 s; auf dem UI-Thread (AvaloniaFact) laufen dabei dessen Aufträge, sonst stünde der Leser.</summary>
+    private static void WaitPumping(Task task)
+    {
+        if (SynchronizationContext.Current is not AvaloniaSynchronizationContext)
+        {
+            task.Wait(TimeSpan.FromSeconds(10));
+            return;
+        }
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (!task.IsCompleted && DateTime.UtcNow < deadline)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(1);
+        }
+    }
 }
