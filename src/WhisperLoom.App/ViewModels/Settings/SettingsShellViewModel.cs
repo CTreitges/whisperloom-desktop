@@ -270,7 +270,8 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
                 continue;
             }
             var title = loc[entry.TitleKey];
-            var location = $"{loc["Page_" + entry.Page]} › {loc[entry.GroupKey]}";
+            // Seitenname wie in der Seitenleiste: Seiten mit eigenem Titelschlüssel (Modi) haben keinen „Page_<id>“.
+            var location = $"{Page(entry.Page).Title} › {loc[entry.GroupKey]}";
             var haystack = string.Join(' ', title, entry.DescriptionKey is { } d ? loc[d] : "", location, entry.Path);
             if (words.All(w => haystack.Contains(w, StringComparison.CurrentCultureIgnoreCase)))
             {
