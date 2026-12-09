@@ -137,9 +137,16 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
                 await controller.ApplySettingsAsync(settings);
                 Status = Loc.Instance["Sync_Applied"];
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                Status = Loc.Instance["Settings_HistoryClearError"];
+                // FOLGE-SYNC-ERRORS (wie SettingsViewModel.ApplyAsync): Hat die App den Stand nicht übernommen, scheiterte schon das
+                // Schreiben der Datei und nichts wurde importiert; sonst scheiterte erst das Löschen des Verlaufs.
+                // Review 1: Umgelenkte Keys sind zu diesem Zeitpunkt schon gelöscht (Reihenfolge oben bleibt: ein Key geht nie an
+                // ein neues Ziel); dann sagt die Meldung das, statt „nichts geändert“ zu behaupten.
+                Status = ReferenceEquals(controller.Settings, settings) ? Loc.Instance["Settings_HistoryClearError"]
+                    : preview.DroppedKeys.Count > 0
+                        ? Loc.Instance.Format("Folge_SyncSaveFailedKeysDropped", string.Join(", ", preview.DroppedKeys.Select(d => d.Name)))
+                        : Loc.Instance["Folge_SyncSaveFailed"];
             }
         }
         catch (IOException)

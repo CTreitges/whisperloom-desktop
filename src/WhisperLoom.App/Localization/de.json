@@ -1219,5 +1219,7 @@
   "Fix_SyncUnlockEnabled": "Achtung: Dieser Import schaltet ‚Nach Anweisung‘ frei.",
   "Extra_Short_WhereLinux": "Linux: Lege in deiner Desktop-Umgebung ein Kürzel auf den Befehl. Den vollständigen Befehl zum Kopieren zeigt Einstellungen › Diktat.",
   "Extra_Selection_SpeakInstruction": "Sprich jetzt die Anweisung und drück dann dein Kürzel für „Diktat“ erneut. Das Ergebnis kommt in die Zwischenablage.",
-  "Extra_VersionList_HelpName": "Hilfe zu Updates (F1)"
+  "Extra_VersionList_HelpName": "Hilfe zu Updates (F1)",
+  "Folge_SyncSaveFailed": "Nicht importiert: Die Einstellungsdatei ließ sich nicht schreiben. Es wurde nichts geändert. Prüfe, ob der Datenordner beschreibbar ist, und importiere die Datei erneut.",
+  "Folge_SyncSaveFailedKeysDropped": "Nicht importiert: Die Einstellungsdatei ließ sich nicht schreiben. Die Einstellungen sind unverändert, aber diese Keys sind schon gelöscht: {0}. Prüfe, ob der Datenordner beschreibbar ist, und importiere die Datei erneut. Gib die Keys danach unter „Verbindungen“ neu ein, wenn du dem Ziel vertraust."
 }
