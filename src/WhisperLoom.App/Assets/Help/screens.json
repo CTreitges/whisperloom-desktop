@@ -16,15 +16,15 @@
     { "name": "privacy", "section": "privacy", "scene": "settings:privacy", "markers": ["path:history.enabled", "path:history.size", "name:SecretStoreKindText"], "height": 520 },
     { "name": "trouble", "section": "trouble", "scene": "stage:error", "markers": ["text:Error_Network"] },
     { "name": "managed", "section": "it", "scene": "settings:recognition:managed", "markers": ["name:PART_Managed", "path:stt.model"] },
-    { "name": "tour-tray", "section": "tour", "scene": "setup:done", "markers": ["name:TaskbarSketch", "name:DoneGuideClicks"] },
+    { "name": "tour-tray", "section": "tour", "scene": "setup:done", "markers": ["name:TaskbarSketch", "name:DoneGuideClicks@pad"] },
     { "name": "tour-hold", "section": "tour", "scene": "settings:dictation", "markers": ["path:desktop.hotkeyHold"], "height": 400 },
     { "name": "tour-toggle", "section": "tour", "scene": "overlay", "markers": ["name:SendButton@top", "name:DiscardButton@top"] },
-    { "name": "tour-modes", "section": "tour", "scene": "overlay:stages", "markers": ["name:StageButton@top", "name:StagePickerView"] },
-    { "name": "tour-instruct", "section": "tour", "scene": "overlay:stages", "markers": ["text:Stage_instruct"] },
-    { "name": "tour-prompt", "section": "tour", "scene": "settings:modes", "markers": ["path:refine.promptEnabled"], "height": 400, "scrollTo": "name:PreviewText" },
+    { "name": "tour-modes", "section": "tour", "scene": "overlay:stages", "markers": ["name:StageButton", "name:StagePickerView"] },
+    { "name": "tour-instruct", "section": "tour", "scene": "overlay:stages", "markers": ["text:Stage_instruct@pad"] },
+    { "name": "tour-prompt", "section": "tour", "scene": "settings:modes", "markers": ["path:refine.promptEnabled"], "height": 400, "scrollTo": "name:ResetSlotsButton" },
     { "name": "tour-slots", "section": "tour", "scene": "settings:modes:unlocked", "markers": ["path:refine.slots", "name:ResetSlotsButton"], "height": 400, "scrollTo": "text:Modes_SlotsGroup" },
     { "name": "tour-custom", "section": "tour", "scene": "settings:modes:custom", "markers": ["path:refine.customModes", "name:AddModeButton"], "height": 400, "scrollTo": "text:Modes_CustomGroup" },
-    { "name": "tour-selection", "section": "tour", "scene": "picker", "markers": ["name:Selected", "name:Picker"] },
-    { "name": "tour-help", "section": "tour", "scene": "stage", "markers": ["name:HelpButton@top", "name:SettingsButton@top"] }
+    { "name": "tour-selection", "section": "tour", "scene": "picker", "markers": ["name:Selected@pad", "name:Picker"] },
+    { "name": "tour-help", "section": "tour", "scene": "stage:app", "markers": ["name:SettingsButton@top", "name:HelpButton@top"] }
   ]
 }

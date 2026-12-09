@@ -12,6 +12,9 @@ namespace WhisperLoom.App.Views.Tour;
 /// </summary>
 public sealed class TourHost(DictationController controller)
 {
+    /// <summary>In diesem Lauf wurde die Tour schon einmal geschlossen (also gesehen), unabhängig vom gespeicherten Stand.</summary>
+    private bool _closedThisRun;
+
     public TourWindow? Window { get; private set; }
 
     /// <summary>Zuletzt gesehene Tour-Version; 0 = nie (auch Einstellungen einer älteren App-Version ohne das Feld).</summary>
@@ -25,6 +28,7 @@ public sealed class TourHost(DictationController controller)
             window.Closed += async (_, _) =>
             {
                 Window = null;
+                _closedThisRun = true;
                 await MarkSeenAsync();
             };
             Window = window;
@@ -43,9 +47,15 @@ public sealed class TourHost(DictationController controller)
         {
             return;
         }
-        setup.Closed += (_, _) =>
+        setup.Closed += async (_, _) =>
         {
-            if (state.Done && SeenVersion < TourCatalog.Version)
+            if (_closedThisRun)
+            {
+                // „Fertig“ und „Später fortsetzen“ speichern die ganze Kopie der Einrichtung (SettingsViewModel.Save) und
+                // überschreiben damit den Tour-Stand von eben: wieder eintragen statt die Tour ein zweites Mal zu zeigen.
+                await MarkSeenAsync();
+            }
+            else if (state.Done && SeenVersion < TourCatalog.Version)
             {
                 Open();
             }

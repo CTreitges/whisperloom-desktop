@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -57,7 +58,7 @@ public sealed class TourScreensTest
                     using var image = new Bitmap(file);
                     var size = image.PixelSize;
                     // Breite wie die Hilfe-Bilder; die Tour zeigt sie höchstens 400 px hoch, also nicht beliebig lang.
-                    Assert.InRange(size.Width, 300, 900);
+                    Assert.InRange(size.Width, 300, 1000);
                     Assert.InRange(size.Height, 100, 520);
                     Assert.Equal(shot.Markers.Count, rects.Count);
                     for (var i = 0; i < rects.Count; i++)
@@ -66,9 +67,9 @@ public sealed class TourScreensTest
                         Assert.True(rect.Width >= 16 && rect.Height >= 12, $"{shot.Name} {shot.Markers[i]}: {rect}");
                         Assert.True(rect.X >= 0 && rect.Y >= 0 && rect.Right <= size.Width + 1 && rect.Bottom <= size.Height + 1,
                             $"{shot.Name} {shot.Markers[i]}: {rect} außerhalb von {size}");
-                        // Der Rahmen (2,5 px breit, 1,5 px nach innen) läuft über die Mitte der unteren Kante des Ziels;
+                        // Der Rahmen (2,5 px breit, knapp innen bzw. mit „@pad“ außen) läuft über die Mitte seiner unteren Kante;
                         // die Ziffer sitzt links bzw. oben und verdeckt diese Stelle nie.
-                        var frame = rect.Deflate(1.5).Intersect(new Rect(0, 0, size.Width, size.Height).Deflate(2));
+                        var frame = HelpShotRenderer.Frame(rect, shot.Markers[i], new Size(size.Width, size.Height));
                         var pixel = PixelAt(file, (int)(frame.X + frame.Width / 2), (int)Math.Ceiling(frame.Bottom - 1.25));
                         Assert.True(Near(pixel, accent), $"{shot.Name} {shot.Markers[i]}: kein Rahmen bei {frame} (Pixel {pixel}, Akzent {accent})");
                     }

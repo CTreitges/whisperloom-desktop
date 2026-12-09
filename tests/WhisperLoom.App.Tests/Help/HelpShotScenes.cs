@@ -45,7 +45,7 @@ internal static class HelpShotScenes
             "settings" => await SettingsAsync(parts[1], parts.Length > 2 ? parts[2] : null, lang, theme, shot.Height > 0 ? shot.Height : 640, shot.ScrollTo),
             "setup" => parts.Length > 1 && parts[1] == "done" ? await SetupDoneAsync(theme) : Setup(theme),
             "overlay" => Overlay(theme, picker: parts.Length > 1 && parts[1] == "stages"),
-            "stage" => await StageAsync(lang, theme, parts.Length > 1 && parts[1] == "error"),
+            "stage" => await StageAsync(lang, theme, parts.Length > 1 && parts[1] == "error", app: parts.Length > 1 && parts[1] == "app"),
             "picker" => Picker(theme),
             "history" => await HistoryAsync(lang, theme),
             _ => throw new InvalidOperationException($"Unbekannte Szene: {shot.Scene}"),
@@ -216,15 +216,17 @@ internal static class HelpShotScenes
         return new HelpScene(window, (Control)window.Content!, rig);
     }
 
-    private static async Task<HelpScene> StageAsync(string lang, ThemeVariant theme, bool error)
+    /// <param name="app">WD-TOUR T-10: Bühne wie in der App, mit dem Knopf „Einstellungen“ neben „Hilfe“.</param>
+    private static async Task<HelpScene> StageAsync(string lang, ThemeVariant theme, bool error, bool app = false)
     {
         var f = new ControllerFixture(new WhisperLoomSettings { Language = lang, Refine = new RefineSettings { Stage = "polish" } });
         f.Pipeline.RawText = lang == "de"
             ? "ähm also das meeting ist am donnerstag um zehn und bitte bringt die zahlen mit"
             : "um so the meeting is on thursday at ten and please bring the numbers";
-        var vm = new StageViewModel(f.Controller);
+        var vm = app ? new StageViewModel(f.Controller, () => { }, () => { }) : new StageViewModel(f.Controller);
         // Die Bühne ist immer dunkel (Beamer); hell würde nur Steuerelemente der Vorlage umfärben.
-        var window = new StageWindow(vm) { Width = 900, Height = 440, RequestedThemeVariant = ThemeVariant.Dark };
+        // Mit „Einstellungen“ braucht der Kopf mehr Breite, sonst ragt der Modus-Knopf rechts über den Aufnahmebereich.
+        var window = new StageWindow(vm) { Width = app ? 1040 : 900, Height = 440, RequestedThemeVariant = ThemeVariant.Dark };
         window.Show();
         if (error)
         {

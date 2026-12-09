@@ -178,6 +178,19 @@ Die automatische Prüfung installiert nie eine niedrigere Version. Niedrigere Ve
 über „Version wählen …“ (Tray, Seite „Allgemein“) mit Rückfrage. `policy.updatesEnabled = false` sperrt auch Kanalwahl,
 Schalter und Versionsliste. Ältere Versionen ignorieren beide Felder und geben sie beim Speichern unverändert zurück.
 
+### Einstiegs-Tour (`desktop`, WD-TOUR)
+
+Ein weiteres Feld im Abschnitt `desktop` (ohne eigene Zeile in den Einstellungen):
+
+| Feld | Typ | Standard | Bedeutung |
+|---|---|---|---|
+| `tourSeenVersion` | Zahl | `0` | Zuletzt gesehene Version der Einstiegs-Tour; `0` oder fehlend = nie gesehen. Die App schreibt die aktuelle Tour-Version (derzeit `1`), sobald das Tour-Fenster schließt (durchgeblättert, übersprungen oder geschlossen) |
+
+Start von selbst: nach der ersten Einrichtung die ganze Tour; ist die Einrichtung schon erledigt und der Wert kleiner als
+die Tour-Version der App (auch: Datei einer älteren Version ohne das Feld), fragt die App beim Start einmal „Neu: Tour
+ansehen?“ und zeigt dann nur die neuen Schritte. Ältere Versionen ignorieren das Feld und geben es beim Speichern
+unverändert zurück; unbekannte Felder daneben bleiben erhalten.
+
 ## Provisioning-Zusatz
 
 Nur in Dateien für `WhisperLoom provision <datei>` (siehe [provisioning.md](provisioning.md)). Ein normaler Import

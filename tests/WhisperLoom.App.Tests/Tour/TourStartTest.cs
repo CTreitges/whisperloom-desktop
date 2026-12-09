@@ -181,4 +181,25 @@ public sealed class TourStartTest : IDisposable
         // „Fertig“ speichert die Einstellungen der Einrichtung: der Tour-Stand bleibt dabei erhalten.
         Assert.Equal(TourCatalog.Version, TourKit.SeenOnDisk(s.F.DataDir));
     }
+
+    [AvaloniaFact]
+    public async Task Tour_seen_from_the_done_page_is_kept_when_setup_is_postponed()
+    {
+        using var s = new SetupFixture();
+        var host = new TourHost(s.F.Controller);
+        TourLauncher.Handler = () => host.Open();
+        var setup = await TourKit.SetupAtDoneAsync(s);
+        host.AfterSetup(setup, s.State);
+        ModesUiKit.Click(setup, TourKit.Named<Button>(setup, "DoneTourButton"));
+        host.Window!.Close();
+        Assert.Equal(TourCatalog.Version, TourKit.SeenOnDisk(s.F.DataDir));
+
+        // „Später fortsetzen“ speichert wie „Fertig“ die ganze Kopie der Einrichtung.
+        await s.Vm.Later();
+        await TourKit.UntilAsync(() => !setup.IsVisible);
+
+        Assert.False(s.State.Done);
+        Assert.Null(host.Window);
+        Assert.Equal(TourCatalog.Version, TourKit.SeenOnDisk(s.F.DataDir));
+    }
 }
