@@ -49,18 +49,30 @@ public sealed class ExtraUiSmallHelpCardTest
         host.Window!.Close();
     }
 
-    [AvaloniaFact]
-    public void U1_windows_card_keeps_the_set_keys()
+    [AvaloniaTheory]
+    [InlineData("de", "Strg+Win")]
+    [InlineData("en", "Ctrl+Win")]
+    public void U1_windows_card_keeps_the_set_keys(string language, string holdKeys)
     {
-        Loc.Instance.SetLanguage("de");
-        var host = HelpHost.ForSettings(() => new WhisperLoomSettings(), windows: true);
-        host.Open(HelpCatalog.Overview);
-        var texts = CardTexts(host.Window!);
+        // Tastennamen folgen der Oberflächensprache (#76, KeyNames): Erwartung aus derselben Quelle, nicht fest „Ctrl+Win“.
+        var before = Loc.Instance.Language;
+        Loc.Instance.SetLanguage(language);
+        try
+        {
+            var host = HelpHost.ForSettings(() => new WhisperLoomSettings(), windows: true);
+            host.Open(HelpCatalog.Overview);
+            var texts = CardTexts(host.Window!);
 
-        Assert.Contains("Ctrl+Win", texts);
-        Assert.Contains(Loc.Instance["Help_Short_Hold"], texts);
-        Assert.Contains(Loc.Instance["Help_Short_Where"], texts);
-        Assert.DoesNotContain("WhisperLoom toggle", texts);
-        host.Window!.Close();
+            Assert.Equal(holdKeys, KeyNames.Display("Ctrl+Win"));
+            Assert.Contains(KeyNames.Display("Ctrl+Win"), texts);
+            Assert.Contains(Loc.Instance["Help_Short_Hold"], texts);
+            Assert.Contains(Loc.Instance["Help_Short_Where"], texts);
+            Assert.DoesNotContain("WhisperLoom toggle", texts);
+            host.Window!.Close();
+        }
+        finally
+        {
+            Loc.Instance.SetLanguage(before); // andere Tests erwarten ihre Sprache
+        }
     }
 }
