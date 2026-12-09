@@ -172,6 +172,7 @@ public sealed partial class ModesPageViewModel
             return;
         }
         var index = Refine.CustomModes.IndexOf(mode);
+        Session.AdoptLiveCustomActive(); // G1 (WD-FIXES): bei offenem Fenster über Tray/Overlay/Hotkey aktiviert
         var wasActive = Refine.CustomActive == mode.Id;
         Session.ChangeModes(r =>
         {

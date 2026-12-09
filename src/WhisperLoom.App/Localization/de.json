@@ -1077,7 +1077,7 @@
   "Modes_ResetSlots": "Standard wiederherstellen",
   "Modes_Preview": "Leiste: {0}",
   "Modes_LockedEntry": "{0} – gesperrt",
-  "Modes_LockedHint": "Gesperrt: „Prompt“, „Nach Anweisung“ und eigene Modi sind aus. Einschalten unter Text › „Modus „Prompt“ anbieten“.",
+  "Modes_LockedHint": "Gesperrt: „Prompt“, „Nach Anweisung“ und eigene Modi sind aus. Einschalten unter Modi › „Modus „Prompt“ anbieten“.",
   "Modes_GoToText": "Zu „Text“",
   "Modes_Own": "Eigene",
   "Modes_OwnActive": "Eigene: {0}",
@@ -1198,5 +1198,6 @@
   "Fix_SyncModeNew": "Neuer eigener Modus „{0}“: {1}",
   "Fix_SyncModeChanged": "Geänderter eigener Modus „{0}“: {1}",
   "Fix_SyncModeNotActivated": "Modus „{0}“ ist in der Datei neu oder geändert und wird nicht aktiviert; die bisherige Wahl bleibt.",
-  "Fix_SyncModeInstructionChanged": "Anweisung des aktiven Modus „{0}“ wurde durch den Import geändert"
+  "Fix_SyncModeInstructionChanged": "Anweisung des aktiven Modus „{0}“ wurde durch den Import geändert",
+  "Fix_SyncModeActiveMissing": "Eigener Modus „{0}“ fehlt in den Einstellungen; es gilt kein eigener Modus."
 }

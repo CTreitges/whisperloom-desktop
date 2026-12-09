@@ -1077,7 +1077,7 @@
   "Modes_ResetSlots": "Restore defaults",
   "Modes_Preview": "Bar: {0}",
   "Modes_LockedEntry": "{0} – locked",
-  "Modes_LockedHint": "Locked: “Prompt”, “By instruction” and custom modes are off. Turn them on under Text › “Offer the ‘Prompt’ mode”.",
+  "Modes_LockedHint": "Locked: “Prompt”, “By instruction” and custom modes are off. Turn them on under Modes › “Offer the ‘Prompt’ mode”.",
   "Modes_GoToText": "Go to “Text”",
   "Modes_Own": "Custom",
   "Modes_OwnActive": "Custom: {0}",
@@ -1198,5 +1198,6 @@
   "Fix_SyncModeNew": "New custom mode “{0}”: {1}",
   "Fix_SyncModeChanged": "Changed custom mode “{0}”: {1}",
   "Fix_SyncModeNotActivated": "Mode “{0}” is new or changed in the file and is not activated; the previous choice stays.",
-  "Fix_SyncModeInstructionChanged": "The instruction of the active mode “{0}” was changed by the import"
+  "Fix_SyncModeInstructionChanged": "The instruction of the active mode “{0}” was changed by the import",
+  "Fix_SyncModeActiveMissing": "Custom mode “{0}” is missing from the settings; no custom mode is active."
 }

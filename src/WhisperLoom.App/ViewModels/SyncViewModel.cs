@@ -84,8 +84,12 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
         lines.AddRange(preview.Warnings.Where(w => !modeTexts.Contains(w)).Select(_ => Loc.Instance["Sync_SecretsIgnored"]));
         lines.AddRange(preview.CustomModeChanges.Select(c =>
             Loc.Instance.Format(c.IsNew ? "Fix_SyncModeNew" : "Fix_SyncModeChanged", c.Name, c.FirstLine)));
-        lines.AddRange(preview.CustomModeWarnings.Select(w => Loc.Instance.Format(
-            w.Kind == CustomModeWarningKind.NotActivated ? "Fix_SyncModeNotActivated" : "Fix_SyncModeInstructionChanged", w.Mode)));
+        lines.AddRange(preview.CustomModeWarnings.Select(w => Loc.Instance.Format(w.Kind switch
+        {
+            CustomModeWarningKind.NotActivated => "Fix_SyncModeNotActivated",
+            CustomModeWarningKind.ActiveMissing => "Fix_SyncModeActiveMissing",
+            _ => "Fix_SyncModeInstructionChanged",
+        }, w.Mode)));
         lines.AddRange(preview.DroppedKeys.Select(d => d.EntryRemoved
             ? Loc.Instance.Format("Sync_KeyDropRemoved", d.Name)
             : Loc.Instance.Format("Sync_KeyDropWarning", d.Name, d.Target)));

@@ -15,6 +15,12 @@ public enum CustomModeWarningKind
 
     /// <summary>V3: Der aktive Modus bleibt, die Datei hat seine Anweisung geändert.</summary>
     InstructionChanged,
+
+    /// <summary>
+    /// G1 (WD-FIXES): <c>refine.customActive</c> zeigt nach dem Zusammenführen auf einen Modus, den es nicht gibt; es gilt
+    /// kein eigener Modus (statt die ganze Datei abzulehnen). <see cref="CustomModeWarning.Mode"/> ist dann die ID.
+    /// </summary>
+    ActiveMissing,
 }
 
 /// <summary>

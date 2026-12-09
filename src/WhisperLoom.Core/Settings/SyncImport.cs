@@ -109,8 +109,11 @@ public static class SyncImport
         // Vertrag Nachtrag V2: kein automatisches Aktivieren neuer oder geänderter eigener Modi (nur hier, nicht im Provisioning).
         var modeWarnings = new List<CustomModeWarning>();
         var customModeChanges = ImportCustomModes.Guard(settings, current, currentTree, warnings, modeWarnings);
-        var preview = Merge(current, file with { Settings = settings }, policy, policy.IsLocked, warnings)
-            with { EnterDisabled = enterDisabled, CustomModeChanges = customModeChanges, CustomModeWarnings = modeWarnings };
+        var merge = Merge(current, file with { Settings = settings }, policy, policy.IsLocked, warnings);
+        var preview = merge with
+        {
+            EnterDisabled = enterDisabled, CustomModeChanges = customModeChanges, CustomModeWarnings = [.. modeWarnings, .. merge.CustomModeWarnings],
+        };
         if (preview.Settings is null)
         {
             return preview;
@@ -185,6 +188,7 @@ public static class SyncImport
             return new ImportPreview(null, [], [$"Falscher Typ bei {e.Path ?? "?"}"], warnings);
         }
         policy.Enforce(merged);
+        var missing = DropMissingActive(merged, warnings);
         var errors = new List<string>(SyncValidator.Validate(merged));
         errors.AddRange(policy.Violations(merged));
 
@@ -194,7 +198,25 @@ public static class SyncImport
         changes.AddRange(skipped.Where(p => !IsAndroid(p)).Select(p =>
             new SettingsChange(p, SyncTree.Show(oldLeaves.GetValueOrDefault(p)), SyncTree.Show(newLeaves.GetValueOrDefault(p)), Locked: true)));
         changes.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
-        return new ImportPreview(errors.Count == 0 ? merged : null, changes, errors, warnings) { RetiredModels = retired };
+        return new ImportPreview(errors.Count == 0 ? merged : null, changes, errors, warnings) { RetiredModels = retired, CustomModeWarnings = missing };
+    }
+
+    /// <summary>
+    /// G1 (WD-FIXES): Ein <c>refine.customActive</c> ohne passenden Modus (alte Export-Datei, Firmenvorgabe mit eigenen
+    /// Modi bei lokal aktivem eigenem Modus, Import ohne <c>customActive</c>) heißt „kein eigener Modus aktiv“ — mit
+    /// Warnung, statt die ganze Datei abzulehnen. Gilt für Import und Provisioning (beide über <see cref="Merge"/>).
+    /// </summary>
+    private static List<CustomModeWarning> DropMissingActive(WhisperLoomSettings merged, List<string> warnings)
+    {
+        var id = merged.Refine.CustomActive;
+        if (id.Length == 0 || CustomModeRules.Find(merged.Refine, id) is not null)
+        {
+            return [];
+        }
+        merged.Refine.CustomActive = "";
+        var text = $"Eigener Modus „{id}“ ist nicht vorhanden; es gilt kein eigener Modus.";
+        warnings.Add(text);
+        return [new CustomModeWarning(CustomModeWarningKind.ActiveMissing, id, text)];
     }
 
     /// <summary>Geänderte Blätter (ohne den Abschnitt <c>android</c>), sortiert nach Pfad.</summary>
