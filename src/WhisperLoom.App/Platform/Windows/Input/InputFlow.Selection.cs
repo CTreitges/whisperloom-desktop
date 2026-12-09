@@ -218,6 +218,14 @@ public sealed partial class InputFlow
         // Platz „Nach Anweisung“ (WD-MODES-UI) ist auf einer Markierung das Umschreiben nach gesprochener Anweisung.
         if (key is InstructionKey or "instruct")
         {
+            // Freischaltung wie im Wähler (ModeSlots.IsLocked): sonst ginge die CLI (`process-selection --stage instruct`) am
+            // gesperrten Platz vorbei (EXTRA-CLI-IMPORT). Das alte „Umschreiben …“ unter IT-Sperre (InstructionKey) bleibt frei.
+            if (ModeSlots.IsLocked(_controller.Settings.Refine, key))
+            {
+                _selection = "";
+                Toast("Nav_ModesLockedHint");
+                return "mode-locked";
+            }
             if (!Begin(Mode.Rewrite, _target))
             {
                 _selection = "";
