@@ -201,7 +201,8 @@ public sealed partial class DictationController
             }
             await AddHistoryAsync(new DictationResult(entry.Raw, entry.Language, entry.DurationMs, refined, entry.SttLabel));
             _log.Event("reprocess", ("status", "ok"), ("stage", stage), ("model", refined.Model), ("refineSkipped", refined.Skipped is not null),
-                ("processingMs", watch.ElapsedMilliseconds), ("output", _output.Kind));
+                // Wie die dictation-Zeile: warum ohne KI, nur als Fehlerklasse (FOLGE-REPROCESS-LOG).
+                ("refineErrorClass", refined.SkippedClass), ("processingMs", watch.ElapsedMilliseconds), ("output", _output.Kind));
             return LastErrorClass is not null ? "error" : refined.Skipped is null ? "done" : "skipped";
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

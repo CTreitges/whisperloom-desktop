@@ -79,7 +79,8 @@ public sealed partial class DictationController
         }
         if (target != RefineMode.Off && !refined.Refined)
         {
-            _log.Event("reprocess", ("status", "skipped"), ("stage", stage), ("background", true));
+            // Wie die dictation-Zeile: warum ohne KI, nur als Fehlerklasse (FOLGE-REPROCESS-LOG).
+            _log.Event("reprocess", ("status", "skipped"), ("stage", stage), ("refineErrorClass", refined.SkippedClass), ("background", true));
             return new ReprocessOutcome("skipped", Reason: refined.Skipped);
         }
         var current = await TryGetAsync(id);
@@ -93,7 +94,8 @@ public sealed partial class DictationController
         }
         var updated = HistoryVersions.With(current, new HistoryVersion(stage, refined.Text, _now(), refined.Model, refined.Skipped));
         await SaveEntryAsync(updated);
-        _log.Event("reprocess", ("status", "ok"), ("stage", stage), ("model", refined.Model), ("background", true));
+        _log.Event("reprocess", ("status", "ok"), ("stage", stage), ("model", refined.Model), ("refineErrorClass", refined.SkippedClass),
+            ("background", true));
         return new ReprocessOutcome("saved", updated);
     }
 
