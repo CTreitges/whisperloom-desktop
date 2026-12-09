@@ -55,6 +55,8 @@ public static class HelpLauncher
         SetupWindow { DataContext: SetupViewModel setup } => HelpCatalog.TopicForSetup(setup.Current),
         HistoryWindow => "history",
         StageWindow => "dictation",
+        // EXTRA-UI-SMALL (U3): kein eigener Abschnitt für Updates; derselbe wie die Seite „System“, von der die Liste kommt.
+        Updates.VersionListWindow => HelpCatalog.TopicForPage("system"),
         _ => HelpCatalog.Overview,
     };
 
