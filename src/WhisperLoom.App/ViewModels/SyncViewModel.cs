@@ -137,9 +137,13 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
                 await controller.ApplySettingsAsync(settings);
                 Status = Loc.Instance["Sync_Applied"];
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                Status = Loc.Instance["Settings_HistoryClearError"];
+                // FOLGE-SYNC-ERRORS (wie SettingsViewModel.ApplyAsync): Hat die App den Stand nicht übernommen, scheiterte schon das
+                // Schreiben der Datei und nichts wurde importiert; sonst scheiterte erst das Löschen des Verlaufs.
+                Status = ReferenceEquals(controller.Settings, settings)
+                    ? Loc.Instance["Settings_HistoryClearError"]
+                    : Loc.Instance["Folge_SyncSaveFailed"];
             }
         }
         catch (IOException)

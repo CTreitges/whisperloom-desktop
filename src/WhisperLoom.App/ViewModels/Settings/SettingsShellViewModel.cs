@@ -150,7 +150,10 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
     /// </summary>
     private void Reload()
     {
+        // FOLGE-SYNC-ERRORS: Die Meldung des Imports („Importiert.“ bzw. der Fehler) bleibt nach dem Neuladen stehen.
+        var importStatus = Session.Sync.Status;
         Load(Session.Reopen(), SelectedPage?.Id ?? "dictation");
+        Session.Sync.Status = importStatus;
         _ = Session.LoadKeysAsync();
         _ = Session.Local.RefreshOllamaCommand.ExecuteAsync(null);
     }
