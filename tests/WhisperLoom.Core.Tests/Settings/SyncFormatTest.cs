@@ -26,7 +26,8 @@ public class SyncFormatTest
         var preview = SyncFixtures.Import(json);
 
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
-        Assert.Empty(preview.Warnings);
+        // Einzige Warnung: die Fixture schaltet die Freischaltung ein (Vertrag Nachtrag V8).
+        Assert.Equal(["Dieser Import schaltet ‚Nach Anweisung‘ frei."], preview.Warnings);
         var exported = SyncExport.ToJson(preview.Settings!);
         var expected = SyncFixtures.Tree(json);
         expected["stt"]!.AsObject().Remove("vocabularyFile"); // gerätebezogen: weder Import noch Export

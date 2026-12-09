@@ -1202,5 +1202,6 @@
   "Fix_SyncModeActiveMissing": "Eigener Modus „{0}“ fehlt in den Einstellungen; es gilt kein eigener Modus.",
   "Extra_Short_WhereLinux": "Linux: Lege in deiner Desktop-Umgebung ein Kürzel auf den Befehl. Den vollständigen Befehl zum Kopieren zeigt Einstellungen › Diktat.",
   "Extra_Selection_SpeakInstruction": "Sprich jetzt die Anweisung und drück dann dein Kürzel für „Diktat“ erneut. Das Ergebnis kommt in die Zwischenablage.",
-  "Extra_VersionList_HelpName": "Hilfe zu Updates (F1)"
+  "Extra_VersionList_HelpName": "Hilfe zu Updates (F1)",
+  "Fix_SyncUnlockEnabled": "Achtung: Dieser Import schaltet ‚Nach Anweisung‘ frei."
 }

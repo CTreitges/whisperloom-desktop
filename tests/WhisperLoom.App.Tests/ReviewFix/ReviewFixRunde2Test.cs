@@ -82,9 +82,12 @@ public sealed class ReviewFixRunde2Test
         window.Close();
     }
 
-    /// <summary>Detail: Die fremde ID aus der Datei kommt gekürzt (64 Zeichen + „…“) und ohne Steuerzeichen in die Vorschau.</summary>
+    /// <summary>
+    /// Detail: Eine fremde ID aus der Datei bringt weder Steuerzeichen noch langen Text in die Vorschau. Seit Vertrag Nachtrag
+    /// V6 lehnt der Import ein <c>customActive</c> der Datei auf eine fehlende ID ab (statt Rückfall mit Warnung).
+    /// </summary>
     [AvaloniaFact]
-    public async Task Detail_import_warning_shortens_a_foreign_id_and_drops_control_characters()
+    public async Task Detail_import_rejects_a_foreign_id_without_control_characters_in_the_preview()
     {
         using var f = new ControllerFixture(ReviewFixGesamtTest.TwoModes(active: "mail"));
         var window = ReviewFixGesamtTest.OpenSettings(f, "system");
@@ -94,7 +97,9 @@ public sealed class ReviewFixRunde2Test
         Dispatcher.UIThread.RunJobs();
         var status = window.GetVisualDescendants().OfType<HintRow>().Single(h => h.Name == "SyncStatus").Text!;
 
-        Assert.Contains(Loc.Instance.Format("Fix_SyncModeActiveMissing", "x[31m" + tail[..59] + "…"), status, StringComparison.Ordinal);
+        Assert.Contains(Loc.Instance["Sync_Invalid"], status, StringComparison.Ordinal);
+        Assert.Contains("refine.customActive", status, StringComparison.Ordinal);
+        Assert.Equal("mail", f.Controller.Settings.Refine.CustomActive);
         Assert.DoesNotContain('\u001b', status);
         Assert.DoesNotContain('\u0007', status);
         Assert.DoesNotContain(tail[..60], status, StringComparison.Ordinal);
