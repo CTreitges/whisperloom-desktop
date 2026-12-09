@@ -167,6 +167,10 @@ public sealed partial class StagePickerViewModel : ObservableObject
             Hint = Localization.Loc.Instance["Nav_ModesLockedHint"];
             return;
         }
+        if (BlockedCustom(option.Key))
+        {
+            return;
+        }
         Hint = null;
         Current = option.Key;
         Chosen?.Invoke(option.Key);

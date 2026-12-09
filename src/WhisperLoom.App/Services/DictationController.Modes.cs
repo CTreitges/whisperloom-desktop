@@ -11,10 +11,10 @@ namespace WhisperLoom.App.Services;
 public sealed partial class DictationController
 {
     /// <summary>Der wirksame Modus (<see cref="ModeSlots.ActiveKey"/>): <c>custom:&lt;id&gt;</c> oder der Stufen-Schlüssel.</summary>
-    public string ActiveModeKey => ModeSlots.ActiveKey(Settings.Refine);
+    public string ActiveModeKey => ModeSlots.ActiveKey(Settings.Refine, StageLocked);
 
     /// <summary>Name des wirksamen Modus (eigener Modus vor der Stufe).</summary>
-    public string ActiveModeLabel => ModeSlots.ActiveLabel(Settings.Refine);
+    public string ActiveModeLabel => ModeSlots.ActiveLabel(Settings.Refine, StageLocked);
 
     /// <summary>
     /// <c>off</c> oder eingebauter Schlüssel → <see cref="SetStage"/>; <c>custom:&lt;id&gt;</c> → dieser eigene Modus;

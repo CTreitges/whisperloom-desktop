@@ -53,7 +53,7 @@ public sealed partial class DictationController
         var target = RefineModes.FromKey(stage);
         if (target.Key() != stage || !RefineModes.SettingsFor(Settings.Refine.PromptEnabled).Contains(target))
         {
-            throw new ArgumentException($"Stufe nicht wählbar: {stage}", nameof(stage));
+            throw new ArgumentException($"Modus nicht wählbar: {stage}", nameof(stage));
         }
         if (StageLocked && target != Stage)
         {

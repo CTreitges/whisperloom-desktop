@@ -34,6 +34,23 @@ public sealed partial class StagePickerViewModel
 
     public bool HasHint => Hint is not null;
 
+    /// <summary>
+    /// X-2 (WD-FIXES): gesetzt, solange ein App-Profil mit eigener Stufe gilt. Eigene Modi (Platz oder „Eigene“) wirken
+    /// dann nicht; statt eines wirkungslosen Tipps zeigt der Wähler diesen Hinweis. null = eigene Modi wählbar.
+    /// </summary>
+    public string? CustomBlockedHint { get; set; }
+
+    /// <summary>true, wenn <paramref name="key"/> ein eigener Modus ist und gerade nicht wirken kann (Hinweis gesetzt).</summary>
+    private bool BlockedCustom(string key)
+    {
+        if (CustomBlockedHint is null || !Services.ModeSlots.IsCustom(key))
+        {
+            return false;
+        }
+        Hint = CustomBlockedHint;
+        return true;
+    }
+
     /// <summary>Wirksamer eigener Modus (<c>custom:&lt;id&gt;</c>) für das Häkchen in der Liste.</summary>
     private string? _activeCustom;
 
@@ -89,6 +106,10 @@ public sealed partial class StagePickerViewModel
         if (option.Locked)
         {
             Hint = Localization.Loc.Instance["Nav_ModesLockedHint"];
+            return;
+        }
+        if (BlockedCustom(option.Key))
+        {
             return;
         }
         Hint = null;

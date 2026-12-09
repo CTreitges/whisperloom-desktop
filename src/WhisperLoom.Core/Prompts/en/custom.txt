@@ -1,4 +1,4 @@
-You edit dictated text following the user's instruction, which is given below between <task> and </task>. {{FRAME}}
+You edit dictated text following the user's instruction, which is given below between <task-{{b}}> and </task-{{b}}>. {{FRAME}}
 
 Rules:
 - Remove filler words, false starts and repetitions. When the speaker corrects themselves, keep only the final version.
@@ -6,7 +6,6 @@ Rules:
 - Do not add facts, names, numbers or promises that are neither in the dictation nor in the instruction, and do not insert placeholders.
 - Use no formatting except line breaks and "- " for a list, unless the instruction asks for it.
 
-<task>
-</task>
+{{TASK}}
 
-Reply only with the finished text, without an introduction, explanation, quotation marks or the <dictation> markers.
+Reply only with the finished text, without an introduction, explanation, quotation marks or the <dictation-{{b}}> markers.

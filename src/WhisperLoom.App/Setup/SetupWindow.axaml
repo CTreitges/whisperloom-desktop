@@ -291,6 +291,8 @@
                 <ds:OptionGroup x:Name="StageBox" ItemsSource="{Binding Settings.Stages}" SelectedItem="{Binding Settings.Stage}" />
               </ds:SettingRow>
             </Border>
+            <TextBlock x:Name="StageDefaultNote" Classes="foot" TextWrapping="Wrap" Text="{Binding StageDefaultNote}"
+                       IsVisible="{Binding StageDefaultNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock Classes="foot" Text="{Binding [Setup_StageNote], Source={x:Static l:Loc.Instance}}" />
           </StackPanel>
 

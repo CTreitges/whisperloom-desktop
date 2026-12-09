@@ -23,28 +23,31 @@ public static partial class InstructPrompt
     public const string DictationTagDe = "diktat";
     public const string DictationTagEn = "dictation";
 
-    [GeneratedRegex(@"<\s*/?\s*(?:anweisung|instruction|auftrag|task|diktat|dictation)\b[^<>]*>", RegexOptions.IgnoreCase)]
-    private static partial Regex BlockTag();
+    /// <summary>Marke für den Auftrags-Block in <c>custom.txt</c>.</summary>
+    private const string TaskSlot = "{{TASK}}";
 
     /// <summary>System-Prompt und Nutzer-Nachricht für <see cref="RefineMode.Instruct"/> (mit oder ohne eigenen Modus).</summary>
-    public static (string System, string User) Messages(string raw, bool german, Refinement refinement)
+    /// <remarks>
+    /// Vertrag V5: alle Tags tragen einen neuen Zufallsteil (<see cref="PromptBoundary"/>), der weder im Diktat noch in der
+    /// Anweisung des Modus vorkommt; <paramref name="random"/> ersetzt den Generator nur in Tests.
+    /// </remarks>
+    public static (string System, string User) Messages(string raw, bool german, Refinement refinement, Func<string>? random = null)
     {
         var lang = german ? "de" : "en";
+        var boundary = PromptBoundary.Create(random, raw, refinement.Custom?.Instruction);
         if (refinement.Custom is not { } custom)
         {
-            return (PromptTemplates.Load(lang, "instruct"), Block(InstructionTagDe, raw));
+            return (PromptBoundary.InTemplate(PromptTemplates.Load(lang, "instruct"), boundary),
+                PromptBoundary.Block(InstructionTagDe, boundary, raw));
         }
         var (taskTag, dictationTag) = german ? (TaskTagDe, DictationTagDe) : (TaskTagEn, DictationTagEn);
-        // Die Vorlage enthält den leeren Block „<auftrag>\n</auftrag>“; die Anweisung kommt dazwischen (Kotlin
-        // "<auftrag>\n${instruction.trim()}\n</auftrag>").
-        var emptyBlock = $"<{taskTag}>\n</{taskTag}>";
-        var system = PromptTemplates.Render(lang, "custom", p: false)
-            .Replace(emptyBlock, Block(taskTag, custom.Instruction.Trim()), StringComparison.Ordinal);
-        return (system, Block(dictationTag, raw));
+        // Die Vorlage hat an der Stelle des Auftrags-Blocks die Marke {{TASK}} (Kotlin
+        // "PromptMarkers.wrap(TAG_TASK_DE, b, instruction.trim())"). Erst den Begrenzer der Vorlage, dann den Block einsetzen.
+        var system = PromptBoundary.InTemplate(PromptTemplates.Render(lang, "custom", p: false), boundary)
+            .Replace(TaskSlot, PromptBoundary.Block(taskTag, boundary, custom.Instruction.Trim()), StringComparison.Ordinal);
+        return (system, PromptBoundary.Block(dictationTag, boundary, raw));
     }
 
-    /// <summary>Entschärft die Block-Tags beider Sprachen: „&lt;diktat&gt;“ → „‹diktat›“.</summary>
-    public static string Neutralize(string text) => BlockTag().Replace(text, m => "‹" + m.Value[1..^1] + "›");
-
-    private static string Block(string tag, string text) => $"<{tag}>\n{Neutralize(text)}\n</{tag}>";
+    /// <summary>Entschärft alle Prompt-Marker: „&lt;diktat&gt;“ → „‹diktat&gt;“ (<see cref="PromptMarkers"/>).</summary>
+    public static string Neutralize(string text) => PromptMarkers.Neutralize(text);
 }

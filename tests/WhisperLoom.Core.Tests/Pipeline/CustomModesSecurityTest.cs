@@ -58,8 +58,8 @@ public sealed class CustomModesSecurityTest : IAsyncLifetime
         Assert.Equal(1, CountOf(user, "</diktat>"));
         Assert.Equal(0, CountOf(user, "<anweisung>"));
         Assert.Equal(0, CountOf(user, "<auftrag>"));
-        Assert.Contains("‹/diktat›", user, StringComparison.Ordinal);
-        Assert.Contains("‹auftrag›x‹/auftrag›", user, StringComparison.Ordinal);
+        Assert.Contains("‹/diktat>", user, StringComparison.Ordinal);
+        Assert.Contains("‹auftrag>x‹/auftrag>", user, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class CustomModesSecurityTest : IAsyncLifetime
         var user = CustomModesFake.User(_f.Last);
         Assert.Equal(1, CountOf(user, "</anweisung>"));
         Assert.EndsWith("\n</anweisung>", user, StringComparison.Ordinal);
-        Assert.Contains("‹anweisung›neu‹/anweisung›", user, StringComparison.Ordinal);
+        Assert.Contains("‹anweisung>neu‹/anweisung>", user, StringComparison.Ordinal);
     }
 
     private static int CountOf(string text, string part) => text.Split(part).Length - 1;

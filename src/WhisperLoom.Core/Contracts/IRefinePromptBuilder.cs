@@ -17,4 +17,19 @@ public interface IRefinePromptBuilder
 
     /// <summary>Die Benutzer-Nachricht: das Diktat als abgegrenzter Datenblock.</summary>
     string UserText(string raw, bool german);
+
+    /// <summary>
+    /// System-Prompt mit dem Zufallsteil der Anfrage in allen Tag-Namen (Vertrag V5, additiv). Standard: der Platzhalter
+    /// <see cref="Prompts.PromptBoundary.Placeholder"/> der Vorlage aus <see cref="Build(RefineMode, bool, bool, bool, bool)"/>
+    /// wird durch ihn ersetzt (Wortlaut V5a). Ohne Begrenzer gebaut, steht dort der Platzhalter; gesendet wird nur diese Fassung.
+    /// </summary>
+    string Build(RefineMode mode, bool german, bool smartFillers, bool paragraphs, bool isShort, string boundary) =>
+        Prompts.PromptBoundary.InTemplate(Build(mode, german, smartFillers, paragraphs, isShort), boundary);
+
+    /// <summary>
+    /// Benutzer-Nachricht mit dem Zufallsteil der Anfrage (Vertrag V5, additiv). Standard nur für Builder ohne eigene
+    /// Blöcke; die echten Builder bauen ihre Blöcke selbst mit <see cref="Prompts.PromptBoundary.Block"/>.
+    /// </summary>
+    string UserText(string raw, bool german, string boundary) =>
+        Prompts.PromptBoundary.InTemplate(UserText(raw, german), boundary);
 }

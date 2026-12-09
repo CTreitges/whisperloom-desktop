@@ -46,7 +46,7 @@ public static class SyncValidator
         var modelStages = RefineModes.ModelStages.Select(m => m.Key()).ToList();
         foreach (var stage in s.Llm.StageModels.Keys.Where(k => !modelStages.Contains(k)))
         {
-            errors.Add($"llm.stageModels.{stage}: Stufe unbekannt ({string.Join(", ", modelStages)})");
+            errors.Add($"llm.stageModels.{stage}: Modus unbekannt ({string.Join(", ", modelStages)})");
         }
         Provider(errors, s, "llmFallback.providerId", s.LlmFallback.ProviderId, stt: false);
         Url(errors, "llmFallback.baseUrl", s.LlmFallback.BaseUrl, s.LlmFallback.ProviderId);

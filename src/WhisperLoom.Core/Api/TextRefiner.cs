@@ -58,13 +58,20 @@ public sealed class TextRefiner(
     }
 
     /// <summary>System-Prompt und markiertes Diktat — online wie lokal derselbe Auftrag. Deutsch nur bei "de".</summary>
-    public static (string System, string User) Messages(IRefinePromptBuilder prompts, string raw, string language, Refinement refinement)
+    /// <remarks>
+    /// Vertrag V5: je Aufruf ein neuer Zufallsteil in allen Tags. Er darf in keinem fremden Text der Anfrage stehen; die
+    /// Nutzer-Nachricht ohne Zufallsteil enthält sie alle (Diktat, Markierung, gesprochene Anweisung). <paramref name="random"/>
+    /// ersetzt den Generator nur in Tests.
+    /// </remarks>
+    public static (string System, string User) Messages(IRefinePromptBuilder prompts, string raw, string language, Refinement refinement,
+        Func<string>? random = null)
     {
         var german = language == "de";
         // „Nach Anweisung“ und eigene Modi: eigene Vorlage und eigene Blöcke, unabhängig vom Stufen-Builder.
-        if (refinement.Mode == RefineMode.Instruct) return Prompts.InstructPrompt.Messages(raw, german, refinement);
-        var system = prompts.Build(refinement.Mode, german, refinement.SmartFillers, refinement.Paragraphs, TextCleanup.IsShort(raw));
-        return (system, prompts.UserText(raw, german));
+        if (refinement.Mode == RefineMode.Instruct) return Prompts.InstructPrompt.Messages(raw, german, refinement, random);
+        var boundary = Prompts.PromptBoundary.Create(random, prompts.UserText(raw, german));
+        var system = prompts.Build(refinement.Mode, german, refinement.SmartFillers, refinement.Paragraphs, TextCleanup.IsShort(raw), boundary);
+        return (system, prompts.UserText(raw, german, boundary));
     }
 
     private async Task<string?> OpenAiAsync(string system, string user, CancellationToken ct)

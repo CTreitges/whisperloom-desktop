@@ -71,12 +71,16 @@ public static class ModeSlots
     public static IReadOnlyList<ModeEntry> Customs(RefineSettings refine) =>
         [.. refine.CustomModes.Select(m => new ModeEntry(CustomModeRules.CustomPrefix + m.Id, NameOf(m), IsLocked(refine, OwnKey)))];
 
-    /// <summary>Der wirksame Modus: <c>custom:&lt;id&gt;</c> des aktiven eigenen Modus, sonst der Schlüssel der Stufe.</summary>
-    public static string ActiveKey(RefineSettings refine) =>
-        CustomModeRules.Active(refine) is { } mode ? CustomModeRules.CustomPrefix + mode.Id : SettingsAccess.DictationStage(refine).Key();
+    /// <summary>
+    /// Der wirksame Modus: <c>custom:&lt;id&gt;</c> des aktiven eigenen Modus, sonst der Schlüssel der Stufe. Hat die IT die
+    /// Stufe gesperrt (<paramref name="stageLocked"/>), gilt sie auch bei aktivem eigenem Modus — wie beim Diktieren
+    /// (G2, WD-FIXES: eine Quelle für Tray, Bühne, Overlay und Wähler).
+    /// </summary>
+    public static string ActiveKey(RefineSettings refine, bool stageLocked = false) =>
+        !stageLocked && CustomModeRules.Active(refine) is { } mode ? CustomModeRules.CustomPrefix + mode.Id : SettingsAccess.DictationStage(refine).Key();
 
     /// <summary>Name des wirksamen Modus (Chip, Tray-Kopf, Bühne) — auch, wenn er auf keinem Platz liegt (Nachtrag V1, F2).</summary>
-    public static string ActiveLabel(RefineSettings refine) => Label(refine, ActiveKey(refine));
+    public static string ActiveLabel(RefineSettings refine, bool stageLocked = false) => Label(refine, ActiveKey(refine, stageLocked));
 
     /// <summary>
     /// Markierter Eintrag: der Platz mit dem wirksamen Modus, sonst „Eigene“ bei aktivem eigenem Modus, sonst keiner

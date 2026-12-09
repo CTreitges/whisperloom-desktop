@@ -37,6 +37,9 @@ public sealed partial class HelpViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<HelpSectionViewModel> Sections { get; } = [];
 
+    /// <summary>Neue Tastenkürzel für „Kurz erklärt“ (X-6, WD-FIXES); die Karte zeigt sie sofort.</summary>
+    public void SetShortcuts(HelpShortcuts shortcuts) => Overview.SetShortcuts(shortcuts.Rows);
+
     public HelpSectionViewModel Overview { get; }
 
     [ObservableProperty] private HelpSectionViewModel? _selectedSection;

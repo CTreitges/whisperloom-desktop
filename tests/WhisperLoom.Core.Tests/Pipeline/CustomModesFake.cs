@@ -45,9 +45,9 @@ public sealed class CustomModesFake : IAsyncDisposable
 
     public JsonObject Last => Chats.Last();
 
-    public static string System(JsonObject chat) => (string)chat["messages"]![0]!["content"]!;
+    public static string System(JsonObject chat) => Boundary.Strip((string)chat["messages"]![0]!["content"]!);
 
-    public static string User(JsonObject chat) => (string)chat["messages"]![1]!["content"]!;
+    public static string User(JsonObject chat) => Boundary.Strip((string)chat["messages"]![1]!["content"]!);
 
     public static string Model(JsonObject chat) => (string)chat["model"]!;
 

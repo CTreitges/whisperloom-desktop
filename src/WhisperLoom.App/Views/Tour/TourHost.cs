@@ -51,8 +51,8 @@ public sealed class TourHost(DictationController controller)
         {
             if (_closedThisRun)
             {
-                // „Fertig“ und „Später fortsetzen“ speichern die ganze Kopie der Einrichtung (SettingsViewModel.Save) und
-                // überschreiben damit den Tour-Stand von eben: wieder eintragen statt die Tour ein zweites Mal zu zeigen.
+                // Absicherung: Seit WD-FIXES X-8 speichert die Einrichtung nur geänderte Pfade (SettingsViewModel.Save über
+                // SettingsMerge) und lässt den Tour-Stand stehen; trotzdem eintragen statt die Tour ein zweites Mal zu zeigen.
                 await MarkSeenAsync();
             }
             else if (state.Done && SeenVersion < TourCatalog.Version)

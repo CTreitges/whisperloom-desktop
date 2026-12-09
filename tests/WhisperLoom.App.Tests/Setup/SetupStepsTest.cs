@@ -272,7 +272,7 @@ public sealed class SetupStepsTest
         }
         var policy = new PolicySettings { Locked = ["engine", "stt", "secrets.stt", "refine"] };
         using var s = new SetupFixture(policy: policy);
-        Assert.Equal("Einige Schritte hat deine IT bereits festgelegt; sie entfallen: Erkennung, Stufe.", s.Vm.SkippedStepsText);
+        Assert.Equal("Einige Schritte hat deine IT bereits festgelegt; sie entfallen: Erkennung, Modus.", s.Vm.SkippedStepsText);
         var window = SetupUiTest.Show(s.Vm);
         Assert.True(SetupUiTest.Named<HintRow>(window, "PolicyHint").IsVisible);
         window.Close();

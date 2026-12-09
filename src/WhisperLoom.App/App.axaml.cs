@@ -438,9 +438,8 @@ public partial class App : Application
     /// <summary>Hilfe-Fenster öffnen bzw. nach vorn holen, beim Abschnitt <paramref name="topic"/>.</summary>
     private void OpenHelp(string topic)
     {
-        // WD-HELP: „Kurz erklärt“ zeigt die eingestellten Tastenkürzel (Stand beim Öffnen des Fensters).
-        _help ??= new Views.Help.HelpHost(() => new Views.Help.HelpViewModel(
-            shortcuts: _host is { } host ? Views.Help.HelpShortcuts.From(host.Controller.Settings) : null));
+        // WD-HELP: „Kurz erklärt“ zeigt die eingestellten Tastenkürzel; X-6 (WD-FIXES): bei jedem Anzeigen frisch gelesen.
+        _help ??= Views.Help.HelpHost.ForSettings(() => _host?.Controller.Settings);
         _help.Open(topic);
     }
 

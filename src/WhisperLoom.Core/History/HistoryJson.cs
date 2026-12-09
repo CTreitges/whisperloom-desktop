@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisperLoom.Core.Contracts;
+using WhisperLoom.Core.Contracts.Settings;
 
 namespace WhisperLoom.Core.History;
 
@@ -33,6 +34,11 @@ internal static class HistoryJson
             ["model"] = e.Model,
             ["skipped"] = e.Skipped,
         };
+        // X-5 (WD-FIXES, additiv): ID des eigenen Modus, damit erneutes Einfügen die Konsolen-Regel kennt (Vertrag V2).
+        if (e.Refinement.Custom is { Id.Length: > 0 } custom)
+        {
+            ((JsonObject)o["refinement"]!)["custom"] = custom.Id;
+        }
         // Fehlt = Diktat (W2-SEL; ältere Dateien und Leser bleiben gültig).
         if (e.Source is { Length: > 0 } source)
         {
@@ -122,9 +128,13 @@ internal static class HistoryJson
     private static Refinement ReadRefinement(JsonObject? r)
     {
         var mode = r == null ? RefineMode.Off : RefineModes.FromKey(Text(r, "mode"));
-        return mode == RefineMode.Off
-            ? Refinement.Off
-            : new Refinement(mode, Bool(r!, "smartFillers", false), Bool(r!, "paragraphs", true));
+        if (mode == RefineMode.Off)
+        {
+            return Refinement.Off;
+        }
+        var refinement = new Refinement(mode, Bool(r!, "smartFillers", false), Bool(r!, "paragraphs", true));
+        var custom = Text(r!, "custom");
+        return mode == RefineMode.Instruct && custom.Length > 0 ? refinement with { Custom = new CustomMode { Id = custom } } : refinement;
     }
 
     /// <summary>Text-Feld; fehlend, null oder kein Text = "".</summary>

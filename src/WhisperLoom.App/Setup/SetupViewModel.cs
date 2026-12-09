@@ -86,6 +86,7 @@ public sealed partial class SetupViewModel : ObservableObject
         _current = _steps[0];
         Managed = ManagedFor(settings);
         Attach(settings);
+        InitStageDefault();
         if (Mic is not null)
         {
             Mic.PropertyChanged += OnMicChanged;
@@ -264,6 +265,7 @@ public sealed partial class SetupViewModel : ObservableObject
         StopMic(); // Verlassen des Mikrofon-Schritts beendet den Pegel-Test
         Join?.Deactivate();
         Current = Steps[index];
+        ApplyStageDefault();
         if (Current == SetupStep.Company)
         {
             Join?.Activate();

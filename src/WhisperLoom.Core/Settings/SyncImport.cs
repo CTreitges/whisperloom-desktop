@@ -38,6 +38,9 @@ public sealed record ImportPreview(
     /// die Vorschau nennt sie, damit eine fremde Datei keine Anweisung still austauscht. Sichtbare Texte baut die Oberfläche.
     /// </summary>
     public IReadOnlyList<CustomModeChange> CustomModeChanges { get; init; } = [];
+
+    /// <summary>Warnungen zu eigenen Modi als Daten (Art, Modusname); dieselben Texte stehen auch in <see cref="Warnings"/>.</summary>
+    public IReadOnlyList<CustomModeWarning> CustomModeWarnings { get; init; } = [];
 }
 
 /// <summary>Ein gespeicherter Key (<see cref="Contracts.SecretNames"/>), den ein Import an <paramref name="Target"/> lenken würde.</summary>
@@ -79,6 +82,7 @@ public static class SyncImport
         // Textverbesserung, ohne Key, aber mit Diktattext). „local“ liest die App ohne Rücksicht auf Groß-/Kleinschreibung.
         var settings = (JsonObject)file.Settings.DeepClone();
         (settings["stt"] as JsonObject)?.Remove("vocabularyFile");
+        DeviceLocal.Strip(settings); // X-10: der lokale Wert bleibt
         // W2: eigene Whisper-Dateien und lokale Server sind gerätebezogen (Pfad bzw. Ziel für Diktattext).
         (settings["offline"] as JsonObject)?.Remove("customModels");
         if (settings[LocalSection] is JsonObject local)
@@ -103,9 +107,13 @@ public static class SyncImport
             enterDisabled.Add("output.pressEnter");
         }
         // Vertrag Nachtrag V2: kein automatisches Aktivieren neuer oder geänderter eigener Modi (nur hier, nicht im Provisioning).
-        var customModeChanges = ImportCustomModes.Guard(settings, current, currentTree, warnings);
-        var preview = Merge(current, file with { Settings = settings }, policy, policy.IsLocked, warnings)
-            with { EnterDisabled = enterDisabled, CustomModeChanges = customModeChanges };
+        var modeWarnings = new List<CustomModeWarning>();
+        var customModeChanges = ImportCustomModes.Guard(settings, current, currentTree, warnings, modeWarnings);
+        var merge = Merge(current, file with { Settings = settings }, policy, policy.IsLocked, warnings);
+        var preview = merge with
+        {
+            EnterDisabled = enterDisabled, CustomModeChanges = customModeChanges, CustomModeWarnings = [.. modeWarnings, .. merge.CustomModeWarnings],
+        };
         if (preview.Settings is null)
         {
             return preview;
@@ -180,6 +188,7 @@ public static class SyncImport
             return new ImportPreview(null, [], [$"Falscher Typ bei {e.Path ?? "?"}"], warnings);
         }
         policy.Enforce(merged);
+        var missing = DropMissingActive(merged, warnings);
         var errors = new List<string>(SyncValidator.Validate(merged));
         errors.AddRange(policy.Violations(merged));
 
@@ -189,7 +198,44 @@ public static class SyncImport
         changes.AddRange(skipped.Where(p => !IsAndroid(p)).Select(p =>
             new SettingsChange(p, SyncTree.Show(oldLeaves.GetValueOrDefault(p)), SyncTree.Show(newLeaves.GetValueOrDefault(p)), Locked: true)));
         changes.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
-        return new ImportPreview(errors.Count == 0 ? merged : null, changes, errors, warnings) { RetiredModels = retired };
+        return new ImportPreview(errors.Count == 0 ? merged : null, changes, errors, warnings) { RetiredModels = retired, CustomModeWarnings = missing };
+    }
+
+    /// <summary>
+    /// G1 (WD-FIXES): Ein <c>refine.customActive</c> ohne passenden Modus (alte Export-Datei, Firmenvorgabe mit eigenen
+    /// Modi bei lokal aktivem eigenem Modus, Import ohne <c>customActive</c>) heißt „kein eigener Modus aktiv“ — mit
+    /// Warnung, statt die ganze Datei abzulehnen. Gilt für Import und Provisioning (beide über <see cref="Merge"/>).
+    /// </summary>
+    private static List<CustomModeWarning> DropMissingActive(WhisperLoomSettings merged, List<string> warnings)
+    {
+        var id = merged.Refine.CustomActive;
+        if (id.Length == 0 || CustomModeRules.Find(merged.Refine, id) is not null)
+        {
+            return [];
+        }
+        merged.Refine.CustomActive = "";
+        var shown = ShownId(id);
+        var text = $"Eigener Modus „{shown}“ ist nicht vorhanden; es gilt kein eigener Modus.";
+        warnings.Add(text);
+        return [new CustomModeWarning(CustomModeWarningKind.ActiveMissing, shown, text)];
+    }
+
+    /// <summary>Höchstlänge einer fremden ID in der Import-Vorschau (Runde 2, Detail).</summary>
+    internal const int ShownIdMax = 64;
+
+    /// <summary>
+    /// Die ID stammt aus der fremden Datei: ohne Steuerzeichen (Zeilenumbrüche, Escape-Folgen) und höchstens
+    /// <see cref="ShownIdMax"/> Zeichen, danach „…“ — so bringt eine Datei keinen beliebig langen Text in die Vorschau.
+    /// </summary>
+    internal static string ShownId(string id)
+    {
+        var clean = new string([.. id.Where(c => !char.IsControl(c))]);
+        if (clean.Length <= ShownIdMax)
+        {
+            return clean;
+        }
+        var cut = char.IsHighSurrogate(clean[ShownIdMax - 1]) ? ShownIdMax - 1 : ShownIdMax;
+        return clean[..cut] + "…";
     }
 
     /// <summary>Geänderte Blätter (ohne den Abschnitt <c>android</c>), sortiert nach Pfad.</summary>
@@ -235,6 +281,7 @@ public static class SyncExport
         tree.Remove(SyncDocument.PolicySection);
         (tree["stt"] as JsonObject)?.Remove("vocabularyFile");
         SyncImport.RemoveIgnoringCase(tree, ManagedPaths.ManagementSection);
+        DeviceLocal.Strip(tree); // X-10: gilt nur für dieses Gerät
         (tree["offline"] as JsonObject)?.Remove("customModels");
         foreach (var local in tree.Where(p => p.Key.Equals("local", StringComparison.OrdinalIgnoreCase)).Select(p => p.Value).OfType<JsonObject>())
         {

@@ -96,7 +96,7 @@ public sealed class StageWindowTest
         window.Show();
         Dispatcher.UIThread.RunJobs();
         Assert.False(window.FindControl<Button>("PauseButton")!.IsVisible);
-        Assert.Equal("Stufe: Glätten", vm.StageChipText);
+        Assert.Equal("Modus: Glätten", vm.StageChipText);
         Assert.Equal("Glätten · KI", vm.ResultBadge);
 
         f.Controller.Start();

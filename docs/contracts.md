@@ -262,5 +262,5 @@ Kein neuer Typ im Core: Der Stand steht im App-Abschnitt `desktop`, den der Core
 
 | Typ / Member | Inhalt |
 |---|---|
-| App-Abschnitt `desktop.tourSeenVersion` (`DesktopSettings.TourSeenVersion`, Zahl) | zuletzt gesehene Tour-Version (`TourCatalog.Version`, derzeit 1); fehlt das Feld oder ist es 0, gilt die Tour als nie gesehen. Format in `docs/settings-format.md` |
+| App-Abschnitt `desktop.tourSeenVersion` (`DesktopSettings.TourSeenVersion`, Zahl) | zuletzt gesehene Tour-Version (`TourCatalog.Version`, derzeit 1); fehlt das Feld oder ist es 0, gilt die Tour als nie gesehen. Gerätelokal (`DeviceLocal`): Export, Sync und Provisioning lassen es weg, ein Import überschreibt es nicht. Format in `docs/settings-format.md` |
 

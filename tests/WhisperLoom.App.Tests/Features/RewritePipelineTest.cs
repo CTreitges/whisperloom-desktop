@@ -52,8 +52,8 @@ public sealed class RewritePipelineTest : IAsyncDisposable
         Assert.Equal("Bitte schick mir den Bericht.", refined.Text);
         Assert.Equal("qwen3:8b", refined.Model);
         var request = JsonNode.Parse(Assert.Single(_requests).Text)!;
-        var system = request["messages"]![0]!["content"]!.GetValue<string>();
-        var user = request["messages"]![1]!["content"]!.GetValue<string>();
+        var (system, user) = Boundary.Strip((request["messages"]![0]!["content"]!.GetValue<string>(),
+            request["messages"]![1]!["content"]!.GetValue<string>()));
         Assert.StartsWith("Du schreibst einen markierten Text nach einer gesprochenen Anweisung um.", system);
         Assert.Equal($"<anweisung>\nMach daraus eine höfliche Bitte.\n</anweisung>\n\n<auswahl>\n{selection}\n</auswahl>", user);
     }

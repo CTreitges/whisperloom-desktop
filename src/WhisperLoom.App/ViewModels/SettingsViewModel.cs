@@ -233,12 +233,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Anbieter, gegen den llm.baseUrl geprüft wird („wie Erkennung“ = Erkennungs-Anbieter).</summary>
     private string LlmUrlProvider => LlmProvider.Value == LlmSettings.Same ? SttProvider.Value : LlmProvider.Value;
 
-    /// <summary>Übernimmt die ganze Kopie: App, settings.json und Oberflächensprache. „Verlauf aus“ leert den Verlauf.</summary>
+    /// <summary>
+    /// Übernimmt die Kopie: App, settings.json und Oberflächensprache. „Verlauf aus“ leert den Verlauf. Wie
+    /// <see cref="CommitAsync"/> nur die geänderten Pfade (<see cref="SettingsMerge"/>) — X-8 (WD-FIXES): die Einrichtung
+    /// schrieb ihre ganze Kopie und verlor, was sich währenddessen an anderer Stelle änderte. Schreibt auch ohne Änderung
+    /// (Status „Gespeichert“ für „Fertig“).
+    /// </summary>
     [RelayCommand]
     public async Task Save()
     {
         var result = BuildResult();
-        if (await ApplyAsync(result))
+        var merged = SettingsMerge.Apply(_controller.Settings, result, SettingsMerge.Changed(_baseline, result));
+        if (await ApplyAsync(merged))
         {
             _baseline = result;
         }

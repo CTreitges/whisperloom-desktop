@@ -33,8 +33,16 @@ public sealed partial class TextCleanup(IEnumerable<string> fillerSyllables, boo
     [GeneratedRegex(@"^\s*<think>.*?</think>\s*", RegexOptions.Singleline)]
     private static partial Regex ThinkBlock();
 
-    [GeneratedRegex("</?(diktat|dictation)>", RegexOptions.IgnoreCase)]
+    /// <summary>Markierung des Diktats, auch mit Zufallsteil (Vertrag V5: „&lt;diktat-k3f9q…&gt;“; Kotlin <c>TextRefiner.MARKER</c>).</summary>
+    [GeneratedRegex("</?(diktat|dictation)(?:-[a-z0-9]+)?>", RegexOptions.IgnoreCase)]
     private static partial Regex Marker();
+
+    /// <summary>
+    /// „Nach Anweisung“ und eigene Modi: jede Markierung, die ihre Vorlagen nennen (Diktat, Anweisung, Auftrag), auch mit
+    /// Zufallsteil (Kotlin <c>RefinePrompt.ALL_MARKERS</c>).
+    /// </summary>
+    [GeneratedRegex(@"</?\s*(diktat|dictation|anweisung|auftrag|task)(?:-[a-z0-9]+)?\s*>", RegexOptions.IgnoreCase)]
+    private static partial Regex GeneratedMarker();
 
     [GeneratedRegex(@"^(hier|here|sure|klar|gerne?|natürlich|okay|ok|certainly)\b[^\n]*\b(dein|deine|deines|der|die|ihr|your|the)\b[^\n]*\bprompts?\s*:[ \t]*\r?\n", RegexOptions.IgnoreCase)]
     private static partial Regex Preamble();
@@ -110,7 +118,7 @@ public sealed partial class TextCleanup(IEnumerable<string> fillerSyllables, boo
     /// </summary>
     public static string CleanGenerated(string output)
     {
-        var text = Marker().Replace(output, "").Trim();
+        var text = GeneratedMarker().Replace(output, "").Trim();
         text = StripPreamble(text, GeneratedPreamble());
         return Unwrap(text);
     }

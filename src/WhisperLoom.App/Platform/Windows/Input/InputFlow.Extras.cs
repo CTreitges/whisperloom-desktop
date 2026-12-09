@@ -40,7 +40,8 @@ public sealed partial class InputFlow
         _sink.Arm(target, pressEnter: false, InsertModeOf(ProfileFor(target)), keepCopy);
         try
         {
-            await _sink.WriteAsync(text, CancellationToken.None);
+            // X-5 (WD-FIXES): Text aus einem eigenen Modus geht in Konsolen einzeilig und ohne Enter hinaus (Vertrag V2).
+            await _sink.WriteAsync(text, await _controller.IsCustomModeTextAsync(text), CancellationToken.None);
         }
         catch (IOException)
         {
@@ -100,7 +101,11 @@ public sealed partial class InputFlow
     private Design.StagePickerViewModel CreateStagePicker()
     {
         var picker = new Design.StagePickerViewModel(ModeSlots.Dictation(_controller.Settings.Refine), PickerActive(),
-            ModeSlots.Customs(_controller.Settings.Refine), zeroForOff: true);
+            ModeSlots.Customs(_controller.Settings.Refine), zeroForOff: true)
+        {
+            // X-2 (WD-FIXES): Profil mit eigener Stufe → eigene Modi wirkten nicht (EffectiveRefine), also Hinweis statt Wahl.
+            CustomBlockedHint = _controller.ActiveProfile is { Profile.Stage.Length: > 0 } ? Loc.Instance["Fix_PickerCustomInProfile"] : null,
+        };
         picker.Chosen += ChooseStage;
         picker.Cancelled += () => Overlay.IsStagePickerOpen = false;
         picker.EditRequested += () =>
