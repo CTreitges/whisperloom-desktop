@@ -19,7 +19,7 @@ internal sealed class LinuxSelectionFlow(
     Func<StagePickerViewModel, Task<string?>> pick,
     Action<string> notify)
 {
-    /// <summary>Markierung, deren Anweisung gerade aufgenommen wird; null = kein Umschreiben offen.</summary>
+    /// <summary>Markierung, deren Anweisung gerade aufgenommen wird; null = kein Umschreiben offen (verfällt mit dem Ende dieser Aufnahme).</summary>
     private string? _rewrite;
 
     /// <returns>"done", "error", "empty", "no-tool", "cancelled", "busy", "stage-locked", "stage-unavailable", "mode-locked" oder "instruction"
@@ -120,8 +120,25 @@ internal sealed class LinuxSelectionFlow(
             return started;
         }
         _rewrite = selection;
+        controller.PropertyChanged += DropWhenRecordingEnds;
         notify(Loc.Instance["Extra_Selection_SpeakInstruction"]);
         return "instruction";
+    }
+
+    /// <summary>
+    /// FOLGE-LINUX-REWRITE: Endet die Aufnahme der Anweisung auf einem anderen Weg als dem nächsten <c>toggle</c> (Verb
+    /// <c>cancel</c> oder <c>stop</c>, Tray, Bühne, Fehlgriff zu kurz), verfällt die Markierung. Sonst schriebe der nächste
+    /// <c>toggle</c> nach einem Start per Verb <c>start</c> oder Tray das neue Diktat als Anweisung auf die alte Markierung um.
+    /// Pause/Weiter (auch die Längen-Grenze) lassen die Aufnahme bestehen und die Markierung offen.
+    /// </summary>
+    private void DropWhenRecordingEnds(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(DictationController.State) || controller.IsRecording)
+        {
+            return;
+        }
+        controller.PropertyChanged -= DropWhenRecordingEnds;
+        _rewrite = null;
     }
 
     /// <summary>Wähler als eigenes kleines Fenster (Linux): Klick, ↑/↓, Tab, 1–9, Enter wählen, Esc bzw. Schließen bricht ab.</summary>
