@@ -11,6 +11,17 @@ public sealed class DictationPageViewModel(SettingsViewModel session, string tog
 
     public bool IsLinux => !Hotkeys.Available;
 
+    /// <summary>
+    /// Sprachwechsel bei offenem Fenster: Tastenkappen und Konfliktwarnungen neu (R-22, EXTRA-DETAILS Nacharbeit 1; Prüfer-Fund:
+    /// nach de → en stand „Strg+Win“ auf der Seite „Dictation“). Die Seite hört auf <c>Loc</c> und meldet sich beim Schließen
+    /// ab; die Einrichtung tut dasselbe in <c>SetupViewModel.RaiseTexts</c>.
+    /// </summary>
+    protected override void OnLanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnLanguageChanged(sender, e);
+        Hotkeys.RefreshTexts();
+    }
+
     /// <summary>Befehl für ein Kürzel der Desktop-Umgebung (Linux).</summary>
     public string ToggleCommand { get; } = toggleCommand;
 

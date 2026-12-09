@@ -327,8 +327,9 @@ public sealed record HistoryActions(
 {
     /// <summary>
     /// Starttasten für den Leerzustand: Halten und Umschalten unter Windows mit eingeschalteten Tastenkürzeln; Windows ohne
-    /// Kürzel leer (Satz mit Tray-Menü und Bühne); Linux null (Satz mit dem Desktop-Kürzel). Prüfer-Funde PR #42.
+    /// Kürzel leer (Satz mit Tray-Menü und Bühne); Linux null (Satz mit dem Desktop-Kürzel). Prüfer-Funde PR #42. Gespeicherte
+    /// Form („Ctrl+Win“); die Anzeige in der Sprache der Oberfläche macht <c>HistoryViewModel.EmptyKeys</c> (R-22).
     /// </summary>
     public static IReadOnlyList<string>? StartKeysFor(Services.DesktopSettings desktop, bool windows) =>
-        !windows ? null : desktop.HotkeysEnabled ? [Localization.KeyNames.Display(desktop.HotkeyHold), Localization.KeyNames.Display(desktop.HotkeyToggle)] : [];
+        !windows ? null : desktop.HotkeysEnabled ? [desktop.HotkeyHold, desktop.HotkeyToggle] : [];
 }

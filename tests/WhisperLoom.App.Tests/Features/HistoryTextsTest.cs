@@ -106,7 +106,7 @@ public sealed class HistoryTextsTest : IDisposable
         await windows.LoadAsync();
         Assert.True(windows.IsEmpty);
         Assert.Equal("Noch keine Diktate", windows.HeaderText);
-        Assert.Equal(["Ctrl+Win", "Ctrl+Space"], windows.EmptyKeys);
+        Assert.Equal(["Strg+Win", "Strg+Leertaste"], windows.EmptyKeys); // R-22: Kappen in der Sprache der Oberfläche
         Assert.Contains("{0}", windows.EmptyTemplate, StringComparison.Ordinal);
         Assert.False(windows.ShowFoot); // keine Werkzeugleiste, kein Status
 
@@ -196,7 +196,10 @@ public sealed class HistoryTextsTest : IDisposable
         // dass Windows ohne Kürzel danach den Linux-Satz („Desktop-Kürzel“) bekam.
         Loc.Instance.SetLanguage("de");
         var on = new Services.DesktopSettings { HotkeyHold = "Ctrl+Win", HotkeyToggle = "Ctrl+Space" };
-        Assert.Equal(["Strg+Win", "Strg+Leertaste"], HistoryActions.StartKeysFor(on, windows: true)); // R-22
+        // R-22: gespeicherte Form; die Kappen in der Sprache der Oberfläche baut EmptyKeys bei jedem Abruf (folgt dem Sprachwechsel).
+        Assert.Equal(["Ctrl+Win", "Ctrl+Space"], HistoryActions.StartKeysFor(on, windows: true));
+        var withKeys = new HistoryViewModel(_f.History, Actions(HistoryActions.StartKeysFor(on, windows: true)), () => Now);
+        Assert.Equal(["Strg+Win", "Strg+Leertaste"], withKeys.EmptyKeys);
         Assert.Null(HistoryActions.StartKeysFor(on, windows: false));
         on.HotkeysEnabled = false;
         var noKeys = HistoryActions.StartKeysFor(on, windows: true);
