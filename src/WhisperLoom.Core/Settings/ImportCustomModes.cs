@@ -19,7 +19,8 @@ public enum CustomModeWarningKind
     /// <summary>
     /// G1 (WD-FIXES): <c>refine.customActive</c> zeigt nach dem Zusammenführen auf einen Modus, den es nicht gibt; es gilt
     /// kein eigener Modus (statt die ganze Datei abzulehnen). <see cref="CustomModeWarning.Mode"/> ist der Name des entfernten
-    /// Modus (Vertrag Nachtrag V6), ohne Namen seine ID.
+    /// Modus (Vertrag Nachtrag V6), ohne Namen seine ID. Ebenso, wenn V2 den Modus der Datei nicht aktiviert und der bisher
+    /// aktive Modus aus der Datei fehlt (FOLGE-IMPORT-V6).
     /// </summary>
     ActiveMissing,
 
@@ -80,7 +81,7 @@ internal static class ImportCustomModes
         var touched = changes.Select(c => c.Id).Where(id => id.Length > 0).ToHashSet(StringComparer.Ordinal);
         var names = changes.Where(c => c.Id.Length > 0).GroupBy(c => c.Id, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Last().Name, StringComparer.Ordinal);
-        var sink = new Warnings(warnings, modeWarnings ?? [], names);
+        var sink = new Warnings(warnings, modeWarnings ?? [], names, current.Refine);
         var remaining = fileModes.Select(m => KeyRoutes.Field(m, "id")).ToHashSet(StringComparer.Ordinal);
         var previous = current.Refine.CustomActive;
         // Bisherige Wahl, wenn es den Modus nach dem Import noch gibt; sonst keiner (der Validator verlangt eine vorhandene ID).
@@ -116,24 +117,45 @@ internal static class ImportCustomModes
         }
     }
 
-    /// <summary>Setzt jede Schreibweise von <c>customActive</c> zurück, die auf einen berührten Modus zeigt und neu gewählt wäre.</summary>
+    /// <summary>
+    /// Setzt jede Schreibweise von <c>customActive</c> zurück, die auf einen berührten Modus zeigt und neu gewählt wäre.
+    /// Beendet der Rückfall auf <c>""</c> dabei den bisher aktiven Modus (die Datei entfernt ihn), sagt die Warnung das
+    /// wie Nachtrag V6 mit dessen Namen — „die bisherige Wahl bleibt“ wäre falsch (FOLGE-IMPORT-V6).
+    /// </summary>
     private static void Reset(JsonObject section, HashSet<string> touched, string previous, string fallback, string path, Warnings warnings)
     {
         foreach (var key in section.Select(p => p.Key).Where(k => k.Equals(ActiveField, StringComparison.OrdinalIgnoreCase)).ToList())
         {
             var value = section[key] is JsonValue v && v.TryGetValue<string>(out var text) ? text : "";
-            if (touched.Contains(value) && value != previous)
+            if (!touched.Contains(value) || value == previous)
             {
-                section[key] = fallback;
-                warnings.Add(CustomModeWarningKind.NotActivated, warnings.NameOf(value),
-                    $"{path}: Modus „{value}“ ist in der Datei neu oder geändert und wird nicht aktiviert; die bisherige Wahl bleibt.");
+                continue;
             }
+            section[key] = fallback;
+            if (fallback != previous)
+            {
+                var removed = RemovedName(warnings.Current, previous);
+                warnings.Add(CustomModeWarningKind.ActiveMissing, removed, $"{path}: {ActiveMissingText(removed)}");
+                continue;
+            }
+            warnings.Add(CustomModeWarningKind.NotActivated, warnings.NameOf(value),
+                $"{path}: Modus „{value}“ ist in der Datei neu oder geändert und wird nicht aktiviert; die bisherige Wahl bleibt.");
         }
     }
 
+    /// <summary>Vertrag Nachtrag V6: Klartext der Warnung, wenn der aktive Modus wegfällt und kein eigener Modus gilt.</summary>
+    internal static string ActiveMissingText(string mode) => $"Eigener Modus „{mode}“ ist nicht vorhanden; es gilt kein eigener Modus.";
+
+    /// <summary>Anzeigename des bisher aktiven Modus <paramref name="id"/> aus dem Stand vor dem Import, ohne Namen seine ID.</summary>
+    internal static string RemovedName(RefineSettings current, string id) =>
+        SyncImport.ShownId(CustomModeRules.Find(current, id) is { Name: var name } && name.Trim().Length > 0 ? name.Trim() : id);
+
     /// <summary>Schreibt jede Warnung als Klartext (CLI) und als Daten (Oberfläche).</summary>
-    private sealed class Warnings(List<string> texts, List<CustomModeWarning> data, Dictionary<string, string> names)
+    private sealed class Warnings(List<string> texts, List<CustomModeWarning> data, Dictionary<string, string> names, RefineSettings current)
     {
+        /// <summary>Stand vor dem Import (Namen entfernter Modi).</summary>
+        public RefineSettings Current => current;
+
         public string NameOf(string id) => names.TryGetValue(id, out var name) && name.Length > 0 ? name : id;
 
         public void Add(CustomModeWarningKind kind, string mode, string text)

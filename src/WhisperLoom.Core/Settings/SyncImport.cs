@@ -248,9 +248,8 @@ public static class SyncImport
             return [];
         }
         merged.Refine.CustomActive = "";
-        var removed = CustomModeRules.Find(current.Refine, id);
-        var shown = ShownId(removed is { Name: var name } && name.Trim().Length > 0 ? name.Trim() : id);
-        var text = $"Eigener Modus „{shown}“ ist nicht vorhanden; es gilt kein eigener Modus.";
+        var shown = ImportCustomModes.RemovedName(current.Refine, id);
+        var text = ImportCustomModes.ActiveMissingText(shown);
         warnings.Add(text);
         return [new CustomModeWarning(CustomModeWarningKind.ActiveMissing, shown, text)];
     }
