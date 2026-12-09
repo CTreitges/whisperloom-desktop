@@ -1199,5 +1199,10 @@
   "Fix_SyncModeChanged": "Geänderter eigener Modus „{0}“: {1}",
   "Fix_SyncModeNotActivated": "Modus „{0}“ ist in der Datei neu oder geändert und wird nicht aktiviert; die bisherige Wahl bleibt.",
   "Fix_SyncModeInstructionChanged": "Anweisung des aktiven Modus „{0}“ wurde durch den Import geändert",
-  "Fix_SyncModeActiveMissing": "Eigener Modus „{0}“ fehlt in den Einstellungen; es gilt kein eigener Modus."
+  "Fix_SyncModeActiveMissing": "Eigener Modus „{0}“ fehlt in den Einstellungen; es gilt kein eigener Modus.",
+  "Extra_Key_Ctrl": "Strg",
+  "Extra_Key_Shift": "Umschalt",
+  "Extra_Key_Space": "Leertaste",
+  "Extra_Key_Win": "Win",
+  "Extra_Key_Delete": "Entf"
 }

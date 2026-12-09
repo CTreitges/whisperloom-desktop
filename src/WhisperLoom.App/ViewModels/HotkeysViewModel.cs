@@ -32,8 +32,11 @@ public sealed partial class HotkeyRowViewModel : ObservableObject
     public string RecordName => Loc.Instance.Format("Hotkey_RecordName", Label);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Warnings))]
+    [NotifyPropertyChangedFor(nameof(Warnings), nameof(Display))]
     private string _value;
+
+    /// <summary>Tastenkappe in der Sprache der Oberfläche („Strg+Win“); <see cref="Value"/> bleibt gespeichert englisch (R-22).</summary>
+    public string Display => KeyNames.Display(Value);
 
     [ObservableProperty]
     private bool _isRecording;
@@ -43,7 +46,11 @@ public sealed partial class HotkeyRowViewModel : ObservableObject
     /// <summary>Warnungen als Text (eine je Zeile); leer = keine.</summary>
     public string Warnings => _owner.WarningsFor(this);
 
-    internal void Refresh() => OnPropertyChanged(nameof(Warnings));
+    internal void Refresh()
+    {
+        OnPropertyChanged(nameof(Warnings));
+        OnPropertyChanged(nameof(Display));
+    }
 
     partial void OnValueChanged(string value) => _owner.RowChanged();
 
@@ -187,6 +194,15 @@ public sealed partial class HotkeysViewModel : ObservableObject
             row.Refresh();
         }
         Changed?.Invoke();
+    }
+
+    /// <summary>Nach einem Sprachwechsel: Tastenkappen und Warnungen neu, ohne etwas zu ändern (R-22).</summary>
+    internal void RefreshTexts()
+    {
+        foreach (var row in (HotkeyRowViewModel[])[.. Rows, Selection])
+        {
+            row.Refresh();
+        }
     }
 
     internal string WarningsFor(HotkeyRowViewModel row)

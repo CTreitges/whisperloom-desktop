@@ -301,10 +301,10 @@
             <Border Classes="card" IsVisible="{Binding Windows}">
               <StackPanel>
                 <ds:SettingRow TitleKey="Hotkey_Hold" DescriptionKey="Setup_HoldDesc">
-                  <Border Classes="keycap"><TextBlock x:Name="HoldCombo" Text="{Binding Settings.Hotkeys.Hold.Value}" /></Border>
+                  <Border Classes="keycap"><TextBlock x:Name="HoldCombo" Text="{Binding Settings.Hotkeys.Hold.Display}" /></Border>
                 </ds:SettingRow>
                 <ds:SettingRow TitleKey="Hotkey_Toggle" DescriptionKey="Setup_ToggleDesc">
-                  <Border Classes="keycap"><TextBlock x:Name="ToggleCombo" Text="{Binding Settings.Hotkeys.Toggle.Value}" /></Border>
+                  <Border Classes="keycap"><TextBlock x:Name="ToggleCombo" Text="{Binding Settings.Hotkeys.Toggle.Display}" /></Border>
                 </ds:SettingRow>
                 <ds:SettingRow TitleKey="Setup_HotkeyTest" DescriptionKey="Setup_HotkeyTestDesc" Stacked="True" IsVisible="{Binding Hotkey.Available}">
                   <StackPanel Spacing="{DynamicResource Loom.Space.2}">

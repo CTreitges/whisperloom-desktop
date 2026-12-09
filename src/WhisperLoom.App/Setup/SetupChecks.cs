@@ -121,8 +121,8 @@ public sealed partial class HotkeyCheck(HotkeysViewModel hotkeys, Func<Task<stri
             var match = new[] { _hotkeys.Hold, _hotkeys.Toggle, _hotkeys.Stage, _hotkeys.Reinsert, _hotkeys.Selection }.FirstOrDefault(r => Hotkey.Parse(r.Value) == pressed);
             Recognized = match is not null;
             Status = match is null
-                ? Loc.Instance.Format("Setup_HotkeyOther", pressed.ToString())
-                : Loc.Instance.Format("Setup_HotkeyOk", match.Label, match.Value);
+                ? Loc.Instance.Format("Setup_HotkeyOther", KeyNames.Display(pressed.ToString()))
+                : Loc.Instance.Format("Setup_HotkeyOk", match.Label, match.Display);
         }
         finally
         {

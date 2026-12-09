@@ -330,5 +330,5 @@ public sealed record HistoryActions(
     /// Kürzel leer (Satz mit Tray-Menü und Bühne); Linux null (Satz mit dem Desktop-Kürzel). Prüfer-Funde PR #42.
     /// </summary>
     public static IReadOnlyList<string>? StartKeysFor(Services.DesktopSettings desktop, bool windows) =>
-        !windows ? null : desktop.HotkeysEnabled ? [desktop.HotkeyHold, desktop.HotkeyToggle] : [];
+        !windows ? null : desktop.HotkeysEnabled ? [Localization.KeyNames.Display(desktop.HotkeyHold), Localization.KeyNames.Display(desktop.HotkeyToggle)] : [];
 }
