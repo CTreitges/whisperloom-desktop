@@ -65,6 +65,12 @@ public sealed partial class HelpSectionViewModel : ObservableObject, IDisposable
 
     internal IReadOnlyList<HelpShortcutView> ShortcutRows { get; set; } = [];
 
+    internal void SetShortcuts(IReadOnlyList<HelpShortcutView> rows)
+    {
+        ShortcutRows = rows;
+        OnPropertyChanged(nameof(Shortcuts));
+    }
+
     /// <summary>Ziel von „Einstellung öffnen“ (WD-HELP, R-10); null = Abschnitt ohne Knopf.</summary>
     public HelpSetting? Setting => HelpCatalog.SettingFor(Topic?.Id);
 
