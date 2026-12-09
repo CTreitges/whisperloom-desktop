@@ -186,4 +186,64 @@ public sealed class FolgeImportV6Test : IDisposable
         Assert.StartsWith("desktop.profiles[].customActive", warning.Text, StringComparison.Ordinal);
         Assert.DoesNotContain(preview.Warnings, w => w.Contains(NotActivatedTail, StringComparison.Ordinal));
     }
+
+    // F11 / Vertrag V9: Die Datei bringt ausdrücklich customActive:"" mit und enthält „E-Mail“ nicht — auch das beendet den
+    // lokal aktiven Modus und warnt wie V6 mit dessen Namen. Gilt für jeden Import (Sync-Seite, CLI, Firmenvorgabe).
+    private const string ExportWithEmptyActive = $$$"""{"schemaVersion":1,"refine":{"customModes":[{{{NoteNew}}}],"customActive":""}}""";
+
+    [AvaloniaFact]
+    public async Task F11_sync_page_import_with_empty_custom_active_names_the_removed_mode()
+    {
+        using var f = new ControllerFixture(DeviceB());
+        var window = ReviewFixGesamtTest.OpenSettings(f, "system");
+        var vm = window.Settings!;
+
+        await vm.Sync.Preview(ExportWithEmptyActive);
+        Dispatcher.UIThread.RunJobs();
+        var status = window.GetVisualDescendants().OfType<HintRow>().Single(h => h.Name == "SyncStatus").Text!;
+        Assert.Contains(Loc.Instance.Format("Fix_SyncModeActiveMissing", "E-Mail"), status, StringComparison.Ordinal);
+        await vm.Sync.ApplyCommand.ExecuteAsync(null);
+
+        var saved = f.Store.Load();
+        Assert.Equal("", saved.Refine.CustomActive);
+        Assert.Equal(["note"], saved.Refine.CustomModes.Select(m => m.Id));
+        AssertOtherFieldsKept(saved);
+        window.Close();
+    }
+
+    [Theory]
+    [InlineData("import")]
+    [InlineData("provision")]
+    public async Task F11_cli_import_with_empty_custom_active_names_the_removed_mode(string verb)
+    {
+        var (code, after) = await CliAsync(verb, ExportWithEmptyActive);
+
+        Assert.Equal(0, code);
+        Assert.Equal("", after.Refine.CustomActive);
+        var warning = Assert.Single(_err.ToString().Split('\n'), l => l.Contains("es gilt kein eigener Modus", StringComparison.Ordinal));
+        Assert.Contains("„E-Mail“", warning, StringComparison.Ordinal);
+        AssertOtherFieldsKept(after);
+    }
+
+    [Fact]
+    public void F11_neighbour_empty_custom_active_while_the_mode_stays_in_the_file_does_not_warn()
+    {
+        // „E-Mail“ bleibt in der Datei: die Datei schaltet nur auf „kein eigener Modus“, nichts wird entfernt.
+        var json = $$$"""{"schemaVersion":1,"refine":{"customModes":[{{{Mail}}}],"customActive":""}}""";
+
+        var preview = SyncImport.Preview(DeviceB(), SyncDocument.Parse(json), PolicySettings.None, []);
+
+        Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
+        Assert.Equal("", preview.Settings!.Refine.CustomActive);
+        Assert.Empty(preview.CustomModeWarnings);
+    }
+
+    [Fact]
+    public void F11_neighbour_empty_custom_active_without_a_local_active_mode_does_not_warn()
+    {
+        var preview = SyncImport.Preview(DeviceB(active: ""), SyncDocument.Parse(ExportWithEmptyActive), PolicySettings.None, []);
+
+        Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
+        Assert.Empty(preview.CustomModeWarnings);
+    }
 }

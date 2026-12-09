@@ -89,7 +89,8 @@ internal static class ImportCustomModes
 
         foreach (var refine in refines)
         {
-            Reset(refine, touched, previous, fallback, "refine.customActive", sink);
+            // Beendet der Rückfall den aktiven Modus, warnt SyncImport.Merge einmal für jeden Import (Nachtrag V9).
+            Reset(refine, touched, previous, fallback, "refine.customActive", sink, warnEnded: false);
         }
         // Wirksam nach dem Import: der Wert der Datei (letzte Schreibweise), sonst die bisherige Wahl.
         var active = refines.LastOrDefault(r => Last(r, ActiveField) is not null) is { } withActive ? KeyRoutes.Field(withActive, ActiveField) : previous;
@@ -99,7 +100,7 @@ internal static class ImportCustomModes
         foreach (var profile in (ImportProfiles.Profiles(incoming) ?? []).OfType<JsonObject>())
         {
             var was = oldProfiles.GetValueOrDefault(ImportProfiles.Identity(profile), "");
-            Reset(profile, touched, was, remaining.Contains(was) ? was : "", "desktop.profiles[].customActive", sink);
+            Reset(profile, touched, was, remaining.Contains(was) ? was : "", "desktop.profiles[].customActive", sink, warnEnded: true);
             WarnChangedActive(KeyRoutes.Field(profile, ActiveField), was, newInstruction, "desktop.profiles[].customActive", sink);
         }
         return changes;
@@ -120,9 +121,11 @@ internal static class ImportCustomModes
     /// <summary>
     /// Setzt jede Schreibweise von <c>customActive</c> zurück, die auf einen berührten Modus zeigt und neu gewählt wäre.
     /// Beendet der Rückfall auf <c>""</c> dabei den bisher aktiven Modus (die Datei entfernt ihn), sagt die Warnung das
-    /// wie Nachtrag V6 mit dessen Namen — „die bisherige Wahl bleibt“ wäre falsch (FOLGE-IMPORT-V6).
+    /// wie Nachtrag V6 mit dessen Namen — „die bisherige Wahl bleibt“ wäre falsch (FOLGE-IMPORT-V6). Mit
+    /// <paramref name="warnEnded"/> = false warnt hier keiner, weil der Aufrufer die Warnung an anderer Stelle einmal ausgibt.
     /// </summary>
-    private static void Reset(JsonObject section, HashSet<string> touched, string previous, string fallback, string path, Warnings warnings)
+    private static void Reset(JsonObject section, HashSet<string> touched, string previous, string fallback, string path, Warnings warnings,
+        bool warnEnded)
     {
         foreach (var key in section.Select(p => p.Key).Where(k => k.Equals(ActiveField, StringComparison.OrdinalIgnoreCase)).ToList())
         {
@@ -134,8 +137,11 @@ internal static class ImportCustomModes
             section[key] = fallback;
             if (fallback != previous)
             {
-                var removed = RemovedName(warnings.Current, previous);
-                warnings.Add(CustomModeWarningKind.ActiveMissing, removed, $"{path}: {ActiveMissingText(removed)}");
+                if (warnEnded)
+                {
+                    var removed = RemovedName(warnings.Current, previous);
+                    warnings.Add(CustomModeWarningKind.ActiveMissing, removed, $"{path}: {ActiveMissingText(removed)}");
+                }
                 continue;
             }
             warnings.Add(CustomModeWarningKind.NotActivated, warnings.NameOf(value),
