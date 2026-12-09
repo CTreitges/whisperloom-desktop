@@ -40,7 +40,8 @@ public sealed partial class InputFlow
         _sink.Arm(target, pressEnter: false, InsertModeOf(ProfileFor(target)), keepCopy);
         try
         {
-            await _sink.WriteAsync(text, CancellationToken.None);
+            // X-5 (WD-FIXES): Text aus einem eigenen Modus geht in Konsolen einzeilig und ohne Enter hinaus (Vertrag V2).
+            await _sink.WriteAsync(text, await _controller.IsCustomModeTextAsync(text), CancellationToken.None);
         }
         catch (IOException)
         {

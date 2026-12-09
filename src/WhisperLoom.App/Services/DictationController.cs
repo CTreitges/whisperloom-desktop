@@ -299,6 +299,7 @@ public sealed partial class DictationController : ObservableObject
             ct.ThrowIfCancellationRequested();
             LastRaw = result.Raw;
             LastResult = result.Text;
+            LastResultCustom = refinement.Custom is not null;
             LastRefined = job.Refined = result.Result;
             try
             {

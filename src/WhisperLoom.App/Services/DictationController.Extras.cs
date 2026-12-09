@@ -99,6 +99,30 @@ public sealed partial class DictationController
     public async Task<IReadOnlyList<HistoryEntry>> HistoryIfEnabledAsync() =>
         Settings.History.Enabled ? await _history.ListAsync(CancellationToken.None) : [];
 
+    /// <summary>Ob <see cref="LastResult"/> aus einem eigenen Modus stammt (X-5, WD-FIXES).</summary>
+    public bool LastResultCustom { get; private set; }
+
+    /// <summary>
+    /// X-5 (WD-FIXES, Vertrag V2): Stammt <paramref name="text"/> aus einem eigenen Modus — letztes Ergebnis dieser Sitzung
+    /// oder ein Verlaufseintrag mit gleichem Text? Dann gibt die Senke in Konsolen ohne Enter und einzeilig aus. Im Zweifel
+    /// (gleicher Text aus beiden Arten) gilt die Regel für eigene Modi, die sichere Seite.
+    /// </summary>
+    public async Task<bool> IsCustomModeTextAsync(string text)
+    {
+        if (LastResultCustom && text == LastResult)
+        {
+            return true;
+        }
+        try
+        {
+            return (await HistoryIfEnabledAsync()).Any(e => e.Refinement.Custom is not null && e.Text == text);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Text fürs erneute Einfügen: letztes Ergebnis dieser Sitzung, sonst der neueste Verlaufseintrag.</summary>
     public async Task<string?> LatestTextAsync()
     {
@@ -165,6 +189,7 @@ public sealed partial class DictationController
             var refined = await _pipeline.RefineAsync(entry.Raw, entry.Language, RefinementOf(WithStage(Settings.Refine, stage)), ct);
             LastRaw = entry.Raw;
             LastResult = refined.Text;
+            LastResultCustom = false;
             LastRefined = refined;
             try
             {
