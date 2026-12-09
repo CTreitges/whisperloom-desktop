@@ -122,7 +122,7 @@ public class HotkeyAndManagementPolicyTest
         current.Management.ServerUrl = "https://wl.example.com";
         current.Management.State = "approved";
 
-        var preview = SyncFixtures.Import(json, current);
+        var preview = SyncFixtures.ImportBehindBoundary(json, current);
 
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         Assert.Equal(("https://wl.example.com", "approved", true),

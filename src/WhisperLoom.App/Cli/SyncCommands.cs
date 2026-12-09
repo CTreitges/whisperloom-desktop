@@ -29,6 +29,13 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
                 _ => throw new ArgumentOutOfRangeException(nameof(verb), verb, null),
             };
         }
+        catch (SyncFormatException e) when (e.Code == SyncFieldNames.CaseDuplicate)
+        {
+            // FIX-CASE-KEYS: Köder-Schreibweise; Erkennung nur mit Metadaten.
+            new AppLog(dataDir).Event("import.rejected", ("reason", e.Code), ("verb", verb));
+            errors.WriteLine($"error {Localization.Loc.Instance["Fix_SyncFieldCase"]}");
+            return 1;
+        }
         catch (Exception e) when (e is SyncFormatException or NotSupportedException or IOException or UnauthorizedAccessException or JsonException)
         {
             errors.WriteLine($"error {e.Message}");

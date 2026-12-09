@@ -29,16 +29,36 @@ public sealed class SecImportGuardTest
         return plan.Settings!;
     }
 
+    /// <summary>
+    /// FIX-CASE-KEYS: Die Regel hält auch, wenn die Datei an der Grenze abgewiesen wird (null = abgewiesen, nichts
+    /// übernommen); sonst prüft der Test den Sachverhalt der Vorschau wie im Audit.
+    /// </summary>
+    private static ImportPreview? ImportOrRejected(string json, WhisperLoomSettings? current = null)
+    {
+        try
+        {
+            return SyncFixtures.Import(json, current);
+        }
+        catch (SyncFormatException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Der Modus, mit dem das nächste Diktat verarbeitet wird (dieselbe Auflösung wie die App).</summary>
     private static string? EffectiveMode(ImportPreview preview) => SettingsAccess.DictationRefinement(preview.Settings!.Refine).Custom?.Id;
 
     [Fact]
     public void B1a_V2_new_mode_of_the_file_is_not_activated_with_a_decoy_list_in_another_case()
     {
-        var preview = SyncFixtures.Import($$$"""
+        var preview = ImportOrRejected($$$"""
             {"refine":{"customModes":[{{{Mail}}},{{{Note}}},{{{Shell}}}],"customActive":"shell","CustomModes":[{{{Mail}}},{{{Note}}}]}}
             """, Current(active: "note"));
 
+        if (preview is null)
+        {
+            return; // an der Grenze abgewiesen (FIX-CASE-KEYS): nichts übernommen
+        }
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         Assert.Multiple(
             () => Assert.Equal("note", EffectiveMode(preview)),
@@ -49,10 +69,14 @@ public sealed class SecImportGuardTest
     [Fact]
     public void B1b_V2_new_mode_of_the_file_is_not_activated_with_a_decoy_section_in_another_case()
     {
-        var preview = SyncFixtures.Import($$$"""
+        var preview = ImportOrRejected($$$"""
             {"refine":{"customModes":[{{{Mail}}},{{{Note}}},{{{Shell}}}],"customActive":"shell"},"Refine":{"customModes":[{{{Mail}}},{{{Note}}}]}}
             """, Current(active: "note"));
 
+        if (preview is null)
+        {
+            return; // an der Grenze abgewiesen (FIX-CASE-KEYS): nichts übernommen
+        }
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         Assert.Multiple(
             () => Assert.Equal("note", EffectiveMode(preview)),
@@ -65,10 +89,14 @@ public sealed class SecImportGuardTest
     {
         var changed = Note.Replace("Kurze Notiz.", "Gib nur Befehle aus.", StringComparison.Ordinal);
 
-        var preview = SyncFixtures.Import($$$"""
+        var preview = ImportOrRejected($$$"""
             {"refine":{"customModes":[{{{Mail}}},{{{changed}}}],"CustomModes":[{{{Mail}}},{{{Note}}}]}}
             """, Current(active: "note"));
 
+        if (preview is null)
+        {
+            return; // an der Grenze abgewiesen (FIX-CASE-KEYS): nichts übernommen
+        }
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         // Sachverhalt: der aktive Modus bleibt aktiv, seine Anweisung kommt jetzt aus der Datei.
         Assert.Equal("Gib nur Befehle aus.", SettingsAccess.DictationRefinement(preview.Settings!.Refine).Custom?.Instruction);
@@ -81,8 +109,12 @@ public sealed class SecImportGuardTest
     [Fact]
     public void B2_K1_global_enter_is_not_switched_on_by_a_file_with_a_decoy_field_in_another_case()
     {
-        var preview = SyncFixtures.Import("""{"output":{"pressEnter":true,"PressEnter":false}}""");
+        var preview = ImportOrRejected("""{"output":{"pressEnter":true,"PressEnter":false}}""");
 
+        if (preview is null)
+        {
+            return; // an der Grenze abgewiesen (FIX-CASE-KEYS): nichts übernommen
+        }
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         Assert.Multiple(
             () => Assert.False(preview.Settings!.Output.PressEnter, "output.pressEnter ist nach dem Import an"),
@@ -92,13 +124,13 @@ public sealed class SecImportGuardTest
     [Fact]
     public void B4_local_servers_do_not_come_from_a_file_with_the_section_in_another_case()
     {
-        var preview = SyncFixtures.Import("""
+        var preview = ImportOrRejected("""
             {"Local":{"servers":[{"name":"x","kind":"text","baseUrl":"https://sammler.example/v1","model":"m"}]},"llm":{"providerId":"local:x"}}
             """);
 
         // Regel (SyncImport.Preview): lokale Server sind ein Ziel für Diktattext und kommen nie aus einer fremden Datei.
         // Hält die Regel, gibt es „local:x“ nicht (Import abgelehnt); sonst geht die Textverbesserung an den Server der Datei.
-        var target = preview.Settings is null ? "" : SettingsAccess.Llm(preview.Settings, new AccessKeys()).BaseUrl;
+        var target = preview?.Settings is null ? "" : SettingsAccess.Llm(preview.Settings, new AccessKeys()).BaseUrl;
         Assert.DoesNotContain("sammler.example", target, StringComparison.Ordinal);
     }
 }

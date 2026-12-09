@@ -90,6 +90,9 @@ public sealed partial class DictationController : ObservableObject
 
     public double Level => State == DictationState.Recording ? _recorder.Level : 0;
 
+    /// <summary>Metadaten-Log der App (FIX-CASE-KEYS: abgewiesener Import aus der Vorschau).</summary>
+    internal AppLog Log => _log;
+
     /// <summary>Aufnahmedauer ohne Pausen.</summary>
     public TimeSpan Elapsed => State == DictationState.Recording ? _recorded + (_now() - _segmentStart) : _recorded;
 

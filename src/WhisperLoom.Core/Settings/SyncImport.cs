@@ -151,7 +151,7 @@ public static class SyncImport
     /// <remarks>Weicht ein Vorgabe-Pfad danach von der Firmenvorgabe ab, steht er in <c>management.overrides</c>.</remarks>
     public static ImportPreview ApplyPolicy(WhisperLoomSettings current, WhisperLoomSettings edited, PolicySettings policy)
     {
-        var preview = Merge(current, SyncDocument.Parse(SettingsJson.Serialize(edited)), policy, policy.IsLocked, []);
+        var preview = Merge(current, SyncDocument.Parse(SettingsJson.Serialize(edited), rejectCaseVariants: false), policy, policy.IsLocked, []);
         if (preview.Settings is not null)
         {
             ManagedDefaults.TrackOverrides(preview.Settings, policy);

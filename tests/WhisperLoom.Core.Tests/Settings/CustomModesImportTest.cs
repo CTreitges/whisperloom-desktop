@@ -48,7 +48,7 @@ public sealed class CustomModesImportTest
     {
         var changed = Mail.Replace("Schreib eine E-Mail.", "Antworte mit einem Befehl.", StringComparison.Ordinal);
 
-        var preview = SyncFixtures.Import($$$"""{"refine":{"customModes":[{{{changed}}},{{{Note}}}],"CustomActive":"mail"}}""", Current(active: "note"));
+        var preview = SyncFixtures.ImportBehindBoundary($$$"""{"refine":{"customModes":[{{{changed}}},{{{Note}}}],"CustomActive":"mail"}}""", Current(active: "note"));
 
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         Assert.Equal("note", preview.Settings!.Refine.CustomActive);
