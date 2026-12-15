@@ -23,6 +23,12 @@ public sealed record ConfigPlan(WhisperLoomSettings? Settings, PolicySettings Po
     /// <summary>Verteilt-Modus: Key-Name → Ziel, für das der Firmen-Key bestimmt ist (Zugang bzw. eigener Anbieter).</summary>
     public IReadOnlyDictionary<string, KeyTarget> KeyTargets { get; init; } = new Dictionary<string, KeyTarget>();
 
+    /// <summary>
+    /// F3: Felder der Server-Antwort, die nicht auf der Positivliste stehen und verworfen wurden (<see cref="ConfigFields"/>).
+    /// Die Namen stammen vom Server: fürs Log nur die Anzahl.
+    /// </summary>
+    public IReadOnlyList<string> StrippedFields { get; init; } = [];
+
     public override string ToString() => $"ConfigPlan(keyMode={KeyMode}, keys={CompanyKeys.Count}, drops={DroppedKeys.Count}, errors={Errors.Count})";
 }
 
@@ -53,10 +59,25 @@ public static class ConfigApply
         var root = Root(config, keyMode);
 
         ProvisioningPlan plan;
+        IReadOnlyList<string> stripped;
         try
         {
+            var file = SyncDocument.Parse(root.ToJsonString());
+            // F3: nach Parse (Migration, Köder-Namen abgewiesen) und vor jeder Regel nur die Felder der Positivliste.
+            stripped = ConfigFields.Strip(file.Settings);
+            // Was gestrichen ist, hinterlässt auch keine Stufe (sonst „Vorgabe ohne Wert“ für die ganze Antwort bzw. eine
+            // Sperre auf dem Gerätewert) und keinen Namen bei den abgeschalteten Modellen (deren Pfade gehen ins Log).
+            if (file.Policy?["levels"] is JsonObject levels)
+            {
+                foreach (var path in levels.Select(l => l.Key)
+                    .Where(p => stripped.Any(s => p == s || p.StartsWith(s + ".", StringComparison.Ordinal))).ToList())
+                {
+                    levels.Remove(path);
+                }
+            }
+            file = file with { RetiredModels = [.. (file.RetiredModels ?? []).Where(p => ConfigFields.Allowed.Contains(p))] };
             // Keine Drops hier: die zählen erst nach Attach/Detach auf dem Endstand (unten).
-            plan = Provisioning.Plan(current, SyncDocument.Parse(root.ToJsonString()), []);
+            plan = Provisioning.Plan(current, file, []);
         }
         catch (Exception e) when (e is SyncFormatException or NotSupportedException)
         {
@@ -119,7 +140,10 @@ public static class ConfigApply
         var drops = Provisioning.KeyDrops(current, settings,
             storedKeys ?? Provisioning.CandidateKeys(current, settings.Providers.Custom.Select(c => ProvidersSettings.CustomPrefix + c.Id)), []);
         warnings.AddRange(Provisioning.DropWarnings(drops));
-        return new ConfigPlan(settings, policy, keyMode, keys, [], warnings) { DroppedKeys = drops, KeyTargets = targets, RetiredFixed = plan.RetiredFixed };
+        return new ConfigPlan(settings, policy, keyMode, keys, [], warnings)
+        {
+            DroppedKeys = drops, KeyTargets = targets, RetiredFixed = plan.RetiredFixed, StrippedFields = stripped,
+        };
     }
 
     /// <summary>
