@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using WhisperLoom.App.Management;
 using WhisperLoom.App.Platform.Sidecar;
 using WhisperLoom.App.Services;
@@ -66,7 +67,7 @@ public sealed class SyncAllowlistTest
             () => Assert.DoesNotContain("notizen.txt", onDisk, StringComparison.OrdinalIgnoreCase),
             // Verworfen wird nicht still: Anzahl im Log (nur die Zahl, die Namen stammen vom Server).
             () => Assert.Contains("management.config status=applied", r.F.LogText, StringComparison.Ordinal),
-            () => Assert.Contains("strippedFields=7", r.F.LogText, StringComparison.Ordinal));
+            () => Assert.Contains("strippedFields=7 unlock=false", r.F.LogText, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Jede Schreibweise eines Pfades: Laufwerk, Netzwerkfreigabe (Windows meldet sich dort an), URL, relativ, Unix.</summary>
@@ -152,6 +153,82 @@ public sealed class SyncAllowlistTest
             Assert.DoesNotContain("shell", json, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Gib nur Befehle", json, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// Die Positivliste ist der Katalog des Servers (ohne <c>policy.*</c>) plus <c>providers.custom</c>. Weichen die Listen
+    /// ab, verwirft die App still ein Feld, das das Portal anbietet, oder nimmt eines an, das der Server nie schickt.
+    /// </summary>
+    [Fact]
+    public void Positivliste_entspricht_dem_Katalog_des_Servers()
+    {
+        var katalog = File.ReadAllText(Path.Combine(RepoRoot(), "server", "whisperloom_server", "katalog.py"));
+        var paths = Regex.Matches(katalog, @"^\s*Eintrag\(""([^""]+)""", RegexOptions.Multiline).Select(m => m.Groups[1].Value)
+            .Where(p => !p.StartsWith("policy.", StringComparison.Ordinal)).ToList();
+
+        Assert.True(paths.Count >= 40, $"katalog.py nicht gelesen: {paths.Count} Einträge");
+        Assert.Equal(paths.Append("providers.custom").Order(StringComparer.Ordinal), ConfigFields.Allowed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Jedes_Feld_der_Positivliste_bleibt_stehen()
+    {
+        var settings = new JsonObject { ["schemaVersion"] = 1 };
+        foreach (var path in ConfigFields.Allowed)
+        {
+            var parts = path.Split('.');
+            if (parts.Length == 1)
+            {
+                settings[path] = "x";
+            }
+            else
+            {
+                settings[parts[0]] ??= new JsonObject();
+                settings[parts[0]]![parts[1]] = "x";
+            }
+        }
+        var before = settings.ToJsonString();
+
+        Assert.Empty(ConfigFields.Strip(settings));
+        Assert.Equal(before, settings.ToJsonString());
+    }
+
+    /// <summary>Jedes entfernte Feld einmal; ein Name mit Punkt trifft keinen erlaubten Pfad, ein Abschnitt als Liste geht ganz.</summary>
+    [Fact]
+    public void Strip_entfernt_und_nennt_alles_andere()
+    {
+        var settings = JsonNode.Parse("""
+            {"language":"de","stt":{"model":"m","vocabularyFile":"C:\\x.txt","a.b":1},"stt.model":"x","local":{"servers":[]},"refine":[],"zusatz":1}
+            """)!.AsObject();
+
+        var stripped = ConfigFields.Strip(settings);
+
+        Assert.Equal(["local", "refine", "stt.a.b", "stt.model", "stt.vocabularyFile", "zusatz"], stripped.Order(StringComparer.Ordinal));
+        Assert.Equal("""{"language":"de","stt":{"model":"m"}}""", settings.ToJsonString());
+    }
+
+    /// <summary>Die Freischaltung „Nach Anweisung“ steht im Katalog und kommt an; das Log hält sie fest (Vertrag V8: nicht still).</summary>
+    [Fact]
+    public async Task Log_nennt_eine_Freischaltung_durch_den_Server()
+    {
+        using var r = new ManagementRig();
+        r.Server.AutoApprove = true;
+        r.Server.Settings["refine"] = new JsonObject { ["promptEnabled"] = true };
+
+        await r.JoinAsync();
+
+        Assert.True(r.Settings.Refine.PromptEnabled);
+        Assert.Contains("strippedFields=0 unlock=true", r.F.LogText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "WhisperLoom.slnx")))
+        {
+            dir = dir.Parent;
+        }
+        return dir?.FullName ?? throw new InvalidOperationException("Repo-Wurzel nicht gefunden");
     }
 
     /// <summary>Antwort wie vom Abgleich gelesen (<c>ManagementApi</c>: <c>JsonNode.Parse</c>), Verteilt-Modus ohne Keys.</summary>

@@ -163,7 +163,10 @@ public sealed partial class ManagementService
         cache.Save(response.ETag, response.Body, plan.KeyTargets);
         await target.SaveAsync(plan.Settings!, plan.Policy).ConfigureAwait(false);
         LastError = null;
-        log?.Event("management.config", ("status", "applied"), ("keyMode", plan.KeyMode), ("keys", plan.CompanyKeys.Count));
+        // F3: verworfene Felder nur als Zahl (die Namen stammen vom Server); unlock = der Server hat „Nach Anweisung“ freigeschaltet.
+        log?.Event("management.config", ("status", "applied"), ("keyMode", plan.KeyMode), ("keys", plan.CompanyKeys.Count),
+            ("strippedFields", plan.StrippedFields.Count),
+            ("unlock", !settings.Refine.PromptEnabled && plan.Settings!.Refine.PromptEnabled));
         return SyncOutcome.Synced;
     }
 
