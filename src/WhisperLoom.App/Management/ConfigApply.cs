@@ -65,6 +65,17 @@ public static class ConfigApply
             var file = SyncDocument.Parse(root.ToJsonString());
             // F3: nach Parse (Migration, Köder-Namen abgewiesen) und vor jeder Regel nur die Felder der Positivliste.
             stripped = ConfigFields.Strip(file.Settings);
+            // Was gestrichen ist, hinterlässt auch keine Stufe (sonst „Vorgabe ohne Wert“ für die ganze Antwort bzw. eine
+            // Sperre auf dem Gerätewert) und keinen Namen bei den abgeschalteten Modellen (deren Pfade gehen ins Log).
+            if (file.Policy?["levels"] is JsonObject levels)
+            {
+                foreach (var path in levels.Select(l => l.Key)
+                    .Where(p => stripped.Any(s => p == s || p.StartsWith(s + ".", StringComparison.Ordinal))).ToList())
+                {
+                    levels.Remove(path);
+                }
+            }
+            file = file with { RetiredModels = [.. (file.RetiredModels ?? []).Where(p => ConfigFields.Allowed.Contains(p))] };
             // Keine Drops hier: die zählen erst nach Attach/Detach auf dem Endstand (unten).
             plan = Provisioning.Plan(current, file, []);
         }

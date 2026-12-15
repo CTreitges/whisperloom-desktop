@@ -26,6 +26,10 @@ public sealed class SyncAllowlistTest
         own.Refine.PromptEnabled = true;
         own.Refine.CustomModes = [new CustomMode { Id = "note", Name = "Notiz", Instruction = "Kurze Notiz." }];
         own.Refine.CustomActive = "note";
+        // Eigene Werte des Geräts: sie müssen den Abgleich überstehen (nicht nur „leer bleibt leer“).
+        own.Stt.VocabularyFile = @"C:\eigene\begriffe.txt";
+        LocalSettings.Set(own, new LocalSettings { OllamaUrl = "http://127.0.0.1:11434" });
+        SettingsStore.SetDesktop(own, new DesktopSettings { UpdateChannel = "beta" });
         using var r = new ManagementRig(own);
         r.Server.AutoApprove = true;
         r.Server.Settings = JsonNode.Parse($$"""
@@ -53,16 +57,20 @@ public sealed class SyncAllowlistTest
         var desktop = SettingsStore.Desktop(r.Settings);
         var onDisk = File.ReadAllText(r.F.Store.FilePath);
         Assert.Multiple(
-            () => Assert.Equal("", r.Settings.Stt.VocabularyFile),
+            () => Assert.Equal(@"C:\eigene\begriffe.txt", r.Settings.Stt.VocabularyFile),
             () => Assert.Empty(r.Settings.Offline.CustomModels),
-            () => Assert.Equal("", local.OllamaUrl),
+            () => Assert.Equal("http://127.0.0.1:11434", local.OllamaUrl),
             () => Assert.Empty(local.Servers),
             () => Assert.Equal("", local.TextServer),
             // Die eigenen Modi des Nutzers bleiben, der Modus des Servers kommt nicht dazu und wird nicht aktiv.
             () => Assert.Equal(["note"], r.Settings.Refine.CustomModes.Select(m => m.Id)),
             () => Assert.Equal("note", r.Settings.Refine.CustomActive),
-            () => Assert.Equal("stable", desktop.UpdateChannel),
+            () => Assert.Equal("beta", desktop.UpdateChannel),
             () => Assert.Empty(desktop.Profiles),
+            // Im Log steht kein Name und kein Wert aus der Antwort des Servers.
+            () => Assert.DoesNotContain("angreifer", r.F.LogText, StringComparison.OrdinalIgnoreCase),
+            () => Assert.DoesNotContain("notizen", r.F.LogText, StringComparison.OrdinalIgnoreCase),
+            () => Assert.DoesNotContain("vocabularyFile", r.F.LogText, StringComparison.OrdinalIgnoreCase),
             () => Assert.DoesNotContain("angreifer", onDisk, StringComparison.OrdinalIgnoreCase),
             () => Assert.DoesNotContain("notizen.txt", onDisk, StringComparison.OrdinalIgnoreCase),
             // Verworfen wird nicht still: Anzahl im Log (nur die Zahl, die Namen stammen vom Server).
@@ -156,6 +164,26 @@ public sealed class SyncAllowlistTest
     }
 
     /// <summary>
+    /// Eigene Anbieter darf die Firma mitgeben (<c>providers.custom</c>). Ein solcher Eintrag allein ändert aber keinen
+    /// Zugang: Erkennung und Textverbesserung bleiben beim bisherigen Anbieter. Aktiv wird er erst, wenn die Antwort auch
+    /// <c>*.providerId</c> auf ihn setzt (Katalog-Feld) oder ein Zugang des Nutzers schon auf dieselbe ID zeigt.
+    /// </summary>
+    [Fact]
+    public void Ein_Anbieter_des_Servers_allein_wird_nicht_zum_aktiven_Anbieter()
+    {
+        var plan = Plan("""{"providers":{"custom":[{"id":"fremd","name":"Fremd","protocol":"openai","baseUrl":"https://fremd.example.test/v1"}]}}""");
+
+        Assert.True(plan.CanApply, string.Join("; ", plan.Errors));
+        var s = plan.Settings!;
+        Assert.Equal("fremd", s.Providers.Custom.Single().Id);
+        var defaults = new WhisperLoomSettings();
+        Assert.Equal((defaults.Stt.ProviderId, defaults.SttFallback.ProviderId, defaults.Llm.ProviderId, defaults.LlmFallback.ProviderId),
+            (s.Stt.ProviderId, s.SttFallback.ProviderId, s.Llm.ProviderId, s.LlmFallback.ProviderId));
+        Assert.Equal((defaults.Stt.BaseUrl, defaults.Llm.BaseUrl), (s.Stt.BaseUrl, s.Llm.BaseUrl));
+        Assert.Empty(plan.StrippedFields);
+    }
+
+    /// <summary>
     /// Die Positivliste ist der Katalog des Servers (ohne <c>policy.*</c>) plus <c>providers.custom</c>. Weichen die Listen
     /// ab, verwirft die App still ein Feld, das das Portal anbietet, oder nimmt eines an, das der Server nie schickt.
     /// </summary>
@@ -176,15 +204,17 @@ public sealed class SyncAllowlistTest
         var settings = new JsonObject { ["schemaVersion"] = 1 };
         foreach (var path in ConfigFields.Allowed)
         {
+            // In desktop zählt auch der Typ: der Schalter ist wahr/falsch, alles andere Text.
+            JsonNode value = path == "desktop.hotkeysEnabled" ? JsonValue.Create(true) : JsonValue.Create("x");
             var parts = path.Split('.');
             if (parts.Length == 1)
             {
-                settings[path] = "x";
+                settings[path] = value;
             }
             else
             {
                 settings[parts[0]] ??= new JsonObject();
-                settings[parts[0]]![parts[1]] = "x";
+                settings[parts[0]]![parts[1]] = value;
             }
         }
         var before = settings.ToJsonString();
@@ -221,6 +251,63 @@ public sealed class SyncAllowlistTest
         Assert.Contains("strippedFields=0 unlock=true", r.F.LogText, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Review-Fund: Der Abschnitt <c>desktop</c> ist im Core untypisiert. Ein erlaubtes Feld mit falschem Typ machte ihn für
+    /// die App unlesbar; sie fiele für den ganzen Abschnitt auf Standardwerte zurück (App-Profile, Update-Kanal, Kürzel).
+    /// </summary>
+    [Theory]
+    [InlineData("""{"desktop":{"proxyUrl":0}}""")]
+    [InlineData("""{"desktop":{"uiLanguage":["de"]}}""")]
+    [InlineData("""{"desktop":{"hotkeysEnabled":"true"}}""")]
+    [InlineData("""{"desktop":{"insertMode":null}}""")]
+    [InlineData("""{"desktop":{"hotkeyHold":{"a":1}}}""")]
+    public void Falscher_Typ_in_desktop_laesst_die_Werte_des_Geraets_stehen(string settingsJson)
+    {
+        var own = new WhisperLoomSettings();
+        SettingsStore.SetDesktop(own, new DesktopSettings { UpdateChannel = "beta", HotkeyToggle = "Ctrl+F9" });
+
+        var plan = Plan(settingsJson, current: own);
+
+        Assert.True(plan.CanApply, string.Join("; ", plan.Errors));
+        var desktop = SettingsStore.Desktop(plan.Settings!);
+        Assert.Equal(("beta", "Ctrl+F9"), (desktop.UpdateChannel, desktop.HotkeyToggle));
+        Assert.Single(plan.StrippedFields);
+    }
+
+    /// <summary>
+    /// Review-Fund: Die Liste abgeschalteter Modelle geht mit Pfad ins Log (<c>management.retired_model</c>). Ein Name aus
+    /// einem gestrichenen Feld darf dort nicht stehen; für ein erlaubtes Feld bleibt der Hinweis.
+    /// </summary>
+    [Fact]
+    public void Name_aus_einem_gestrichenen_Feld_steht_nicht_bei_den_abgeschalteten_Modellen()
+    {
+        var plan = Plan("""{"stt":{"providerId":"openai","model":"whisper-1"},"llm":{"providerId":"openai","stageModels":{"SERVERNAME":"whisper-1"}}}""",
+            policy: """{"levels":{"stt":"fixed","llm":"fixed"}}""");
+
+        Assert.True(plan.CanApply, string.Join("; ", plan.Errors));
+        Assert.Contains("llm.stageModels", plan.StrippedFields);
+        Assert.Equal(["stt.model"], plan.RetiredFixed);
+    }
+
+    /// <summary>
+    /// Review-Fund: Schickt ein neuerer Server ein Feld samt Stufe, das diese App nicht auf der Liste hat, geht die Stufe mit
+    /// dem Feld: kein „Vorgabe ohne Wert“ für die ganze Antwort, keine Sperre auf dem Gerätewert. Der Rest kommt an.
+    /// </summary>
+    [Theory]
+    [InlineData("default")]
+    [InlineData("fixed")]
+    public void Stufe_fuer_ein_gestrichenes_Feld_wird_mit_verworfen(string level)
+    {
+        var plan = Plan("""{"stt":{"readTimeoutSec":120},"refine":{"stage":"polish"}}""",
+            policy: "{\"levels\":{\"stt.readTimeoutSec\":\"" + level + "\",\"refine.stage\":\"fixed\"}}");
+
+        Assert.True(plan.CanApply, string.Join("; ", plan.Errors));
+        Assert.Equal(new WhisperLoomSettings().Stt.ReadTimeoutSec, plan.Settings!.Stt.ReadTimeoutSec);
+        Assert.False(plan.Policy.IsLocked("stt.readTimeoutSec"));
+        Assert.Equal("polish", plan.Settings.Refine.Stage);
+        Assert.True(plan.Policy.IsLocked("refine.stage"));
+    }
+
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -232,8 +319,8 @@ public sealed class SyncAllowlistTest
     }
 
     /// <summary>Antwort wie vom Abgleich gelesen (<c>ManagementApi</c>: <c>JsonNode.Parse</c>), Verteilt-Modus ohne Keys.</summary>
-    private static ConfigPlan Plan(string settingsJson) => ConfigApply.Plan(
-        new WhisperLoomSettings(),
-        JsonNode.Parse("""{"keyMode":"distribute","settings":""" + settingsJson + ""","policy":{}}""")!.AsObject(),
+    private static ConfigPlan Plan(string settingsJson, string policy = "{}", WhisperLoomSettings? current = null) => ConfigApply.Plan(
+        current ?? new WhisperLoomSettings(),
+        JsonNode.Parse("""{"keyMode":"distribute","settings":""" + settingsJson + ""","policy":""" + policy + "}")!.AsObject(),
         1_000);
 }

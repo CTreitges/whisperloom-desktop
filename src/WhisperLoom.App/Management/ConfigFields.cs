@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisperLoom.Core.Settings;
 
@@ -53,7 +54,8 @@ internal static class ConfigFields
     /// <summary>
     /// Entfernt aus <paramref name="settings"/> alles, was nicht auf der Liste steht, und nennt die entfernten Pfade: je
     /// entferntem Feld bzw. ganzem Abschnitt einer. Namen zählen exakt; zweite Schreibweisen und Namen mit Punkt hat
-    /// <see cref="SyncDocument.Parse(string)"/> vorher abgewiesen. Ein erlaubter Abschnitt, der kein Objekt ist, geht ganz.
+    /// <see cref="SyncDocument.Parse(string)"/> vorher abgewiesen. Ein erlaubter Abschnitt, der kein Objekt ist, geht ganz;
+    /// ein erlaubtes Feld in <c>desktop</c> mit falschem Typ geht ebenfalls (<see cref="WrongKind"/>).
     /// Die Pfade stammen vom Server: nur zählen, nie ungekürzt anzeigen oder loggen.
     /// </summary>
     public static IReadOnlyList<string> Strip(JsonObject settings)
@@ -68,7 +70,8 @@ internal static class ConfigFields
             if (value is JsonObject section && name.Length > 0 && Fields.Contains(name))
             {
                 var allowed = Fields[name];
-                foreach (var field in section.Select(p => p.Key).Where(f => !allowed.Contains(f, StringComparer.Ordinal)).ToList())
+                foreach (var field in section.Where(p => !allowed.Contains(p.Key, StringComparer.Ordinal) || WrongKind(name, p.Key, p.Value))
+                    .Select(p => p.Key).ToList())
                 {
                     section.Remove(field);
                     stripped.Add(name + "." + field);
@@ -81,5 +84,21 @@ internal static class ConfigFields
             }
         }
         return stripped;
+    }
+
+    /// <summary>
+    /// Den Abschnitt <c>desktop</c> typisiert der Core nicht; die App liest ihn als Ganzes und fällt bei einem falschen Typ
+    /// für alle Felder auf Standardwerte zurück (<c>SettingsStore.Desktop</c>). Ein erlaubtes Feld bleibt deshalb nur mit dem
+    /// Typ stehen, den die App erwartet: Text, beim Schalter <c>hotkeysEnabled</c> wahr/falsch. In den typisierten
+    /// Abschnitten lehnt der Binder einen falschen Typ wie bisher mit der ganzen Antwort ab.
+    /// </summary>
+    private static bool WrongKind(string section, string field, JsonNode? value)
+    {
+        if (section != SyncDocument.DesktopSection)
+        {
+            return false;
+        }
+        var kind = value?.GetValueKind();
+        return field == "hotkeysEnabled" ? kind is not (JsonValueKind.True or JsonValueKind.False) : kind is not JsonValueKind.String;
     }
 }

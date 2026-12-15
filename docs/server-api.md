@@ -177,7 +177,8 @@ Antwort `304 Not Modified` ohne Body, wenn sich nichts geändert hat. Sonst `200
 - Die App übernimmt aus `settings` nur die Felder aus dem Katalog des Servers (`server/whisperloom_server/katalog.py`)
   und die eigenen Anbieter `providers.custom`. Alles andere verwirft sie, auch gerätebezogene Ziele
   (`stt.vocabularyFile`, `offline.customModels`, `local`), eigene Modi (`refine.customModes`, `refine.customActive`),
-  App-Profile und den Update-Kanal; der Wert auf dem Gerät bleibt. Das Log nennt die Anzahl
+  App-Profile und den Update-Kanal; der Wert auf dem Gerät bleibt. Eine Stufe in `policy.levels` für ein verworfenes
+  Feld verwirft sie mit, ebenso ein erlaubtes Feld in `desktop` mit falschem Typ. Das Log nennt die Anzahl
   (`management.config … strippedFields=n`). Eine Provisioning-Datei ist davon nicht betroffen.
 - **`keyMode: "proxy"`**: `secrets` fehlt. Erkennung und Textmodell zeigen auf `proxy.baseUrl`; die App
   authentifiziert Anfragen an diese Adresse mit dem Geräte-Token (§1.1), nicht mit einem Key. Gespeicherte Keys aus
