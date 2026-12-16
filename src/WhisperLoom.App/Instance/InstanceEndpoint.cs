@@ -59,8 +59,9 @@ internal sealed class InstanceEndpoint
             }
             catch (Exception e) when (e is TimeoutException or UnauthorizedAccessException)
             {
-                // UnauthorizedAccessException: die Pipe gehört nicht dem eigenen Konto oder verweigert den Zugriff —
-                // dort hört nicht die eigene Instanz zu (IpcServer legt sie nur für das eigene Konto an).
+                // UnauthorizedAccessException: die Pipe verweigert den Zugriff oder gehört nicht dem eigenen Konto.
+                // CurrentUserOnly vergleicht den Besitzer; das trifft auch eine eigene Instanz mit anderer Rechtestufe
+                // („als Administrator“). Für den Aufrufer heißt beides: hier ist keine Instanz erreichbar.
                 await pipe.DisposeAsync().ConfigureAwait(false);
                 return null;
             }

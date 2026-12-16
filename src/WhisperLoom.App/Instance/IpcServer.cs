@@ -25,7 +25,8 @@ internal sealed class IpcServer : IAsyncDisposable
     private readonly AppLog? _log;
     private readonly CancellationTokenSource _cts = new();
     private Socket? _listener;
-    private NamedPipeServerStream? _pipe;
+    /// <summary>Windows: schon angelegte Instanz für die nächste Verbindung; null am Start, beim Beenden und nach einem Fehler beim Anlegen.</summary>
+    private NamedPipeServerStream? _nextPipe;
     private Task? _loop;
     private int _acceptFailures;
 
@@ -94,18 +95,28 @@ internal sealed class IpcServer : IAsyncDisposable
             var client = await _listener.AcceptAsync(ct).ConfigureAwait(false);
             return new NetworkStream(client, ownsSocket: true);
         }
-        // Ohne wartende Instanz steht nicht fest, dass der Name noch in eigener Hand ist: dann nur als erste Instanz.
-        var pipe = _pipe ??= CreatePipe(first: true);
+        // Ohne vorbereitete Instanz steht nicht fest, dass der Name noch in eigener Hand ist: dann nur als erste Instanz.
+        var pipe = _nextPipe ?? CreatePipe(first: true);
+        _nextPipe = null;
         try
         {
-            await pipe.WaitForConnectionAsync(ct).ConfigureAwait(false);
-            // Die nächste Instanz entsteht, solange diese noch offen ist: der Name bleibt lückenlos in eigener Hand.
-            _pipe = CreatePipe(first: false);
+            try
+            {
+                await pipe.WaitForConnectionAsync(ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                // Ob verbunden oder verbraucht (der Client war schon wieder weg): die nächste Instanz entsteht, solange
+                // diese noch offen ist. So bleibt der Name lückenlos in eigener Hand. Beim Beenden braucht es keine mehr.
+                if (!ct.IsCancellationRequested)
+                {
+                    _nextPipe = CreatePipe(first: false);
+                }
+            }
             return pipe;
         }
         catch
         {
-            _pipe = null;
             await pipe.DisposeAsync().ConfigureAwait(false);
             throw;
         }
@@ -192,9 +203,9 @@ internal sealed class IpcServer : IAsyncDisposable
         {
             File.Delete(_endpoint.SocketPath);
         }
-        if (_pipe is not null)
+        if (_nextPipe is not null)
         {
-            await _pipe.DisposeAsync().ConfigureAwait(false);
+            await _nextPipe.DisposeAsync().ConfigureAwait(false);
         }
         _cts.Dispose();
     }
