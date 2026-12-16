@@ -59,13 +59,24 @@ def test_compose_beispiel_setzt_festes_netz_und_vertrauten_proxy():
     assert all(n.subnet_of(subnetz) for n in proxys)
 
 
+def test_ci_override_gibt_nur_den_fake_anbieter_im_festen_netz_frei():
+    yaml = pytest.importorskip("yaml")
+    basis = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
+    ci = yaml.safe_load((COMPOSE.parent / "ci" / "compose-proxy.yml").read_text(encoding="utf-8"))
+    subnetz = ipaddress.ip_network(basis["networks"]["whisperloom-net"]["ipam"]["config"][0]["subnet"])
+    fake = ipaddress.ip_address(ci["services"]["fake-upstream"]["networks"]["whisperloom-net"]["ipv4_address"])
+    freigabe = ipaddress.ip_network(ci["services"]["whisperloom-server"]["environment"]["WL_UPSTREAM_ALLOW"])
+    assert fake in subnetz and freigabe == ipaddress.ip_network(f"{fake}/32")
+
+
 def test_warnung_beim_start_an_nicht_loopback_ohne_vertraute_proxys(einst, capsys):
     cli.serve_pruefen(einst, "0.0.0.0")  # noqa: S104 (Docker-Standard, Test der Warnung)
     fehler = capsys.readouterr().err
     assert "WL_TRUSTED_PROXIES" in fehler and fehler.startswith("warnung:")
 
 
-@pytest.mark.parametrize("host, proxys", [("127.0.0.1", ""), ("::1", ""), ("0.0.0.0", "172.30.0.1/32")])  # noqa: S104
+@pytest.mark.parametrize("host, proxys", [("127.0.0.1", ""), ("::1", ""), ("[::1]", ""), ("localhost", ""),
+                                          ("0.0.0.0", "172.30.0.1/32")])  # noqa: S104
 def test_keine_warnung_an_loopback_oder_mit_vertrautem_proxy(tmp_path, uhr, capsys, host, proxys):
     einst = neue_einst(tmp_path, uhr, vertraute_proxies=netze_lesen(proxys))
     cli.serve_pruefen(einst, host)

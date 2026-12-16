@@ -15,8 +15,10 @@ services:
       WL_TRUSTED_PROXIES: "172.30.0.1/32"        # genau das Gateway von whisperloom-net, nie ein ganzes Netz
       # Hauptschlüssel aus einer Datei statt /data/master.key (empfohlen, getrennt vom Backup der DB):
       # WL_MASTER_KEY_FILE: /run/secrets/wl_master_key
-      # Vorgeschaltete Anmeldung (Authelia, oauth2-proxy) als Container in whisperloom-net mit fester IP; dann
-      # WL_TRUSTED_PROXIES auf genau diese IP statt auf das Gateway (sonst gälte der Header von jedem Host-Prozess):
+      # Vorgeschaltete Anmeldung (Authelia, oauth2-proxy, README „Anmeldearten“): Der Header gilt von jeder Adresse in
+      # WL_TRUSTED_PROXIES, also auch vom Gateway oben. Der Proxy muss ihn deshalb bei JEDER Anfrage selbst setzen bzw.
+      # überschreiben (Caddy forward_auth + copy_headers); ein Header vom Besucher darf nie durchgehen. Läuft der Proxy
+      # als Container in whisperloom-net, WL_TRUSTED_PROXIES auf genau seine feste IP ändern statt auf das Gateway:
       # WL_AUTH_MODES: "trusted_header"
       # WL_TRUSTED_PROXIES: "172.30.0.10/32"
       # WL_TRUSTED_HEADER: "Remote-User"

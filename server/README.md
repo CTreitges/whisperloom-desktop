@@ -36,7 +36,8 @@ Die Ausgabe nennt den Firmencode und einen Einladungs-Link (einmal gültig, 72 h
 landen beide in einer Datei mit Rechten 600 unter `/data/ausgabe/` statt auf dem Bildschirm.
 
 Das Image läuft als Benutzer `whisperloom` (UID 10001), Daten liegen im Volume `/data`, der Healthcheck fragt
-`/healthz`. Das Compose-Beispiel setzt zusätzlich `read_only`, `cap_drop: ALL` und `no-new-privileges`.
+`/healthz`. Das Compose-Beispiel setzt zusätzlich `read_only`, `cap_drop: ALL` und `no-new-privileges`, ein festes Netz
+und `WL_TRUSTED_PROXIES` für einen Reverse-Proxy auf dem Host (siehe „Reverse-Proxy“).
 
 ### Installation ohne Docker (systemd)
 
@@ -133,8 +134,9 @@ Code-Ausführung auf dem Server-Rechner. Auf geteilten Rechnern den Proxy über 
 
 Im Docker-Beispiel ([`docker-compose.yml`](docker-compose.yml)) kommt ein Proxy auf dem Host (an `127.0.0.1:8080`) im
 Container vom Gateway des Compose-Netzes an. Das Beispiel legt das Netz fest (`172.30.0.0/24`) und setzt
-`WL_TRUSTED_PROXIES=172.30.0.1/32`; kollidiert das Netz mit einem vorhandenen, beide Werte zusammen ändern. Die Achtung
-oben gilt hier genauso. Ohne `WL_TRUSTED_PROXIES` sieht der Server alle Besucher unter einer Adresse: Rate-Limits gelten
+`WL_TRUSTED_PROXIES=172.30.0.1/32`; kollidiert das Netz mit einem vorhandenen, beide Werte zusammen ändern. Das gilt für
+Docker mit Root-Daemon; bei rootless Docker, Docker Desktop oder Podman kann die Gegenstelle eine andere sein (mit
+`docker network inspect` bzw. einem Test-Login prüfen). Die Achtung oben gilt hier genauso. Ohne `WL_TRUSTED_PROXIES` sieht der Server alle Besucher unter einer Adresse: Rate-Limits gelten
 für alle gemeinsam, und fünf Fehlversuche eines Fremden für einen Admin-Namen sperren diesen Admin für alle aus. `serve` warnt deshalb beim Start
 an einer Adresse außer Loopback, wenn `WL_TRUSTED_PROXIES` fehlt.
 
@@ -367,7 +369,8 @@ docker compose exec whisperloom-server python -m whisperloom_server tenant-creat
 
 The output contains the company code and a one-time invitation link (72 h) for the first owner. Without `--show` both
 go to a file with mode 600 in `/data/ausgabe/`. The image runs as user `whisperloom` (UID 10001), data lives in the
-`/data` volume, the health check calls `/healthz`.
+`/data` volume, the health check calls `/healthz`. The Compose example sets a fixed network and `WL_TRUSTED_PROXIES`
+for a reverse proxy on the host (see “Reverse proxy”).
 
 ### Install without Docker (systemd)
 
@@ -399,6 +402,14 @@ can forge `X-Forwarded-For` and bypass the IP limits for sign-in and enrollment.
 failures one attempt per address and hour, new addresses stay free); with forged addresses such a process gets
 practically unlimited password attempts, slowed only by argon2. This requires code execution on the server machine.
 On shared machines connect the proxy via its own loopback address or put server and proxy into their own network.
+
+In the Docker example (`docker-compose.yml`) a proxy on the host (at `127.0.0.1:8080`) reaches the container from the
+gateway of the Compose network. The example fixes the network (`172.30.0.0/24`) and sets
+`WL_TRUSTED_PROXIES=172.30.0.1/32`; if the network collides with an existing one, change both values together. This
+holds for Docker with a root daemon; with rootless Docker, Docker Desktop or Podman the peer may differ (check with
+`docker network inspect` or a test sign-in). The note above applies here as well. Without `WL_TRUSTED_PROXIES` the server sees all visitors as one address: rate limits apply
+to everyone together, and five failed attempts by a stranger lock that admin out for everyone. `serve` therefore warns
+at startup on a non-loopback address when `WL_TRUSTED_PROXIES` is missing.
 
 ### Sign-in methods
 
