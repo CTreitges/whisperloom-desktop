@@ -155,6 +155,19 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
             {
                 return;
             }
+            catch (Exception e)
+            {
+                // Todo 27: ein Schreibfehler darf den Abgleich nicht für die ganze Laufzeit beenden; nur die Fehlerklasse ins Log.
+                log?.Event("management.sync", ("outcome", "error"), ("error", e.GetType().Name));
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(SyncIntervalSec), ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+            }
         }
     }
 
