@@ -87,3 +87,11 @@ Entscheidung Christof 11.11.2026: Das sichtbare Verhalten der App gilt. Android 
 | `Prefs.refineMode`: gespeichertes „readable“ ergibt `RefineMode.READABLE` | `SettingsAccess.DictationStage` (einzige Auflösung, App und Core) ergibt bei „readable“ Glätten (`Polish`); „Lesbar“ entsteht nur über die Bereinigung `PolishCleanup.Readable` | Die App zeigte schon immer Glätten. Das wirksame `Refinement` ist in allen 432 Kombinationen gleich (Tabellentest `DictationStageTableTest`), weil `Refinement.Of` beide Werte gleich behandelt |
 | Ollama `/api/chat` ohne `options.num_ctx` | `options.num_ctx` passend zur Länge: Zweierpotenz ≥ ⌈(System+Nutzer)/3⌉ + ⌈2·Nutzer/3⌉ + 256, mindestens 4096, höchstens 16384 (`OllamaApi.NumCtx`; lokal einstellbar über `local.ollamaMaxContext` bis 262144) | Ohne den Wert kürzt Ollama still auf seinen Standard-Kontext (unter 24 GiB VRAM 4k). Lange Diktate gingen dann abgeschnitten an das Modell |
 | `done_reason`/`finish_reason` „length“ → `RefineRejectedException` | `RefineTruncatedException` (Unterklasse); das Diktat-Log nennt `refineErrorClass=RefineTruncatedException` | Das Log zeigte bisher nur `refineSkipped=True` ohne Grund. Es bleibt bei Metadaten, ohne Text |
+
+## Verhalten: Steuerzeichen im Ausgabetext (Sicherheits-Audit F7)
+
+Aus dem Sicherheits-Audit vom 09.12.2026 (Befund F7). Android ist dazu nicht geprüft und bleibt, wie es ist.
+
+| Android | Desktop | Begründung |
+|---|---|---|
+| Nicht geprüft (das Audit hat den Ausgabeweg der Tastatur nicht auf Steuerzeichen gelesen) | `OutputText.Clean` auf Rohtext und KI-Antwort vor den Regeln (`DictationPipeline`), dazu an den Ausgabe-Stellen der App (`TextInserter`, `ClipboardOutputSink`, Kopier-Knöpfe der Bühne): C0- und C1-Steuerzeichen samt NUL und DEL entfallen (Zeilenumbruch und Tab bleiben), ebenso die 12 Bidi-Steuerzeichen; U+0085, U+2028 und U+2029 werden zum Zeilenumbruch. Eine KI-Antwort nur aus Steuerzeichen gilt als leere Antwort | Am Desktop geht der Text als Tasten oder über die Zwischenablage in fremde Fenster, auch in Terminals. Dort können einzelne Steuerzeichen wie Enter wirken; Bidi-Steuerzeichen lassen Text anders aussehen, als er ist |

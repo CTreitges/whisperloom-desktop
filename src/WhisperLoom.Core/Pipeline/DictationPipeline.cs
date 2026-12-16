@@ -2,6 +2,7 @@ using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Audio;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
+using WhisperLoom.Core.Output;
 
 namespace WhisperLoom.Core.Pipeline;
 
@@ -73,15 +74,17 @@ public sealed class DictationPipeline(
         var sttNote = SttFallbackNote(backend);
         var usedFallback = backend is FallbackBackend { UsedFallback: true };
         var language = EffectiveLanguage(request.Language, result.DetectedLanguage);
-        if (string.IsNullOrWhiteSpace(result.Text))
+        // Steuerzeichen vom Erkennungsserver gehen weder ans Modell noch in Ausgabe, Verlauf oder Bühne (Sicherheits-Audit F7).
+        var raw = OutputText.Clean(result.Text);
+        if (string.IsNullOrWhiteSpace(raw))
         {
             return new DictationResult("", language, duration, new RefinedText(request.Refinement, "", Note: sttNote), backend.Label, usedFallback, backend.Id);
         }
         // Die Online-Erkennung hat das Netz gerade bewiesen.
-        var refined = await RefineCoreAsync(s, keys, result.Text, language, request.Refinement,
+        var refined = await RefineCoreAsync(s, keys, raw, language, request.Refinement,
             SettingsAccess.EngineOf(s) != Engine.Offline, skip, onRefineStart, ct).ConfigureAwait(false);
         var note = string.Join(" · ", new[] { sttNote, refined.Note }.OfType<string>());
-        return new DictationResult(result.Text, language, duration, refined with { Note = note.Length == 0 ? null : note }, backend.Label, usedFallback, backend.Id);
+        return new DictationResult(raw, language, duration, refined with { Note = note.Length == 0 ? null : note }, backend.Label, usedFallback, backend.Id);
     }
 
     /// <summary>Neu verarbeiten aus dem Rohtext (Verlauf), ohne Netz-Nachweis. Wirft nur bei Abbruch.</summary>
@@ -91,7 +94,8 @@ public sealed class DictationPipeline(
         ArgumentNullException.ThrowIfNull(refinement);
         var s = settings();
         var keys = await SettingsAccess.KeysAsync(secrets, ct, s).ConfigureAwait(false);
-        return await RefineCoreAsync(s, keys, raw, language, refinement, false, null, null, ct).ConfigureAwait(false);
+        // Der Rohtext kann aus einem alten Verlaufseintrag stammen: wie nach der Erkennung ohne Steuerzeichen (F7).
+        return await RefineCoreAsync(s, keys, OutputText.Clean(raw), language, refinement, false, null, null, ct).ConfigureAwait(false);
     }
 
     /// <summary>Stufe der Sprachnachrichten (<see cref="RefineWay.Share"/>) über mehrere Stücke (<see cref="SharedRefine"/>).</summary>
@@ -219,7 +223,12 @@ public sealed class DictationPipeline(
         else
         {
             onStart?.Invoke();
-            Task<string> Work(CancellationToken token) => plan.RefineAsync(raw, language, refinement, n => note = n, token);
+            async Task<string> Work(CancellationToken token)
+            {
+                var answer = OutputText.Clean(await plan.RefineAsync(raw, language, refinement, n => note = n, token).ConfigureAwait(false));
+                // Nur Steuerzeichen = leere Antwort: der erkannte Text bleibt (Rohtext mit Hinweis), Sicherheits-Audit F7.
+                return string.IsNullOrWhiteSpace(answer) ? throw new RefineRejectedException(TextRefiner.MsgEmpty) : answer;
+            }
             try
             {
                 ai = skip is null ? await Work(ct).ConfigureAwait(false) : await skip.RaceAsync(Work, ct).ConfigureAwait(false);
@@ -236,6 +245,8 @@ public sealed class DictationPipeline(
         }
         // Ohne KI = Rohtext, den keine KI bearbeitet hat: volle Regeln.
         var options = PolishRules.For(s.Polish, language, ai is null ? RefineMode.Off : refinement.Mode, refinement.Paragraphs);
+        // Rohtext und KI-Antwort sind hier schon ohne Steuerzeichen (OutputText.Clean, F7) – vor den Regeln, damit „eine Zeile“
+        // auch für Zeilentrenner gilt, die erst die Bereinigung zum Zeilenumbruch macht.
         var text = polisher.Polish(ai ?? raw, options);
         return new RefinedText(refinement, text, ai is null ? null : plan.ModelLabel(), skipped, ai is null ? null : note, skippedClass);
     }
