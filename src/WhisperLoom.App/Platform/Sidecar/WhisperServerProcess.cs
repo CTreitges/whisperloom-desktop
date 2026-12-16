@@ -133,6 +133,8 @@ public sealed partial class WhisperServerProcess : IAsyncDisposable
             if (Environment.TickCount64 > deadline) throw new SidecarStartException($"whisper-server nicht bereit nach {timeout.TotalSeconds:0} s");
             await Task.Delay(200, ct).ConfigureAwait(false);
         }
+        // „Gesund“ zählt nur, wenn der eigene Prozess den Port hält; sonst antwortet ein fremdes Programm (Audit F8).
+        if (!PortOwner.HeldOnlyBy(Port, _process.Id)) throw new SidecarStartException($"whisper-server: Port {Port} gehört nicht dem eigenen Prozess");
         if (Backend != "vulkan") Device = "cpu";
     }
 

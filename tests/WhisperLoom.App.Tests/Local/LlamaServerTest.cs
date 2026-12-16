@@ -51,6 +51,12 @@ public sealed class LlamaServerTest
             Assert.StartsWith("http://127.0.0.1:", server.BaseUrl, StringComparison.Ordinal);
             Assert.Equal("cpu", server.Backend);
             pid = server.Pid;
+            // Ohne das Token dieses Starts antwortet der Server nicht (nur /health ist offen).
+            using (var plain = new HttpClient(new SocketsHttpHandler { UseProxy = false }))
+            using (var denied = await plain.GetAsync(server.BaseUrl + "/models"))
+            {
+                Assert.Equal(System.Net.HttpStatusCode.Unauthorized, denied.StatusCode);
+            }
             try
             {
                 // Das Minimodell erzählt Geschichten: Ergebnis oder „keine Bearbeitung“ — beides heißt, der Transport ging.
