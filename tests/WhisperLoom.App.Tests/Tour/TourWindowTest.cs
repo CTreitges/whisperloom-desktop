@@ -162,7 +162,7 @@ public sealed class TourWindowTest : IDisposable
     {
         Loc.Instance.SetLanguage("de");
         var vm = new TourViewModel(windows: false);
-        Assert.Equal(["tray", "modes", "instruct", "prompt", "slots", "custom", "help"], vm.StepItems.Select(i => i.Step.Id));
+        Assert.Equal(["tray", "modes", "prompt", "instruct", "slots", "custom", "help"], vm.StepItems.Select(i => i.Step.Id));
         vm.Index = 1;
         Assert.Equal(Loc.Instance["Tour_modes_Text_NoKeys"], vm.Text);
         // Tastenkürzel abgeschaltet (Windows): der Satz nennt das statt einer leeren Stelle.
