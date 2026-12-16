@@ -87,8 +87,8 @@ public sealed partial class InputFlow
         _busy = true;
         try
         {
-            var console = _describe is not null && SelectionCapture.IsConsole(_describe(target).Process);
-            read = await s.Reader.ReadAsync(target, console, CancellationToken.None);
+            var ctrlInsert = _describe is not null && SelectionCapture.CopiesWithCtrlInsert(_describe(target).Process);
+            read = await s.Reader.ReadAsync(target, ctrlInsert, CancellationToken.None);
         }
         finally
         {

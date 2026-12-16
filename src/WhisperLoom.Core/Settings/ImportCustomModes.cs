@@ -120,7 +120,9 @@ internal static class ImportCustomModes
     {
         if (active.Length > 0 && active == previous && newInstruction.TryGetValue(active, out var name))
         {
-            warnings.Add(CustomModeWarningKind.InstructionChanged, name, $"{path}: Anweisung des aktiven Modus „{name}“ wurde durch den Import geändert.");
+            // Der Name stammt aus der fremden Datei und geht in der CLI auf die Konsole: ohne Steuerzeichen, gekürzt.
+            var shown = SyncImport.ShownId(name);
+            warnings.Add(CustomModeWarningKind.InstructionChanged, shown, $"{path}: Anweisung des aktiven Modus „{shown}“ wurde durch den Import geändert.");
         }
     }
 
@@ -151,7 +153,7 @@ internal static class ImportCustomModes
                 continue;
             }
             warnings.Add(CustomModeWarningKind.NotActivated, warnings.NameOf(value),
-                $"{path}: Modus „{value}“ ist in der Datei neu oder geändert und wird nicht aktiviert; die bisherige Wahl bleibt.");
+                $"{path}: Modus „{SyncImport.ShownId(value)}“ ist in der Datei neu oder geändert und wird nicht aktiviert; die bisherige Wahl bleibt.");
         }
     }
 
@@ -171,7 +173,8 @@ internal static class ImportCustomModes
         /// <summary>Stand vor dem Import (Namen entfernter Modi).</summary>
         public RefineSettings Current => current;
 
-        public string NameOf(string id) => names.TryGetValue(id, out var name) && name.Length > 0 ? name : id;
+        /// <summary>Name des Modus aus der Datei, ohne Namen seine ID — wie <see cref="SyncImport.ShownId"/> ohne Steuerzeichen.</summary>
+        public string NameOf(string id) => SyncImport.ShownId(names.TryGetValue(id, out var name) && name.Length > 0 ? name : id);
 
         public void Add(CustomModeWarningKind kind, string mode, string text)
         {
