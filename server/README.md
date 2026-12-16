@@ -131,6 +131,13 @@ solcher Prozess praktisch unbegrenzt viele Passwortversuche, gebremst nur durch 
 Code-Ausführung auf dem Server-Rechner. Auf geteilten Rechnern den Proxy über eine eigene Loopback-Adresse anbinden (z. B. Server auf
 `127.0.0.3`, `WL_TRUSTED_PROXIES` auf die Quelladresse des Proxys) oder Server und Proxy in ein eigenes Netz legen.
 
+Im Docker-Beispiel ([`docker-compose.yml`](docker-compose.yml)) kommt ein Proxy auf dem Host (an `127.0.0.1:8080`) im
+Container vom Gateway des Compose-Netzes an. Das Beispiel legt das Netz fest (`172.30.0.0/24`) und setzt
+`WL_TRUSTED_PROXIES=172.30.0.1/32`; kollidiert das Netz mit einem vorhandenen, beide Werte zusammen ändern. Die Achtung
+oben gilt hier genauso. Ohne `WL_TRUSTED_PROXIES` sieht der Server alle Besucher unter einer Adresse: Rate-Limits gelten
+für alle gemeinsam, und fünf Fehlversuche eines Fremden für einen Admin-Namen sperren diesen Admin für alle aus. `serve` warnt deshalb beim Start
+an einer Adresse außer Loopback, wenn `WL_TRUSTED_PROXIES` fehlt.
+
 ### Anmeldearten
 
 `WL_AUTH_MODES` legt fest, was die Instanz erlaubt. Jede Firma kann auf der Seite „Firma“ weiter einschränken (owner).

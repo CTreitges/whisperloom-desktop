@@ -1,0 +1,72 @@
+"""Audit F9 (sec-wl-desktop): Hinter einem Reverse-Proxy ohne WL_TRUSTED_PROXIES zählt nur die Gegenstelle.
+
+Dann teilen sich alle Besucher eine Adresse: Wenige Fehlversuche eines Dritten sperren alle aus (die Sperre je
+Benutzer und IP aus Review M-5 greift nicht mehr), und die Rate-Limits je IP gelten für alle gemeinsam.
+Abhilfe: Compose-Beispiel mit festem Netz und WL_TRUSTED_PROXIES, Warnung beim Start an Nicht-Loopback.
+"""
+
+import ipaddress
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from whisperloom_server import cli
+from whisperloom_server.app import create_app
+from whisperloom_server.config import netze_lesen
+
+from .conftest import BASIS, PASSWORT, neue_einst, neue_firma, neuer_admin, passwort_login
+
+FALSCH = "falsch-falsch-falsch"
+GATEWAY = "172.30.0.1"  # Gegenstelle im Container, wenn Caddy/nginx auf dem Host an 127.0.0.1:8080 weiterleitet
+COMPOSE = Path(__file__).resolve().parents[1] / "docker-compose.yml"
+
+
+def _hinter_proxy(app, client_ip: str) -> TestClient:
+    return TestClient(app, base_url=BASIS, client=(GATEWAY, 1), headers={"X-Forwarded-For": client_ip})
+
+
+def _angriff_dann_echter_admin(einst) -> int:
+    app = create_app(einst)
+    f = neue_firma(einst, "muster")
+    neuer_admin(einst, f["id"], "chef")
+    angreifer = _hinter_proxy(app, "203.0.113.7")
+    for _ in range(5):
+        assert passwort_login(angreifer, "chef", FALSCH).status_code == 200
+    return passwort_login(_hinter_proxy(app, "198.51.100.20"), "chef", PASSWORT).status_code
+
+
+def test_beleg_ohne_vertraute_proxys_sperrt_ein_fremder_alle_aus(tmp_path, uhr):
+    """Beleg F9: gleiche Gegenstelle, verschiedene X-Forwarded-For – der echte Admin ist mit ausgesperrt."""
+    assert _angriff_dann_echter_admin(neue_einst(tmp_path, uhr)) == 429
+
+
+def test_mit_vertrautem_proxy_bleibt_die_sperre_beim_angreifer(tmp_path, uhr):
+    einst = neue_einst(tmp_path, uhr, vertraute_proxies=netze_lesen(f"{GATEWAY}/32"))
+    assert _angriff_dann_echter_admin(einst) == 303
+
+
+def test_compose_beispiel_setzt_festes_netz_und_vertrauten_proxy():
+    yaml = pytest.importorskip("yaml")
+    compose = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
+    dienst = compose["services"]["whisperloom-server"]
+    proxys = netze_lesen(dienst["environment"]["WL_TRUSTED_PROXIES"])
+    assert proxys and all(n.prefixlen == n.max_prefixlen for n in proxys)  # genaue Adressen, nie ein ganzes Netz
+    (netzname,) = dienst["networks"]
+    ipam = compose["networks"][netzname]["ipam"]["config"][0]
+    subnetz = ipaddress.ip_network(ipam["subnet"])
+    assert ipaddress.ip_address(ipam["gateway"]) == proxys[0].network_address
+    assert all(n.subnet_of(subnetz) for n in proxys)
+
+
+def test_warnung_beim_start_an_nicht_loopback_ohne_vertraute_proxys(einst, capsys):
+    cli.serve_pruefen(einst, "0.0.0.0")  # noqa: S104 (Docker-Standard, Test der Warnung)
+    fehler = capsys.readouterr().err
+    assert "WL_TRUSTED_PROXIES" in fehler and fehler.startswith("warnung:")
+
+
+@pytest.mark.parametrize("host, proxys", [("127.0.0.1", ""), ("::1", ""), ("0.0.0.0", "172.30.0.1/32")])  # noqa: S104
+def test_keine_warnung_an_loopback_oder_mit_vertrautem_proxy(tmp_path, uhr, capsys, host, proxys):
+    einst = neue_einst(tmp_path, uhr, vertraute_proxies=netze_lesen(proxys))
+    cli.serve_pruefen(einst, host)
+    assert capsys.readouterr().err == ""
