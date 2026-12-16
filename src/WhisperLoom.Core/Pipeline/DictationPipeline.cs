@@ -2,6 +2,7 @@ using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Audio;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
+using WhisperLoom.Core.Output;
 
 namespace WhisperLoom.Core.Pipeline;
 
@@ -236,7 +237,8 @@ public sealed class DictationPipeline(
         }
         // Ohne KI = Rohtext, den keine KI bearbeitet hat: volle Regeln.
         var options = PolishRules.For(s.Polish, language, ai is null ? RefineMode.Off : refinement.Mode, refinement.Paragraphs);
-        var text = polisher.Polish(ai ?? raw, options);
+        // Zuletzt, nach KI und Regeln: dieser Text geht in jede Ausgabe und in den Verlauf (Sicherheits-Audit F7).
+        var text = OutputText.Clean(polisher.Polish(ai ?? raw, options));
         return new RefinedText(refinement, text, ai is null ? null : plan.ModelLabel(), skipped, ai is null ? null : note, skippedClass);
     }
 

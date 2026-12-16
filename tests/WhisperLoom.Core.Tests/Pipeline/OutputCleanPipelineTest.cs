@@ -1,0 +1,54 @@
+using WhisperLoom.Core.Contracts;
+using WhisperLoom.Core.Pipeline;
+using WhisperLoom.Core.Tests.Support;
+
+namespace WhisperLoom.Core.Tests.Pipeline;
+
+/// <summary>
+/// Sicherheits-Audit F7: Steuerzeichen aus der Erkennung, aus der KI-Antwort oder aus einem alten Rohtext stehen nicht im
+/// fertigen Text (<see cref="DictationResult.Text"/>, <see cref="RefinedText.Text"/>). Von dort geht er in jede Ausgabe und
+/// in den Verlauf. Die Antworten des Fake-Servers tragen die Zeichen als JSON-Escapes.
+/// </summary>
+public sealed class OutputCleanPipelineTest : IAsyncDisposable
+{
+    private readonly PipelineHarness _h = new();
+
+    public ValueTask DisposeAsync() => _h.DisposeAsync();
+
+    [Fact]
+    public async Task Steuerzeichen_der_Erkennung_stehen_nicht_im_fertigen_Text()
+    {
+        _h.Server.Map("/v1/audio/transcriptions", _ => new FakeResponse(200, """{"text":"hallo\u001b welt\u000f \u202edlrow"}"""));
+        _h.UseLocalServer();
+
+        var d = await _h.TranscribeAsync();
+
+        Assert.Equal("hallo welt dlrow", d.Text);
+    }
+
+    [Fact]
+    public async Task Steuerzeichen_der_KI_Antwort_stehen_nicht_im_fertigen_Text()
+    {
+        _h.Server.Map("/v1/audio/transcriptions", _ => new FakeResponse(200, """{"text":"hallo welt wie geht es dir"}"""));
+        _h.Server.Map("/v1/chat/completions", _ => new FakeResponse(200,
+            """{"choices":[{"message":{"content":"Hallo\u0008 Welt,\u2028wie geht es dir?\u001b"}}]}"""));
+        _h.UseLocalServer();
+        _h.Stage(RefineMode.Polish);
+
+        var d = await _h.TranscribeAsync();
+
+        Assert.True(d.Result.Refined);
+        Assert.Equal("Hallo Welt,\nwie geht es dir?", d.Text);
+    }
+
+    [Fact]
+    public async Task Neu_verarbeiten_bereinigt_einen_alten_Rohtext()
+    {
+        _h.UseLocalServer();
+
+        var refined = await _h.Pipeline.RefineAsync(
+            "hallo\u001b welt", "de", SettingsAccess.RefinementFor(_h.Settings, RefineWay.Dictation), TestContext.Current.CancellationToken);
+
+        Assert.Equal("hallo welt", refined.Text);
+    }
+}
