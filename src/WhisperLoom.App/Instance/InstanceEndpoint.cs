@@ -57,8 +57,10 @@ internal sealed class InstanceEndpoint
                 await pipe.ConnectAsync(timeout, ct).ConfigureAwait(false);
                 return pipe;
             }
-            catch (TimeoutException)
+            catch (Exception e) when (e is TimeoutException or UnauthorizedAccessException)
             {
+                // UnauthorizedAccessException: die Pipe gehört nicht dem eigenen Konto oder verweigert den Zugriff —
+                // dort hört nicht die eigene Instanz zu (IpcServer legt sie nur für das eigene Konto an).
                 await pipe.DisposeAsync().ConfigureAwait(false);
                 return null;
             }
