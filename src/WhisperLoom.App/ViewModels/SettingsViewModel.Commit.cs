@@ -46,6 +46,16 @@ public sealed partial class SettingsViewModel
     /// <summary>Richtlinie der App jetzt; weicht sie von <see cref="Policy"/> ab, ist die Arbeitskopie veraltet (Abgleich, Verlassen).</summary>
     internal PolicySettings LivePolicy => _controller.Policy;
 
+    /// <summary>
+    /// Die App hat Einstellungen und Richtlinie neu aus den Dateien gelesen (<see cref="DictationController.SettingsReloaded"/>):
+    /// die Arbeitskopie ist veraltet. Der Controller lebt länger als das Fenster – wer sich anhängt, hängt sich wieder ab.
+    /// </summary>
+    internal event Action? LiveReloaded
+    {
+        add => _controller.SettingsReloaded += value;
+        remove => _controller.SettingsReloaded -= value;
+    }
+
     /// <summary>Verlauf an/aus. Im Fenster fragt „aus“ erst nach (<see cref="HistoryOffPending"/>), denn es löscht den Verlauf.</summary>
     public bool HistoryEnabled
     {
