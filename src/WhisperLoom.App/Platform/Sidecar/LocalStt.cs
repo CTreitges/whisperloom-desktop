@@ -99,7 +99,8 @@ public sealed class LocalStt : ILocalStt, IAsyncDisposable
         {
             _idle?.Cancel();
             var path = model.Path;
-            if (_server is { HasExited: false } running && running.Model == path) return running;
+            // Weiterverwenden nur, solange der eigene Prozess den Port allein hält (Audit F8); sonst Neustart auf neuem Port.
+            if (_server is { HasExited: false } running && running.Model == path && running.OwnsPort()) return running;
             await StopCoreAsync().ConfigureAwait(false);
             var cpuOnly = LocalSettings.Of(_settings()).Backend == "cpu";
             if (!cpuOnly && !_vulkan.Active)

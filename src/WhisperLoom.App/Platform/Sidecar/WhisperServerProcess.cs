@@ -133,8 +133,16 @@ public sealed partial class WhisperServerProcess : IAsyncDisposable
             if (Environment.TickCount64 > deadline) throw new SidecarStartException($"whisper-server nicht bereit nach {timeout.TotalSeconds:0} s");
             await Task.Delay(200, ct).ConfigureAwait(false);
         }
+        // „Gesund“ zählt nur, wenn der eigene Prozess den Port hält; sonst antwortet ein fremdes Programm (Audit F8).
+        if (!OwnsPort()) throw new SidecarStartException($"whisper-server: Port {Port} gehört nicht dem eigenen Prozess");
         if (Backend != "vulkan") Device = "cpu";
     }
+
+    /// <summary>
+    /// Wahr, solange der eigene Prozess läuft und allein auf dem Port lauscht. Vor jeder Wiederverwendung zu prüfen: unter
+    /// Windows kann ein fremdes Programm auch nach dem Start noch auf demselben Port lauschen (Audit F8).
+    /// </summary>
+    public bool OwnsPort() => !_process.HasExited && PortOwner.HeldOnlyBy(Port, _process.Id);
 
     /// <summary>Beendet den eigenen Prozess (gespeicherte PID), nie einen anderen.</summary>
     public async ValueTask DisposeAsync()
