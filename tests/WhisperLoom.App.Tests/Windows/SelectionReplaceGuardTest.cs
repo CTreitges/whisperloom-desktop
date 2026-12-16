@@ -114,7 +114,7 @@ public sealed class SelectionReplaceGuardTest : IDisposable
         _rig.Keys.Selection = "per Strg+C";
         var reader = SelectionTesting.Wiring(_rig, _uia, _picker).Reader;
 
-        var read = await reader.ReadAsync(42, console: false, CancellationToken.None);
+        var read = await reader.ReadAsync(42, ctrlInsert: false, CancellationToken.None);
 
         Assert.Equal((SelectionReadKind.Text, "el-7"), (read.Kind, read.ElementId));
     }
