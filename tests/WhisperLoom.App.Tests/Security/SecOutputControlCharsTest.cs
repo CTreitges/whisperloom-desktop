@@ -84,7 +84,7 @@ public sealed class SecOutputControlCharsTest
     }
 
     [Fact]
-    public async Task Text_nur_aus_Steuerzeichen_geht_nirgends_hin()
+    public async Task Text_nur_aus_Steuerzeichen_wird_zu_leerem_Text()
     {
         var rig = new InsertRig();
 
@@ -93,7 +93,7 @@ public sealed class SecOutputControlCharsTest
 
         var runner = new RecordingRunner();
         await new ClipboardOutputSink(runner, [("fake-copy", [])]).WriteAsync("\u001b\u0007", CancellationToken.None);
-        Assert.Null(runner.Stdin); // nichts zu kopieren: die Zwischenablage bleibt, wie sie ist
+        Assert.Equal("", runner.Stdin); // wie „nichts erkannt“: leerer Text, keine Steuerzeichen
     }
 
     [AvaloniaFact]

@@ -43,6 +43,23 @@ public sealed class OutputCleanPipelineTest : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Zeilentrenner_der_KI_Antwort_folgen_der_Regel_ohne_Absaetze()
+    {
+        _h.Server.Map("/v1/audio/transcriptions", _ => new FakeResponse(200, """{"text":"erster satz zweiter satz"}"""));
+        _h.Server.Map("/v1/chat/completions", _ => new FakeResponse(200,
+            """{"choices":[{"message":{"content":"Erster Satz.\u2028Zweiter Satz."}}]}"""));
+        _h.UseLocalServer();
+        _h.Stage(RefineMode.Polish);
+        _h.Settings.Refine.ParagraphsPolish = false;
+        _h.RealText = true;
+
+        var d = await _h.TranscribeAsync();
+
+        Assert.True(d.Result.Refined);
+        Assert.Equal("Erster Satz. Zweiter Satz.", d.Text);
+    }
+
+    [Fact]
     public async Task Nur_Steuerzeichen_von_der_Erkennung_gelten_als_nichts_erkannt()
     {
         _h.Server.Map("/v1/audio/transcriptions", _ => new FakeResponse(200, """{"text":"\u001b\u0007"}"""));
