@@ -121,7 +121,7 @@ internal static class ImportCustomModes
         if (active.Length > 0 && active == previous && newInstruction.TryGetValue(active, out var name))
         {
             // Der Name stammt aus der fremden Datei und geht in der CLI auf die Konsole: ohne Steuerzeichen, gekürzt.
-            var shown = SyncImport.ShownId(name);
+            var shown = ShownName(name, active);
             warnings.Add(CustomModeWarningKind.InstructionChanged, shown, $"{path}: Anweisung des aktiven Modus „{shown}“ wurde durch den Import geändert.");
         }
     }
@@ -167,14 +167,19 @@ internal static class ImportCustomModes
     internal static string RemovedName(RefineSettings current, string id) =>
         SyncImport.ShownId(CustomModeRules.Find(current, id) is { Name: var name } && name.Trim().Length > 0 ? name.Trim() : id);
 
+    /// <summary>
+    /// Name eines Modus aus der fremden Datei für eine Warnung: ohne Steuerzeichen und gekürzt (<see cref="SyncImport.ShownId"/>);
+    /// bleibt davon nichts übrig, seine ID.
+    /// </summary>
+    private static string ShownName(string name, string id) => SyncImport.ShownId(name) is { Length: > 0 } shown ? shown : SyncImport.ShownId(id);
+
     /// <summary>Schreibt jede Warnung als Klartext (CLI) und als Daten (Oberfläche).</summary>
     private sealed class Warnings(List<string> texts, List<CustomModeWarning> data, Dictionary<string, string> names, RefineSettings current)
     {
         /// <summary>Stand vor dem Import (Namen entfernter Modi).</summary>
         public RefineSettings Current => current;
 
-        /// <summary>Name des Modus aus der Datei, ohne Namen seine ID — wie <see cref="SyncImport.ShownId"/> ohne Steuerzeichen.</summary>
-        public string NameOf(string id) => SyncImport.ShownId(names.TryGetValue(id, out var name) && name.Length > 0 ? name : id);
+        public string NameOf(string id) => ShownName(names.GetValueOrDefault(id, ""), id);
 
         public void Add(CustomModeWarningKind kind, string mode, string text)
         {

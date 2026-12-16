@@ -63,9 +63,9 @@ public sealed class SelectionCapture(IClipboardAdapter clipboard, IKeySender key
     public static bool CopiesWithCtrlInsert(string process) => CtrlInsertPrograms.Contains(Profiles.AppProfiles.NormalizeProcess(process));
 
     /// <param name="target">Das Fenster, in dem der Nutzer das Kürzel gedrückt hat.</param>
-    /// <param name="console">Strg+Einfg statt Strg+C (<see cref="CopiesWithCtrlInsert"/>).</param>
+    /// <param name="ctrlInsert">Strg+Einfg statt Strg+C (<see cref="CopiesWithCtrlInsert"/>).</param>
     /// <exception cref="IOException">Zwischenablage belegt (beim Sichern).</exception>
-    public async Task<Capture> CaptureAsync(IntPtr target, bool console, CancellationToken ct)
+    public async Task<Capture> CaptureAsync(IntPtr target, bool ctrlInsert, CancellationToken ct)
     {
         // Noch gehaltenes Strg+Alt+Umschalt des Kürzels machte aus Strg+C eine andere Kombi.
         await keys.WaitForModifiersReleasedAsync(TextInserter.ModifierWait, ct).ConfigureAwait(false);
@@ -79,7 +79,7 @@ public sealed class SelectionCapture(IClipboardAdapter clipboard, IKeySender key
         }
         var snapshot = clipboard.Save();
         var before = clipboard.SequenceNumber;
-        if (!keys.SendCopy(ctrlInsert: console))
+        if (!keys.SendCopy(ctrlInsert))
         {
             return Capture.Nothing;
         }

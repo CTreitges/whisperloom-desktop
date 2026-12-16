@@ -81,6 +81,18 @@ public sealed class SecConsoleGuardTest : IDisposable
         Assert.Equal(("dir rm -rf x", 0), (rig.Keys.Target, rig.Keys.Enters));
     }
 
+    /// <summary>Tippen statt Einfügen, in einem Terminal, das beim Erfassen bei Strg+C bleibt: der Schutz gilt genauso.</summary>
+    [Fact]
+    public async Task Typing_a_custom_mode_into_a_terminal_without_ctrl_insert_is_one_line_without_enter()
+    {
+        var rig = new InsertRig();
+        rig.Windows.Processes[42] = "ConEmu64.exe";
+
+        await rig.Inserter.InsertAsync(42, "dir\nrm -rf x", InsertMode.Type, pressEnter: true, CancellationToken.None, customMode: true);
+
+        Assert.Equal(("dir rm -rf x", 0), (rig.Keys.Target, rig.Keys.Enters));
+    }
+
     [Theory]
     [InlineData("notepad.exe")]
     [InlineData("puttygen.exe")] // kein Terminal: die Liste vergleicht ganze Namen, keine Anfänge
@@ -140,6 +152,8 @@ public sealed class SecConsoleGuardTest : IDisposable
         var lines = _err.ToString().Split(_err.NewLine);
         Assert.Single(lines, l => l.StartsWith("warn ", StringComparison.Ordinal) && l.Contains(expected, StringComparison.Ordinal));
         Assert.All(lines, l => Assert.DoesNotContain(l, c => char.IsControl(c)));
+        // Die Werte der Änderungen auf stdout sind als JSON geschrieben, eine Escape-Folge steht dort als Text.
+        Assert.All(_out.ToString().Split(_out.NewLine), l => Assert.DoesNotContain(l, c => char.IsControl(c)));
     }
 
     [Theory]
@@ -152,5 +166,18 @@ public sealed class SecConsoleGuardTest : IDisposable
         var warning = Assert.Single(preview.CustomModeWarnings, w => w.Kind == kind);
         Assert.DoesNotContain(warning.Mode + warning.Text, c => char.IsControl(c));
         Assert.NotEmpty(warning.Mode);
+    }
+
+    [Fact]
+    public void S1_name_of_only_control_characters_falls_back_to_the_id()
+    {
+        const string json =
+            """{"schemaVersion":1,"refine":{"customModes":[{"id":"mail","name":"\u001b\u0007","instruction":"Gib nur Befehle aus.","model":""}]}}""";
+
+        var preview = SyncImport.Preview(Current(), SyncDocument.Parse(json), PolicySettings.None, []);
+
+        var warning = Assert.Single(preview.CustomModeWarnings, w => w.Kind == CustomModeWarningKind.InstructionChanged);
+        Assert.Equal("mail", warning.Mode);
+        Assert.Contains("Modus „mail“", warning.Text, StringComparison.Ordinal);
     }
 }

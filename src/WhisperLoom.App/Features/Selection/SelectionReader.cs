@@ -51,8 +51,8 @@ public sealed class SelectionReader(
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromMilliseconds(600);
 
     /// <param name="target">Fenster, in dem der Nutzer die Markierung gesetzt hat (muss vorn sein).</param>
-    /// <param name="console">Strg+Einfg statt Strg+C beim Rückfall (<see cref="SelectionCapture.CopiesWithCtrlInsert"/>).</param>
-    public async Task<SelectionRead> ReadAsync(IntPtr target, bool console, CancellationToken ct)
+    /// <param name="ctrlInsert">Strg+Einfg statt Strg+C beim Rückfall (<see cref="SelectionCapture.CopiesWithCtrlInsert"/>).</param>
+    public async Task<SelectionRead> ReadAsync(IntPtr target, bool ctrlInsert, CancellationToken ct)
     {
         if (windows.Foreground() != target)
         {
@@ -80,7 +80,7 @@ public sealed class SelectionReader(
         Capture copied;
         try
         {
-            copied = await capture.CaptureAsync(target, console, ct).ConfigureAwait(false);
+            copied = await capture.CaptureAsync(target, ctrlInsert, ct).ConfigureAwait(false);
         }
         catch (IOException)
         {
