@@ -160,10 +160,9 @@ public sealed partial class AppHost
             policy = RetireDefaults(policy, settings);
             policy.Enforce(settings);
             Controller.Policy = policy;
-            await Controller.ApplySettingsAsync(settings);
+            // Meldet das Neuladen: ein offenes Einstellungsfenster baut sich mit dem neuen Stand neu auf.
+            await Controller.ReloadSettingsAsync(settings);
             Loc.Instance.SetLanguage(SettingsStore.Desktop(settings).UiLanguage);
-            // Nach der Sprache: ein offenes Einstellungsfenster baut sich mit dem neuen Stand neu auf.
-            Controller.NotifySettingsReloaded();
             Log.Event("settings.reload", ("policy", policy.IsActive));
             // Nach join bzw. provision mit Firmencode aus einem zweiten Prozess: gleich abgleichen bzw. verbinden.
             if (Manager is { } management && settings.Management.ServerUrl.Length > 0)

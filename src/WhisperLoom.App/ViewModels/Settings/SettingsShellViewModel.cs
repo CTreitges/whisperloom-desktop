@@ -30,6 +30,7 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
 
     private readonly Func<SettingsViewModel, IManagedSource> _sourceOf;
     private readonly string _toggleCommand;
+    private bool _disposed;
 
     /// <param name="source">Stufen je Pfad; null = aus der Richtlinie (<see cref="PolicyManagedSource"/>).</param>
     /// <param name="toggleCommand">Befehl fürs Desktop-Kürzel unter Linux.</param>
@@ -150,6 +151,11 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
     /// </summary>
     private void Reload(string syncStatus = "")
     {
+        // Fenster inzwischen zu (der Aufruf wartete im Dispatcher): nicht wieder an Controller und Firma anhängen.
+        if (_disposed)
+        {
+            return;
+        }
         Load(Session.Reopen(), SelectedPage?.Id ?? "dictation");
         Session.Sync.Status = syncStatus;
         _ = Session.LoadKeysAsync();
@@ -217,6 +223,7 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
 
     public void Dispose()
     {
+        _disposed = true;
         Session.PropertyChanged -= OnSessionChanged;
         Session.Sync.Applied -= OnImported;
         Session.LiveReloaded -= OnLiveReloaded;
@@ -249,6 +256,8 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
         }
         if (Session is not null)
         {
+            // Die alte Arbeitskopie ist veraltet: ein spätes Ereignis einer abgehängten Seite darf nichts mehr speichern.
+            Session.AutoSave = false;
             Session.Sync.Applied -= OnImported;
             Session.LiveReloaded -= OnLiveReloaded;
             Session.PropertyChanged -= OnSessionChanged;
