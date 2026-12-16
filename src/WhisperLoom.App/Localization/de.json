@@ -1157,7 +1157,7 @@
   "Tour_tray_Title": "Wo WhisperLoom zu finden ist",
   "Tour_tray_Text": "WhisperLoom läuft im Hintergrund. Sein Symbol sitzt im Tray bzw. in der Statusleiste deines Desktops, unter Windows unten rechts neben der Uhr.",
   "Tour_tray_1": "Das Symbol im Tray. Fehlt es unter Windows, steckt es hinter dem Pfeil.",
-  "Tour_tray_2": "Ein Klick aufs Symbol öffnet die Bühne, Rechtsklick das Menü mit Modus, Verlauf, Einstellungen und Hilfe.",
+  "Tour_tray_2": "Wähl das Symbol, um die Bühne zu öffnen; Rechtsklick öffnet das Menü mit Modus, Verlauf, Einstellungen und Hilfe.",
   "Tour_hold_Title": "Halten und sprechen",
   "Tour_hold_Text": "{0} gedrückt halten, sprechen, loslassen. Der Text landet dort, wo die Schreibmarke steht.",
   "Tour_hold_1": "Die Taste für „Halten“ änderst du in den Einstellungen auf der Seite „Diktat“.",
