@@ -361,9 +361,14 @@ public sealed partial class InputFlow
         s.TransientChanged(s.Ui.Transient());
     }
 
-    /// <summary>Kürzel „Markierung verarbeiten“ für die Tastenkappe am Knopf; null, wenn es aus ist oder alle Kürzel aus sind.</summary>
+    /// <summary>
+    /// Kürzel „Markierung verarbeiten“ für die Tastenkappe am Knopf, in der Sprache der Oberfläche (<see cref="KeyNames"/>);
+    /// null, wenn es aus ist oder alle Kürzel aus sind.
+    /// </summary>
     internal string? SelectionShortcut() =>
-        SettingsStore.Desktop(_controller.Settings).HotkeysEnabled && _controller.Settings.Selection.HotkeyCombo is { Length: > 0 } combo ? combo : null;
+        SettingsStore.Desktop(_controller.Settings).HotkeysEnabled && _controller.Settings.Selection.HotkeyCombo is { Length: > 0 } combo
+            ? KeyNames.Display(combo)
+            : null;
 
     private void ClosePicker()
     {
