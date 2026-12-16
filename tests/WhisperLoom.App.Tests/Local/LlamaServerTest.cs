@@ -71,6 +71,28 @@ public sealed class LlamaServerTest
         Assert.True(await GoneAsync(pid), $"llama-server {pid} läuft noch");
     }
 
+    /// <summary>Audit F8: zweiter Listener auf dem Port des laufenden Servers → kein Weiterverwenden, Neustart auf anderem Port.</summary>
+    [Fact]
+    public async Task Fremder_listener_auf_dem_port_fuehrt_zum_neustart()
+    {
+        Assert.SkipWhen(Environment.GetEnvironmentVariable("CI") == "true", "Minimodell und llama-server nur lokal (task.md)");
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Ein zweiter Listener neben einem lauschenden Socket geht nur unter Windows");
+        var model = await TinyModelAsync();
+        var settings = new WhisperLoomSettings { Engine = "offline" };
+        LocalSettings.Set(settings, new LocalSettings { Backend = "cpu", TextEngine = "bundled" });
+        using var download = LocalParts.DownloadClient(new DesktopSettings());
+        await using var engine = new BundledTextEngine(LocalAssets.LocalDir, () => settings, CoreText.Prompts, TextCleanup.For(CoreText.Polisher), download, model);
+        var first = await engine.EnsureServerAsync(CancellationToken.None);
+        var (pid, port) = (first.Pid, first.Port);
+        Assert.Same(first, await engine.EnsureServerAsync(CancellationToken.None)); // ungestört: derselbe Prozess
+
+        using var foreign = LocalAssets.ListenBeside(port);
+        var second = await engine.EnsureServerAsync(CancellationToken.None);
+
+        Assert.NotEqual(port, second.Port);
+        Assert.NotEqual(pid, second.Pid);
+    }
+
     private static async Task<bool> GoneAsync(int pid)
     {
         for (var i = 0; i < 50; i++)

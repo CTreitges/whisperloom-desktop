@@ -136,7 +136,8 @@ public sealed class BundledTextEngine : ILocalRefiner, IAsyncDisposable
         try
         {
             _idle?.Cancel();
-            if (_server is { HasExited: false } running && running.Model == path) return running;
+            // Weiterverwenden nur, solange der eigene Prozess den Port allein hält (Audit F8); sonst Neustart auf neuem Port.
+            if (_server is { HasExited: false } running && running.Model == path && running.OwnsPort()) return running;
             await StopCoreAsync().ConfigureAwait(false);
             if (LocalSettings.Of(_settings()).Backend != "cpu" && !_vulkan.Active)
             {

@@ -31,7 +31,7 @@ public sealed class SecSidecarTest
     {
         var attempt = await StartWithForeignListenerAsync(llama: false);
 
-        Assert.IsType<SidecarStartException>(attempt.Error);
+        AssertForeignPort(attempt);
     }
 
     [Fact]
@@ -39,7 +39,14 @@ public sealed class SecSidecarTest
     {
         var attempt = await StartWithForeignListenerAsync(llama: true);
 
-        Assert.IsType<SidecarStartException>(attempt.Error);
+        AssertForeignPort(attempt);
+    }
+
+    /// <summary>Der Start scheitert an der Besitz-Prüfung, nicht daran, dass die Attrappe von selbst endet.</summary>
+    private static void AssertForeignPort(Attempt attempt)
+    {
+        var error = Assert.IsType<SidecarStartException>(attempt.Error);
+        Assert.Contains("gehört nicht dem eigenen Prozess", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -90,6 +97,14 @@ public sealed class SecSidecarTest
 
         var token = File.ReadAllText(Path.Combine(dir.FullName, "token.txt")).Trim();
         var args = File.ReadAllText(Path.Combine(dir.FullName, "args.txt")).Trim();
+        try
+        {
+            dir.Delete(recursive: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Aufräumen ist Kür: die Attrappe kann den Ordner noch kurz halten.
+        }
         return new Attempt(error, token.StartsWith("t=", StringComparison.Ordinal) ? token[2..] : token, args);
     }
 
