@@ -1,7 +1,15 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using WhisperLoom.App.Output;
 using WhisperLoom.App.Platform.Windows.TextOutput;
 using WhisperLoom.App.Secrets;
 using WhisperLoom.App.Tests.Windows;
+using WhisperLoom.App.ViewModels;
+using WhisperLoom.App.Views;
+using WhisperLoom.Core.Contracts.Settings;
 
 namespace WhisperLoom.App.Tests.Security;
 
@@ -62,6 +70,53 @@ public sealed class SecOutputControlCharsTest
         await sink.WriteAsync(Dirty + "\u2029Ende", CancellationToken.None);
 
         Assert.Equal("echo ab\nEnde", runner.Stdin);
+    }
+
+    [Fact]
+    public async Task Zeilentrenner_werden_beim_Tippen_in_eine_Konsole_zu_einer_Zeile()
+    {
+        var rig = new InsertRig();
+        rig.Windows.Processes[42] = "cmd.exe";
+
+        await rig.Inserter.InsertAsync(42, "dir\u2028del x\u0085y", InsertMode.Type, pressEnter: false, CancellationToken.None);
+
+        Assert.Equal("dir del x y", rig.Keys.Target); // erst Zeilenumbruch, dann die Konsolen-Regel „eine Zeile“
+    }
+
+    [Fact]
+    public async Task Text_nur_aus_Steuerzeichen_geht_nirgends_hin()
+    {
+        var rig = new InsertRig();
+
+        Assert.Equal(InsertOutcome.Empty, await rig.Inserter.InsertAsync(42, "\u001b\u0007", InsertMode.Type, pressEnter: true, CancellationToken.None));
+        Assert.Equal(("", 0, "alt"), (rig.Keys.Target, rig.Keys.Enters, rig.Clipboard.Text));
+
+        var runner = new RecordingRunner();
+        await new ClipboardOutputSink(runner, [("fake-copy", [])]).WriteAsync("\u001b\u0007", CancellationToken.None);
+        Assert.Null(runner.Stdin); // nichts zu kopieren: die Zwischenablage bleibt, wie sie ist
+    }
+
+    [AvaloniaFact]
+    public async Task Buehne_kopiert_Rohtext_und_Ergebnis_ohne_Steuerzeichen()
+    {
+        using var f = new ControllerFixture(new WhisperLoomSettings());
+        f.Controller.LastRaw = Dirty;
+        f.Controller.LastResult = "eins\u202ezwei";
+        var window = new StageWindow(new StageViewModel(f.Controller));
+        window.Show();
+
+        Click(window, "CopyRawButton");
+        Assert.Equal("echo ab", await window.Clipboard!.TryGetTextAsync());
+
+        Click(window, "CopyResultButton");
+        Assert.Equal("einszwei", await window.Clipboard!.TryGetTextAsync());
+        window.Close();
+    }
+
+    private static void Click(StageWindow window, string button)
+    {
+        window.FindControl<Button>(button)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
     }
 
     /// <summary>Steht für wl-copy bzw. xclip: merkt sich, was es über die Standardeingabe bekäme.</summary>

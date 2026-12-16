@@ -1,3 +1,4 @@
+using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Pipeline;
 using WhisperLoom.Core.Tests.Support;
@@ -24,6 +25,48 @@ public sealed class OutputCleanPipelineTest : IAsyncDisposable
         var d = await _h.TranscribeAsync();
 
         Assert.Equal("hallo welt dlrow", d.Text);
+        Assert.Equal("hallo welt dlrow", d.Raw); // auch der Rohtext: er geht ans Modell, in den Verlauf und auf die Bühne
+    }
+
+    [Fact]
+    public async Task Zeilentrenner_der_Erkennung_folgen_der_Regel_eine_Zeile()
+    {
+        // Stufe Aus: die Regeln ziehen alles auf eine Zeile. Ein Zeilentrenner darf danach nicht als Umbruch wiederkommen
+        // (eingefügt in eine Konsole würde sonst die erste Zeile ausgeführt).
+        _h.Server.Map("/v1/audio/transcriptions", _ => new FakeResponse(200, """{"text":"eins\u2028zwei\u0085drei"}"""));
+        _h.UseLocalServer();
+        _h.RealText = true;
+
+        var d = await _h.TranscribeAsync();
+
+        Assert.Equal("Eins zwei drei", d.Text);
+    }
+
+    [Fact]
+    public async Task Nur_Steuerzeichen_von_der_Erkennung_gelten_als_nichts_erkannt()
+    {
+        _h.Server.Map("/v1/audio/transcriptions", _ => new FakeResponse(200, """{"text":"\u001b\u0007"}"""));
+        _h.UseLocalServer();
+
+        var d = await _h.TranscribeAsync();
+
+        Assert.Equal(("", ""), (d.Raw, d.Text));
+    }
+
+    [Fact]
+    public async Task Nur_Steuerzeichen_als_KI_Antwort_gelten_als_leere_Antwort()
+    {
+        // Die Verbesserung darf einen erkannten Text nie verschlucken: Rohtext mit Hinweis statt leerer Ausgabe.
+        _h.Server.Map("/v1/audio/transcriptions", _ => new FakeResponse(200, """{"text":"hallo welt"}"""));
+        _h.Server.Map("/v1/chat/completions", _ => new FakeResponse(200, """{"choices":[{"message":{"content":"\u001b\u0007"}}]}"""));
+        _h.UseLocalServer();
+        _h.Stage(RefineMode.Polish);
+
+        var d = await _h.TranscribeAsync();
+
+        Assert.False(d.Result.Refined);
+        Assert.Equal(TextRefiner.MsgEmpty, d.Result.Skipped);
+        Assert.Equal("hallo welt", d.Text);
     }
 
     [Fact]
