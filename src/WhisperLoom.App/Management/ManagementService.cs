@@ -151,14 +151,16 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
                 await SyncAsync(ct).ConfigureAwait(false);
                 await Task.Delay(TimeSpan.FromSeconds(SyncIntervalSec), ct).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 return;
             }
             catch (Exception e)
             {
                 // Todo 27: ein Schreibfehler darf den Abgleich nicht für die ganze Laufzeit beenden; nur die Fehlerklasse ins Log.
+                LastError = "apply_failed"; // unbekannter Code → allgemeiner Fehlertext auf der Seite „Firma“
                 log?.Event("management.sync", ("outcome", "error"), ("error", e.GetType().Name));
+                Changed?.Invoke();
                 try
                 {
                     await Task.Delay(TimeSpan.FromSeconds(SyncIntervalSec), ct).ConfigureAwait(false);

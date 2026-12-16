@@ -57,6 +57,7 @@ public sealed class SyncWriteFailureTest
         Assert.Equal(1, target.Failures);
         await Task.WhenAny(run, Task.Delay(500));
         Assert.False(run.IsCompleted, "Schleife endete nach dem Schreibfehler: " + run.Exception?.InnerException?.Message);
+        Assert.Equal("apply_failed", service.LastError); // Seite „Firma“ zeigt den Fehler
 
         await cts.CancelAsync();
         await run.WaitAsync(TimeSpan.FromSeconds(10));
