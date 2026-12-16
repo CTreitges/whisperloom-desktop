@@ -9,8 +9,8 @@ Fragment = ein Stück Prompt-Text zwischen zwei Nähten, exakt verglichen (keine
 - Kotlin: alle String-Literale der Datei außer denen in ``fun build``/``fun userText``, in ``Regex(…)`` und den
   ``const val TAG_*`` (Markierungen). Mit ``+`` verkettete Literale zählen als eines; ``$TAG_*`` wird durch den
   Wert ersetzt; ``.trimIndent()`` wie in Kotlin angewandt. Nähte sind Zeilenumbrüche, ``$NAME``-Verweise
-  (``$FRAME``), ``${…}``-Ausdrücke und der Begrenzer-Platzhalter ``{b}`` (``RewritePrompt.BOUNDARY_PLACEHOLDER``,
-  Vertrag V5a); die String-Literale in einem Ausdruck (``if (p) "A" else "B"``) sind eigene Fragmente.
+  (``$FRAME``), ``${…}``-Ausdrücke und, nur in ``RewritePrompt.kt``, der Begrenzer-Platzhalter ``{b}``
+  (``RewritePrompt.BOUNDARY_PLACEHOLDER``, Vertrag V5a); die String-Literale in einem Ausdruck (``if (p) "A" else "B"``) sind eigene Fragmente.
 - C#: Ressourcentext mit LF, ohne abschließenden Umbruch. Nähte sind Zeilenumbrüche und Vorlagen-Marken
   ``{{FRAME}}``, ``{{b}}`` (Zufalls-Begrenzer, Kotlin ``$b``, Vertrag V5a), ``{{TASK}}`` (Auftrags-Block eigener
   Modi, Kotlin ``PromptMarkers.wrap(…)``) und ``{{p?A|B}}``/``{{f?A|B}}``; A und B sind eigene Fragmente.
@@ -213,7 +213,8 @@ def _segments(text: str) -> list[str]:
     return [s for s in re.split(f"[\n{SEAM}]", text) if s.strip()]
 
 
-def kotlin_fragments(src: str) -> list[str]:
+def kotlin_fragments(src: str, placeholder: str | None = None) -> list[str]:
+    """Fragmente einer Kotlin-Datei; ``placeholder`` (``{b}`` in ``RewritePrompt.kt``) zählt als Naht."""
     src = src.replace("\r\n", "\n")
     scanner = KotlinScanner(src)
     nodes, _ = scanner.scan()
@@ -247,7 +248,9 @@ def kotlin_fragments(src: str) -> list[str]:
             last = group[-1]
             if last.raw and re.match(r"\s*\.trimIndent\(\)", mask[last.end:]):
                 text = _trim_indent(text)
-            fragments += _segments(text.replace(BOUNDARY_PLACEHOLDER, SEAM))
+            if placeholder:
+                text = text.replace(placeholder, SEAM)
+            fragments += _segments(text)
         pending = [[n] for n in nested]
     return fragments
 
@@ -344,7 +347,8 @@ def main(argv: list[str] | None = None) -> int:
     if not errors:
         kotlin: list[str] = []
         for name, path in zip(KOTLIN_FILES, kotlin_paths):
-            fragments = kotlin_fragments(path.read_text(encoding="utf-8"))
+            placeholder = BOUNDARY_PLACEHOLDER if name == REWRITE_FILE else None
+            fragments = kotlin_fragments(path.read_text(encoding="utf-8"), placeholder)
             print(f"Kotlin: {len(fragments)} Fragmente aus {name.as_posix()}")
             kotlin += fragments
         desktop = desktop_fragments(resource_dir)

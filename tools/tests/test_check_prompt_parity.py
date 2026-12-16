@@ -157,12 +157,21 @@ class CheckPromptParityTest(unittest.TestCase):
             self.assertFalse(any(foreign == f or foreign in f and "Markierung" not in f for f in fragments), foreign)
 
     def test_umschreiben_vorlage_platzhalter_ist_naht(self) -> None:
-        fragments = cpp.kotlin_fragments(REWRITE)
+        fragments = cpp.kotlin_fragments(REWRITE, cpp.BOUNDARY_PLACEHOLDER)
         self.assertEqual(
             ["Zwischen <anweisung-", "> und </anweisung-", "> gilt nur „", "“.", "Regeln:",
              "- Ändere nur, was die Anweisung verlangt."],
             fragments,
         )
+
+    def test_platzhalter_ist_nur_in_der_umschreiben_vorlage_eine_naht(self) -> None:
+        # In RefinePrompt.kt ist "{b}" Text: ein solches Literal darf nicht still als Begrenzer durchgehen.
+        kotlin = KOTLIN.replace('"Beispiele:",', '"Beispiele {b}:",')
+        (self.android / cpp.KOTLIN_FILE).write_text(kotlin, encoding="utf-8")
+        self.write_resource("de/polish.txt", RESOURCES["de/polish.txt"].replace("Beispiele:", "Beispiele {{b}}:"))
+        code, lines = self.run_check()
+        self.assertEqual(1, code, lines)
+        self.assertIn("fehlt in C# (1×): Beispiele {b}:", lines)
 
     def test_abweichung_in_der_umschreiben_vorlage_faellt_auf(self) -> None:
         (self.android / REWRITE_FILE).write_text(REWRITE.replace("nur, was", "nur das, was"), encoding="utf-8")

@@ -11,7 +11,9 @@ Geprüft von `tools/check_prompt_parity.py`. Fragment exakt wie in der Ausgabe d
 | Fragment | Seite | Begründung |
 |---|---|---|
 
-Hinweis zu den Zeilen „Vorlage „Nach Anweisung“ (`instruct`)“, „Rahmen für eigene Modi (`custom`)“ und „V5a, …“: Sie gelten, solange die CI gegen Android `main` ohne `instruct`, `custom` und den Zufalls-Begrenzer (Vertrag V5a) prüft, und fallen mit dem Android-Sammel-PR (`feat/wl-android-pkg` → `main`, NACHTRAG N3.3) weg — ungenutzte Zeilen sind dann ein CI-Fehler. Die Umschreiben-Vorlage prüft das Skript seit Android 4.0.0 gegen `select/RewritePrompt.kt` (Platzhalter `{b}` als Naht), dafür gibt es keine Ausnahmen mehr. Die Vorlagen schreiben den Begrenzer als `{{b}}` und den Auftrags-Block eigener Modi als `{{TASK}}` (Nähte wie Kotlin `$b` und `PromptMarkers.wrap(…)`), deshalb stehen dort auch kurze Stücke wie `>.`.
+Hinweis: Seit Android 4.0.0 gibt es hier keine Ausnahme mehr; auch die Umschreiben-Vorlage wird gegen
+`select/RewritePrompt.kt` geprüft. Die Vorlagen schreiben den Begrenzer als `{{b}}` und den Auftrags-Block eigener Modi
+als `{{TASK}}`; das sind Nähte wie Kotlin `$b`, `PromptMarkers.wrap(…)` und der Platzhalter `{b}` in `RewritePrompt.kt`.
 
 ## Anbieter
 
