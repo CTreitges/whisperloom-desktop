@@ -167,6 +167,14 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
     }
 
     /// <summary>
+    /// Ein zweiter Prozess hat importiert (CLI <c>import</c>, <c>provision</c>, <c>join</c>) und die App hat neu geladen: neu
+    /// aufbauen. Listen sind beim Sofort-Speichern Blätter (<see cref="Services.SettingsMerge"/>) – die alte Arbeitskopie schriebe
+    /// mit der nächsten Änderung ihre alte Liste zurück (eigene Modi, Plätze, App-Profile, eigene Anbieter) und kennte die neue
+    /// Richtlinie nicht.
+    /// </summary>
+    private void OnLiveReloaded() => Avalonia.Threading.Dispatcher.UIThread.Post(() => Reload());
+
+    /// <summary>
     /// Jedes Sofort-Speichern setzt <see cref="SettingsViewModel.SaveStatus"/>: „Gespeichert“ zeigen und später ausblenden, sonst
     /// den Fehler. Danach leert die Hülle den Status wieder, damit das nächste „Gespeichert“ erneut gemeldet wird (gleicher Wert
     /// löst sonst kein PropertyChanged aus).
@@ -211,6 +219,7 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
     {
         Session.PropertyChanged -= OnSessionChanged;
         Session.Sync.Applied -= OnImported;
+        Session.LiveReloaded -= OnLiveReloaded;
         if (Session.Company is { } company)
         {
             company.Changed -= OnManagementChanged;
@@ -241,6 +250,7 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
         if (Session is not null)
         {
             Session.Sync.Applied -= OnImported;
+            Session.LiveReloaded -= OnLiveReloaded;
             Session.PropertyChanged -= OnSessionChanged;
             if (Session.Company is { } previous)
             {
@@ -249,6 +259,7 @@ public sealed partial class SettingsShellViewModel : ObservableObject, IDisposab
         }
         session.AutoSave = true;
         session.Sync.Applied += OnImported;
+        session.LiveReloaded += OnLiveReloaded;
         session.PropertyChanged += OnSessionChanged;
         if (session.Company is { } company)
         {

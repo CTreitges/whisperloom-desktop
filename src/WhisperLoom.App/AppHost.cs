@@ -162,6 +162,8 @@ public sealed partial class AppHost
             Controller.Policy = policy;
             await Controller.ApplySettingsAsync(settings);
             Loc.Instance.SetLanguage(SettingsStore.Desktop(settings).UiLanguage);
+            // Nach der Sprache: ein offenes Einstellungsfenster baut sich mit dem neuen Stand neu auf.
+            Controller.NotifySettingsReloaded();
             Log.Event("settings.reload", ("policy", policy.IsActive));
             // Nach join bzw. provision mit Firmencode aus einem zweiten Prozess: gleich abgleichen bzw. verbinden.
             if (Manager is { } management && settings.Management.ServerUrl.Length > 0)

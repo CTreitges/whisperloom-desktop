@@ -286,6 +286,14 @@ public sealed partial class DictationController : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Einstellungen und Richtlinie kamen neu aus den Dateien (zweiter Prozess: <c>provision</c>, <c>import</c>, <c>join</c>).
+    /// Ein offenes Einstellungsfenster baut seine Arbeitskopie danach neu auf.
+    /// </summary>
+    public event Action? SettingsReloaded;
+
+    public void NotifySettingsReloaded() => SettingsReloaded?.Invoke();
+
     /// <param name="previous">Ausgabe des vorigen Diktats: erst danach wird ausgegeben (Diktat-Reihenfolge, W3-NEXT).</param>
     /// <param name="turn">Wird gesetzt, wenn dieses Diktat fertig ist und das nächste ausgeben darf.</param>
     private async Task ProcessAsync(AudioBuffer audio, Job job, Task previous, TaskCompletionSource turn)
