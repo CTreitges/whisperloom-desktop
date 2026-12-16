@@ -363,11 +363,11 @@ public sealed partial class InputFlow
 
     /// <summary>
     /// Kürzel „Markierung verarbeiten“ für die Tastenkappe am Knopf, in der Sprache der Oberfläche (<see cref="KeyNames"/>);
-    /// null, wenn es aus ist oder alle Kürzel aus sind.
+    /// null, wenn es aus (leer) ist oder alle Kürzel aus sind.
     /// </summary>
     internal string? SelectionShortcut() =>
-        SettingsStore.Desktop(_controller.Settings).HotkeysEnabled && _controller.Settings.Selection.HotkeyCombo is { Length: > 0 } combo
-            ? KeyNames.Display(combo)
+        SettingsStore.Desktop(_controller.Settings).HotkeysEnabled && KeyNames.Display(_controller.Settings.Selection.HotkeyCombo) is { Length: > 0 } keys
+            ? keys
             : null;
 
     private void ClosePicker()

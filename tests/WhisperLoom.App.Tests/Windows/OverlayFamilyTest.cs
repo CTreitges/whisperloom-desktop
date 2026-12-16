@@ -352,6 +352,8 @@ public sealed class OverlayFamilyTest
 
             f.Controller.Settings.Selection.HotkeyCombo = "";
             Assert.Null(flow.SelectionShortcut());
+            f.Controller.Settings.Selection.HotkeyCombo = " "; // Datei von Hand geändert: keine leere Kappe
+            Assert.Null(flow.SelectionShortcut());
 
             // Der Knopf bekommt das Kürzel aus dem Ablauf, wie in ShowButton.
             f.Controller.Settings.Selection.HotkeyCombo = "Ctrl+Alt+P";

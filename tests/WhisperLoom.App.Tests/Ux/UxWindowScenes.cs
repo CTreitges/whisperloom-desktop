@@ -195,7 +195,7 @@ internal static class UxWindowScenes
     public static Task<UxScene> SelectionButton(ThemeVariant theme)
     {
         var source = new SelectionButtonWindow();
-        source.SetShortcut(WhisperLoom.Core.Contracts.Settings.SelectionSettings.DefaultHotkey);
+        source.SetShortcut(KeyNames.Display(WhisperLoom.Core.Contracts.Settings.SelectionSettings.DefaultHotkey)); // wie InputFlow.SelectionShortcut
         var window = UxStage.Hosted(source, theme, 560, 140, new Thickness(24));
         window.Show();
         UxStage.Settle(window);
