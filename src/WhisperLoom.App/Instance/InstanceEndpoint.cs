@@ -57,8 +57,11 @@ internal sealed class InstanceEndpoint
                 await pipe.ConnectAsync(timeout, ct).ConfigureAwait(false);
                 return pipe;
             }
-            catch (TimeoutException)
+            catch (Exception e) when (e is TimeoutException or UnauthorizedAccessException)
             {
+                // UnauthorizedAccessException: die Pipe verweigert den Zugriff oder gehört nicht dem eigenen Konto.
+                // CurrentUserOnly vergleicht den Besitzer; das trifft auch eine eigene Instanz mit anderer Rechtestufe
+                // („als Administrator“). Für den Aufrufer heißt beides: hier ist keine Instanz erreichbar.
                 await pipe.DisposeAsync().ConfigureAwait(false);
                 return null;
             }

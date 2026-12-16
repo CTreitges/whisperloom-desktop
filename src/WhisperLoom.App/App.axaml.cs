@@ -66,7 +66,7 @@ public partial class App : Application
         _host.Log.Event("app.start", ("pid", Environment.ProcessId), ("secretStore", _host.Secrets.Kind.Replace(' ', '-')));
 
         _server = new IpcServer(new InstanceEndpoint(options.DataDir), (request, _) =>
-            Dispatcher.UIThread.InvokeAsync(() => _host.ExecuteAsync(request.Verb, request.Args)));
+            Dispatcher.UIThread.InvokeAsync(() => _host.ExecuteAsync(request.Verb, request.Args)), _host.Log);
         _server.Start();
 
         CreateTray(_host);
