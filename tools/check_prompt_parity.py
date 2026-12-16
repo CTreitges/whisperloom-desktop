@@ -1,5 +1,6 @@
-"""Prompt-Parität Kotlin → C#: jedes Prompt-Fragment aus ``api/RefinePrompt.kt`` steht normalisiert in genau einer
-C#-Ressource (``src/WhisperLoom.Core/Prompts/<de|en>/*.txt``), und umgekehrt.
+"""Prompt-Parität Kotlin → C#: jedes Prompt-Fragment aus ``api/RefinePrompt.kt`` und ``select/RewritePrompt.kt``
+(Umschreiben-Vorlage) steht normalisiert in genau einer C#-Ressource (``src/WhisperLoom.Core/Prompts/**/*.txt``),
+und umgekehrt.
 
 Aufruf:
     py -3 -X utf8 tools/check_prompt_parity.py --android <android-repo> [--desktop <repo>] [--exceptions <md>]
@@ -8,8 +9,8 @@ Fragment = ein Stück Prompt-Text zwischen zwei Nähten, exakt verglichen (keine
 - Kotlin: alle String-Literale der Datei außer denen in ``fun build``/``fun userText``, in ``Regex(…)`` und den
   ``const val TAG_*`` (Markierungen). Mit ``+`` verkettete Literale zählen als eines; ``$TAG_*`` wird durch den
   Wert ersetzt; ``.trimIndent()`` wie in Kotlin angewandt. Nähte sind Zeilenumbrüche, ``$NAME``-Verweise
-  (``$FRAME``) und ``${…}``-Ausdrücke; die String-Literale in einem Ausdruck (``if (p) "A" else "B"``) sind
-  eigene Fragmente.
+  (``$FRAME``), ``${…}``-Ausdrücke und der Begrenzer-Platzhalter ``{b}`` (``RewritePrompt.BOUNDARY_PLACEHOLDER``,
+  Vertrag V5a); die String-Literale in einem Ausdruck (``if (p) "A" else "B"``) sind eigene Fragmente.
 - C#: Ressourcentext mit LF, ohne abschließenden Umbruch. Nähte sind Zeilenumbrüche und Vorlagen-Marken
   ``{{FRAME}}``, ``{{b}}`` (Zufalls-Begrenzer, Kotlin ``$b``, Vertrag V5a), ``{{TASK}}`` (Auftrags-Block eigener
   Modi, Kotlin ``PromptMarkers.wrap(…)``) und ``{{p?A|B}}``/``{{f?A|B}}``; A und B sind eigene Fragmente.
@@ -33,6 +34,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 KOTLIN_FILE = Path("app/src/main/java/com/chris/whisperloom/api/RefinePrompt.kt")
+REWRITE_FILE = Path("app/src/main/java/com/chris/whisperloom/select/RewritePrompt.kt")
+KOTLIN_FILES = (KOTLIN_FILE, REWRITE_FILE)
+BOUNDARY_PLACEHOLDER = "{b}"
 RESOURCE_DIR = Path("src/WhisperLoom.Core/Prompts")
 SEAM = "\x00"
 EXCLUDED_FUNS = ("build", "userText")
@@ -243,7 +247,7 @@ def kotlin_fragments(src: str) -> list[str]:
             last = group[-1]
             if last.raw and re.match(r"\s*\.trimIndent\(\)", mask[last.end:]):
                 text = _trim_indent(text)
-            fragments += _segments(text)
+            fragments += _segments(text.replace(BOUNDARY_PLACEHOLDER, SEAM))
         pending = [[n] for n in nested]
     return fragments
 
@@ -329,19 +333,21 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     exceptions_path = args.exceptions or args.desktop / "docs" / "parity-exceptions.md"
 
-    kotlin_path = args.android / KOTLIN_FILE
+    kotlin_paths = [args.android / f for f in KOTLIN_FILES]
     resource_dir = args.desktop / RESOURCE_DIR
     errors: list[str] = []
-    if not kotlin_path.is_file():
-        errors.append(f"Kotlin-Datei fehlt: {kotlin_path}")
+    errors += [f"Kotlin-Datei fehlt: {p}" for p in kotlin_paths if not p.is_file()]
     if not resource_dir.is_dir():
         errors.append(f"Ressourcen fehlen: {resource_dir}")
     exceptions, exc_errors = parse_exceptions(exceptions_path)
     errors += exc_errors
     if not errors:
-        kotlin = kotlin_fragments(kotlin_path.read_text(encoding="utf-8"))
+        kotlin: list[str] = []
+        for name, path in zip(KOTLIN_FILES, kotlin_paths):
+            fragments = kotlin_fragments(path.read_text(encoding="utf-8"))
+            print(f"Kotlin: {len(fragments)} Fragmente aus {name.as_posix()}")
+            kotlin += fragments
         desktop = desktop_fragments(resource_dir)
-        print(f"Kotlin: {len(kotlin)} Fragmente aus {KOTLIN_FILE.as_posix()}")
         print(f"C#: {sum(len(f) for f in desktop.values())} Fragmente aus {len(desktop)} Ressourcen")
         errors += check(kotlin, desktop, exceptions)
     for e in errors:
