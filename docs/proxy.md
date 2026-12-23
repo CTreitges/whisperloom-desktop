@@ -17,7 +17,8 @@ Proxy gilt, stellst du unter **Einstellungen → Netzwerk → Proxy** ein. Lokal
 
 Eine manuelle Adresse ist leer oder beginnt mit `http://` bzw. `https://` und nennt einen Host. Einstellungsfenster,
 Import, Provisioning und Firmen-Server prüfen das gleich: Eine Datei bzw. Server-Konfiguration mit einer neuen ungültigen
-Adresse wird abgelehnt (`desktop.proxyUrl: …`), der bisherige Stand bleibt.
+Adresse wird abgelehnt (`desktop.proxyUrl: …`), der bisherige Stand bleibt. Hat der Nutzer die Vorgabe der Firma durch eine
+eigene Adresse ersetzt, bleibt diese; die ungültige Vorgabe ist dann nur eine Warnung.
 
 Steht schon eine unbrauchbare Adresse in `settings.json` (z. B. `C:\x`), startet die App trotzdem: Es gilt **System**, ein
 Hinweis nennt den Fehler, und die Zeile „Proxy-Adresse“ in den Einstellungen zeigt ihn. Hat die Firma die Adresse fest
