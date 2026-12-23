@@ -132,5 +132,15 @@ public sealed partial class HotkeyCheck(Func<HotkeysViewModel> hotkeys, Func<Tas
         }
     }
 
+    /// <summary>Neue Kürzel möglich: altes Ergebnis weg; ein wartender Test läuft weiter und prüft gegen die neuen.</summary>
+    internal void Clear()
+    {
+        if (!Waiting)
+        {
+            Status = "";
+            Recognized = false;
+        }
+    }
+
     private bool CanTest() => Available && !Waiting;
 }

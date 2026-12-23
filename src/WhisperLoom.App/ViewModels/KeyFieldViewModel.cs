@@ -88,9 +88,24 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         }
     }
 
-    /// <summary>Neue Arbeitskopie: offene Eingabe aus dem Feld der alten übernehmen (nicht, wenn der Key jetzt Fest ist).</summary>
+    /// <summary>
+    /// Neue Arbeitskopie: offene Eingabe aus dem Feld der alten übernehmen (nicht, wenn der Key jetzt Fest ist), dazu die Meldung;
+    /// läuft dort noch „Verbindung testen“ oder ein Speichern, kommt das Ergebnis hier an.
+    /// </summary>
     internal void TakeInput(KeyFieldViewModel old)
     {
+        Status = old.Status;
+        old.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Status))
+            {
+                Status = old.Status;
+            }
+            else if (e.PropertyName == nameof(IsSet))
+            {
+                IsSet = old.IsSet;
+            }
+        };
         if (Editable)
         {
             IsReplacing = old.IsReplacing;

@@ -20,6 +20,9 @@ public sealed partial class SetupViewModel
     /// <summary>Zuletzt eingegebene ungültige Adresse (nicht in der Arbeitskopie); null = keine.</summary>
     private string? _invalidServerUrl;
 
+    /// <summary>Im Adressfeld steht beim Neuaufbau eine halb getippte Adresse, die noch nicht übernommen ist.</summary>
+    private bool _unfinishedServerUrl;
+
     /// <summary>Online mit einem Anbieter, der eine eigene Adresse braucht: Felder für Server-Adresse und Modell zeigen.</summary>
     public bool ShowServer => ShowOnline && Settings.SttProvider is { } p && ProviderCatalog.Find(p.Value)?.NeedsUrl == true;
 
@@ -99,11 +102,16 @@ public sealed partial class SetupViewModel
     }
 
     /// <summary>
-    /// Text im Adressfeld, den das Fenster vor einem Neuaufbau übernehmen darf: neu und gültig. Halb getippte Adressen bleiben im
-    /// Feld, damit der Nutzer weitertippen kann; geprüft werden sie beim Verlassen.
+    /// Soll das Fenster den Text im Adressfeld vor einem Neuaufbau übernehmen? Ja, wenn er neu und gültig ist. Halb getippte
+    /// Adressen bleiben im Feld, damit der Nutzer weitertippen kann; geprüft werden sie beim Verlassen.
     /// </summary>
-    internal bool IsNewServerUrl(string? text) =>
-        text is not null && text != ServerUrl && SettingsValidation.BaseUrl(text.Trim(), Settings.SttProvider.Value) is null;
+    internal bool TakesServerUrl(string? text)
+    {
+        var isNew = text is not null && text != ServerUrl;
+        var valid = isNew && SettingsValidation.BaseUrl(text!.Trim(), Settings.SttProvider.Value) is null;
+        _unfinishedServerUrl = isNew && !valid;
+        return valid;
+    }
 
     private void RaiseServer()
     {

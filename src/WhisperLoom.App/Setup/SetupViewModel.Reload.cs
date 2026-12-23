@@ -43,12 +43,13 @@ public sealed partial class SetupViewModel
         {
             return;
         }
+        _unfinishedServerUrl = false;
         CommitInput?.Invoke();
         var old = Settings;
         KeepUiLanguage(old); // vor dem Neuaufbau: die Auswahllisten nehmen ihre Texte beim Anlegen
         var fresh = old.ReopenWithEdits(stagePreset: _stageDefaultOpen && old.Stage.Value == _stageDefaultSet, out var dropped);
         fresh.Local.TakeModelRows(old.Local); // ein laufender Download bleibt sichtbar und anhaltbar
-        dropped |= !KeepServerInput(old, fresh) || InputDropped;
+        dropped |= !KeepServerInput(old, fresh) || (_unfinishedServerUrl && fresh.SttBaseUrl != old.SttBaseUrl) || InputDropped;
         Use(fresh);
         old.SttKey.DropInput(); // erst jetzt: vorher hinge das Key-Feld noch daran und verlöre Fokus und Textmarke
         // Vorwahl der Stufe nur, solange die IT keine gesetzt hat (R-19).
@@ -78,7 +79,6 @@ public sealed partial class SetupViewModel
         var stored = SettingsStore.Desktop(old.Current).UiLanguage;
         var chosen = old.UiLanguage.Value != _uiLanguageBefore && !old.LivePolicy.IsLocked("desktop.uiLanguage");
         Loc.Instance.SetLanguage(chosen ? old.UiLanguage.Value : stored);
-        _uiLanguageBefore = stored;
     }
 
     /// <summary>Neue Arbeitskopie anhängen und die Schritte nach ihrer Richtlinie neu bilden.</summary>
@@ -89,6 +89,8 @@ public sealed partial class SetupViewModel
         Settings = fresh;
         Managed = ManagedFor(fresh);
         Attach(fresh);
+        Hotkey.Clear();
+        _uiLanguageBefore = SettingsStore.Desktop(fresh.Current).UiLanguage;
         _ = fresh.LoadKeysAsync();
         Steps = BuildSteps();
         if (addressChanged)

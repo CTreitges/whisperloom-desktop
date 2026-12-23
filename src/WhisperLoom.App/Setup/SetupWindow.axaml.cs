@@ -51,7 +51,7 @@ public partial class SetupWindow : Window
         if (ViewModel is { ShowServer: true } vm)
         {
             // Doku: Avalonia 12 Avalonia.Base.xml, BindingExpressionBase.UpdateSource (abgerufen 2026-12-23).
-            if (vm.IsNewServerUrl(ServerUrlBox.Text))
+            if (vm.TakesServerUrl(ServerUrlBox.Text))
             {
                 BindingOperations.GetBindingExpressionBase(ServerUrlBox, TextBox.TextProperty)?.UpdateSource();
             }
