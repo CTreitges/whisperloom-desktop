@@ -58,7 +58,8 @@ public class ProxyAddressTest
 
     /// <summary>
     /// P2: Ohne <c>://</c> machte <c>WebProxy</c> aus dem vertippten Schema den Host (<c>http://htp/…</c>). Solche Adressen gelten
-    /// jetzt als unbrauchbar: System-Proxy mit Hinweis und Log.
+    /// jetzt als unbrauchbar: System-Proxy mit Hinweis und Log. Das gilt auch, wenn weiter hinten ein <c>://</c> steht (FIX-PROXYSTART,
+    /// Prüfer E4): Ohne Zugangsdaten bliebe sonst eine andere Adresse übrig als die, die .NET aus dem ganzen Text liest.
     /// </summary>
     [Theory]
     [InlineData("htp:/proxy.example:3128")]
@@ -66,6 +67,10 @@ public class ProxyAddressTest
     [InlineData("http:\\\\proxy.example:3128")]
     [InlineData("file:/C:/x")]
     [InlineData("C:/x")]
+    [InlineData("http:\\\\x@https://proxy.example:3128")]
+    [InlineData("htp:\\\\x@https://proxy.example:3128")]
+    [InlineData("http:/\\x@https://proxy.example:3128")]
+    [InlineData("http:\\\\nutzer:geheim@proxy.example:3128/://")]
     public void Vertipptes_Schema_ist_kein_Proxy(string address) => Assert.False(ProxyAddress.IsUsable(address));
 
     [Theory]

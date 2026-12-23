@@ -69,32 +69,39 @@ public class ProxyHandlerAddressTest
     public void Weitere_Formen_mit_Zugangsdaten_laufen_wie_vorher(string address, string expected) => Assert.Equal(expected, HandlerAddress(address).ToString());
 
     /// <summary>
-    /// D4: Hinter Host und Port steht in der Liste nur <c>/…</c>. Dort landet ein Passwort mit <c>/</c>, <c>?</c> oder <c>#</c>,
+    /// D4: Hinter Host und Port steht in der Liste nur <c>/...</c>. Dort landet ein Passwort mit <c>/</c>, <c>?</c> oder <c>#</c>,
     /// wenn das <c>@</c> kodiert ist, und bei <c>[2001:db8::1]proxy:3128</c> ein Name, der wie der Proxy aussieht (benutzt wird Port 80).
     /// </summary>
     [Theory]
-    [InlineData("http://nutzer:1234/geheim%40proxy.firma.example:3128", "http://nutzer:1234/…")]
-    [InlineData("http://nutzer:1234?geheim%40proxy.firma.example:3128", "http://nutzer:1234/…")]
-    [InlineData("http://nutzer:1234#geheim%40proxy.firma.example:3128", "http://nutzer:1234/…")]
-    [InlineData("http://nutzer/geheim%40proxy.firma.example:3128", "http://nutzer/…")]
-    [InlineData("nutzer:1234/geheim%40proxy.firma.example:3128", "nutzer:1234/…")]
-    [InlineData("http://nutzer:geheim@fremd.example:8080/%40proxy.firma.example:3128", "http://***@fremd.example:8080/…")]
-    [InlineData("http://[2001:db8::1]proxy.firma.example:3128", "http://[2001:db8::1]/…")]
-    [InlineData("http://x@[2001:db8::1]proxy.firma.example:3128", "http://***@[2001:db8::1]/…")]
-    [InlineData("http://[2001:db8::1]3128", "http://[2001:db8::1]/…")]
+    [InlineData("http://nutzer:1234/geheim%40proxy.firma.example:3128", "http://nutzer:1234/...")]
+    [InlineData("http://nutzer:1234?geheim%40proxy.firma.example:3128", "http://nutzer:1234/...")]
+    [InlineData("http://nutzer:1234#geheim%40proxy.firma.example:3128", "http://nutzer:1234/...")]
+    [InlineData("http://nutzer/geheim%40proxy.firma.example:3128", "http://nutzer:80/...")]
+    [InlineData("nutzer:1234/geheim%40proxy.firma.example:3128", "nutzer:1234/...")]
+    [InlineData("http://nutzer:geheim@fremd.example:8080/%40proxy.firma.example:3128", "http://***@fremd.example:8080/...")]
+    [InlineData("http://[2001:db8::1]proxy.firma.example:3128", "http://[2001:db8::1]:80/...")]
+    [InlineData("http://x@[2001:db8::1]proxy.firma.example:3128", "http://***@[2001:db8::1]:80/...")]
+    [InlineData("http://[2001:db8::1]3128", "http://[2001:db8::1]:80/...")]
     [InlineData("http://[2001:db8::1/64]:3128", "http://[2001:db8::1]:3128")]
-    [InlineData("socks5://proxy.firma.example:1080/geheim", "socks5://proxy.firma.example:1080/…")]
-    [InlineData("proxy.firma.example:3128/proxy.pac", "proxy.firma.example:3128/…")]
+    [InlineData("socks5://proxy.firma.example:1080/geheim", "socks5://proxy.firma.example:1080/...")]
+    [InlineData("proxy.firma.example:3128/proxy.pac", "proxy.firma.example:3128/...")]
     public void Hinter_Host_und_Port_steht_nur_ein_Platzhalter(string address, string shown) => Assert.Equal(shown, ProxyAddress.WithoutCredentials(address));
 
-    /// <summary>Host und Port erscheinen, wie die App sie nutzt; ein ausgeschriebener Standard-Port und die Zone bleiben sichtbar.</summary>
+    /// <summary>
+    /// Host und Port erscheinen, wie die App sie nutzt, auch ein Standard-Port, der nicht in der Adresse steht, und die Zone. Ob er
+    /// erscheint, hängt nie am Passwort: <c>nutzer:80geheim@</c> verriet sonst dessen Anfang (Prüfer E3).
+    /// </summary>
     [Theory]
     [InlineData("", "")]
     [InlineData("http://proxy.firma.example:3128", "http://proxy.firma.example:3128")]
     [InlineData("http://proxy.firma.example:3128/", "http://proxy.firma.example:3128/")]
-    [InlineData("https://proxy.firma.example", "https://proxy.firma.example")]
+    [InlineData("https://proxy.firma.example", "https://proxy.firma.example:443")]
+    [InlineData("http://proxy.firma.example/", "http://proxy.firma.example:80/")]
     [InlineData("http://proxy.firma.example:80", "http://proxy.firma.example:80")]
     [InlineData("https://nutzer:geheim@proxy.firma.example:443", "https://***@proxy.firma.example:443")]
+    [InlineData("http://nutzer:80geheim@proxy.firma.example", "http://***@proxy.firma.example:80")]
+    [InlineData("http://nutzer:geheim@proxy.firma.example", "http://***@proxy.firma.example:80")]
+    [InlineData("http://[2001:db8::80]", "http://[2001:db8::80]:80")]
     [InlineData("socks5://proxy.firma.example", "socks5://proxy.firma.example")]
     [InlineData("proxy.firma.example:3128", "proxy.firma.example:3128")]
     [InlineData("http://nutzer:geheim@[fe80::1%5]:3128", "http://***@[fe80::1%5]:3128")]
@@ -106,7 +113,7 @@ public class ProxyHandlerAddressTest
     /// <summary>
     /// Alle Kombinationen aus Schema, Zugangsdaten, Host, Port und Rest: Was als nutzbar gilt, wirft nicht, der Handler kennt keine
     /// Zugangsdaten, sein Host ist der, den <see cref="WebProxy"/> aus der ganzen Adresse liest, und die Anzeige nennt denselben Host
-    /// und Port, dahinter höchstens <c>/…</c>.
+    /// und Port, dahinter höchstens <c>/...</c>.
     /// </summary>
     [Fact]
     public void Jede_nutzbare_Adresse_ergibt_einen_Handler_fuer_den_gezeigten_Host()
@@ -131,7 +138,7 @@ public class ProxyHandlerAddressTest
                 var whole = new WebProxy(address).Address!;
                 var shown = ProxyAddress.WithoutCredentials(address);
                 // „.a“ (nach dem Entfernen des Richtungszeichens) liest .NET kein zweites Mal: Dann zählt der Text.
-                var read = ProxyAddress.Target((shown.Contains("://", StringComparison.Ordinal) ? "" : "http://") + shown.TrimEnd('…'));
+                var read = ProxyAddress.Target((shown.Contains("://", StringComparison.Ordinal) ? "" : "http://") + (shown.EndsWith("/...", StringComparison.Ordinal) ? shown[..^3] : shown));
                 var same = read is null ? (used.Host.StartsWith('.') || used.Host.Contains("..", StringComparison.Ordinal)) && shown.Contains(used.Authority, StringComparison.Ordinal)
                     : (read.Scheme, read.IdnHost, read.Port, read.PathAndQuery.Trim('/'), read.Fragment) == (used.Scheme, used.IdnHost, used.Port, "", "");
                 if (used.UserInfo.Length > 0 || used != target || used.IdnHost != target.IdnHost ||

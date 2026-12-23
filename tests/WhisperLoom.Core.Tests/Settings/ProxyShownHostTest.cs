@@ -152,6 +152,15 @@ public class ProxyShownHostTest
         AssertNoCredentials(url, Url(preview).New!);
     }
 
+    /// <summary>Der rohe Text der Zeile, wie Fenster und <c>import</c> ihn ausgeben: Aus „…“ machte JSON dort <c>\u2026</c> (Prüfer E1).</summary>
+    [Fact]
+    public void Der_Platzhalter_ist_in_der_Zeile_lesbar()
+    {
+        var preview = SyncFixtures.Import(FileWith("http://nutzer:1234/geheim%40proxy.firma.example:3128"), With(Other));
+
+        Assert.Equal("\"http://nutzer:1234/...\"", Url(preview).New);
+    }
+
     /// <summary>Eine solche Adresse ist mehrdeutig: Datei, Provisioning und Einstellungsfenster nehmen sie nicht an.</summary>
     [Theory]
     [MemberData(nameof(Misleading))]

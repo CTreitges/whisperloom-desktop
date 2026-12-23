@@ -61,8 +61,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   message, the history or the output of `update`; existing history entries are not changed.
 - **Start with every accepted proxy address** (FIX-PROXYSTART): an address with user name, password and an invisible direction
   mark in the host name passed the check but kept the app from starting. With credentials in the address, the zone of an IPv6
-  address (`[fe80::1%5]`) is no longer lost. Import previews show the host and port in use and only `/…` for anything behind
-  them, because part of a password can end up there.
+  address (`[fe80::1%5]`) is no longer lost. Import previews show the host and port in use, also port 80 or 443 if the address
+  names none, and only `/...` for anything behind them, because part of a password can end up there.
 
 ## [1.0.0] – 2026-11-02
 

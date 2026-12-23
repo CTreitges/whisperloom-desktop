@@ -55,12 +55,22 @@ public static partial class ProxyAddress
 
     /// <summary>
     /// Ohne <c>://</c> stellt <see cref="WebProxy"/> selbst <c>http://</c> voran: Aus dem Windows-Pfad <c>C:/x</c> würde der Proxy
-    /// <c>http://c/x</c>, aus dem Tippfehler <c>htp:/proxy:3128</c> der Host <c>htp</c>.
+    /// <c>http://c/x</c>, aus dem Tippfehler <c>htp:/proxy:3128</c> der Host <c>htp</c>. Steht irgendwo ein <c>://</c>, muss die
+    /// Adresse mit einem bekannten Schema beginnen, sonst schnitte <see cref="CutCredentials"/> es bei <c>http:\\x@https://proxy</c> mit weg.
     /// </summary>
     private static bool IsPathOrTypo(string address)
     {
         var colon = address.IndexOf(':', StringComparison.Ordinal);
-        return !address.Contains("://", StringComparison.Ordinal) && colon >= 0 && address[(colon + 1)..] is ['/' or '\\', ..];
+        return address.Contains("://", StringComparison.Ordinal)
+            ? KnownScheme(address).Length == 0
+            : colon >= 0 && address[(colon + 1)..] is ['/' or '\\', ..];
+    }
+
+    /// <summary>Schema am Anfang samt <c>://</c>, so geschrieben wie in der Adresse; leer = keines oder ein unbekanntes.</summary>
+    private static string KnownScheme(string address)
+    {
+        var text = address.TrimStart();
+        return Schemes.FirstOrDefault(s => text.StartsWith(s + "://", StringComparison.OrdinalIgnoreCase)) is { } known ? text[..(known.Length + 3)] : "";
     }
 
     /// <summary>
@@ -91,9 +101,10 @@ public static partial class ProxyAddress
 
     /// <summary>
     /// Adresse für Meldungen und Änderungslisten: Nutzer und Passwort werden zu <c>***</c>. Host und Port kommen aus
-    /// <see cref="Target"/>, nicht aus dem Text. Dahinter steht höchstens <c>/…</c>, denn der Rest kann ein Passwort sein
+    /// <see cref="Target"/>, nicht aus dem Text. Dahinter steht höchstens <c>/...</c>, denn der Rest kann ein Passwort sein
     /// (<c>http://nutzer:1234/geheim%40proxy:3128</c>) oder wie der Proxy aussehen (<c>http://[2001:db8::1]proxy:3128</c>). In einer
-    /// nicht nutzbaren Adresse ist offen, was davon Host und was Passwort ist: Dann bleibt nur <c>***</c>.
+    /// nicht nutzbaren Adresse ist offen, was davon Host und was Passwort ist: Dann bleibt nur <c>***</c>. Alles in ASCII, denn die
+    /// Liste gibt den Text als JSON aus und machte aus „…“ ein <c>\u2026</c>.
     /// </summary>
     public static string WithoutCredentials(string address)
     {
@@ -102,25 +113,23 @@ public static partial class ProxyAddress
             return address;
         }
         // Nur ein bekanntes Schema bleibt stehen: In „nutzer://geheim@proxy“ ist der Teil davor der Nutzer.
-        var text = address.Trim();
-        var scheme = Schemes.FirstOrDefault(s => text.StartsWith(s + "://", StringComparison.OrdinalIgnoreCase)) is { } known ? text[..(known.Length + 3)] : "";
+        var scheme = KnownScheme(address);
         if (Target(address) is not { } uri)
         {
             return scheme + "***";
         }
-        var rest = uri.PathAndQuery + uri.Fragment is not ("" or "/") ? "/…" : text.EndsWith('/') ? "/" : "";
-        return $"{scheme}{(text.Contains('@', StringComparison.Ordinal) ? "***@" : "")}{HostAndPort(uri, text)}{rest}";
+        var rest = uri.PathAndQuery + uri.Fragment is not ("" or "/") ? "/..." : address.TrimEnd().EndsWith('/') ? "/" : "";
+        return $"{scheme}{(address.Contains('@', StringComparison.Ordinal) ? "***@" : "")}{HostAndPort(uri)}{rest}";
     }
 
     /// <summary>
-    /// Wie <see cref="Uri.Authority"/>, dazu die Zone einer IPv6-Adresse und der Standard-Port, wenn er in <paramref name="text"/>
-    /// steht (<c>http://proxy.firma:80</c>). SOCKS ohne Port hat den Wert -1.
+    /// Wie <see cref="Uri.Authority"/>, dazu die Zone einer IPv6-Adresse und der Standard-Port: Bei <c>http://[2001:db8::1]3128</c> ist
+    /// 80 der benutzte. SOCKS ohne Port hat den Wert -1.
     /// </summary>
-    private static string HostAndPort(Uri uri, string text)
+    private static string HostAndPort(Uri uri)
     {
         var host = uri.HostNameType == UriHostNameType.IPv6 ? $"[{uri.IdnHost}]" : uri.Host;
-        var port = $":{uri.Port}";
-        return uri.Port >= 0 && (!uri.IsDefaultPort || text.Contains(port, StringComparison.Ordinal)) ? host + port : host;
+        return uri.Port < 0 ? host : $"{host}:{uri.Port}";
     }
 
     /// <summary>
