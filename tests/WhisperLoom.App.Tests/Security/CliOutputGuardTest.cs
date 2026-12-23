@@ -12,7 +12,7 @@ public sealed partial class CliOutputGuardTest
     [GeneratedRegex(@"OpenStandardOutput|OpenStandardError|\bSetOut\b|\bSetError\b|OutputEncoding\s*=[^=]|WriteConsole|/dev/(tty|stdout|stderr)|STD_(OUTPUT|ERROR)_HANDLE|GetStdHandle")]
     private static partial Regex Bypass();
 
-    [GeneratedRegex(@"(?<![\w.])Console\.")]
+    [GeneratedRegex(@"(?<!\w)Console\.")]
     private static partial Regex ConsoleUse();
 
     [Fact]
