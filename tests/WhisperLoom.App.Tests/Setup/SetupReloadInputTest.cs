@@ -227,6 +227,20 @@ public sealed class SetupReloadInputTest
     }
 
     [AvaloniaFact]
+    public async Task A_mode_the_it_set_to_the_preset_value_is_not_reset_by_the_preset()
+    {
+        using var rig = new SetupReloadRig();
+        rig.GoTo(SetupStep.Stage); // „Glätten“ vorgewählt
+        await rig.ProvisionAsync("""{"refine":{"stage":"polish"}}""");
+
+        rig.Vm.Back();
+        rig.Vm.Settings.SttProvider = Pick(rig.Vm.Settings.SttProviders, "elevenlabs"); // ohne Textmodell: die Vorwahl hieße „Aus“
+        rig.Vm.Next();
+
+        Assert.Equal("polish", rig.Vm.Settings.Stage.Value);
+    }
+
+    [AvaloniaFact]
     public async Task A_mode_chosen_by_the_user_wins_over_an_open_one_of_the_it()
     {
         using var rig = new SetupReloadRig();
