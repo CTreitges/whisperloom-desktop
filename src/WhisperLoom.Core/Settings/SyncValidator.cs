@@ -106,23 +106,20 @@ public static class SyncValidator
         }
     }
 
+    internal const string ProxyUrlPath = SyncDocument.DesktopSection + ".proxyUrl";
+
     /// <summary>
-    /// Proxy-Adresse wie im Einstellungsfenster (<see cref="ProxyAddress.IsValid"/>, WL-PROXY). Nur ein geänderter Wert zählt:
-    /// Ein schon gespeicherter kaputter darf weder den Import anderer Werte noch das Speichern im Fenster sperren. Die Meldung
-    /// nennt die Adresse nicht, sie kann Zugangsdaten enthalten.
+    /// Proxy-Adresse einer Datei bzw. Server-Konfiguration, geprüft wie im Einstellungsfenster (<see cref="ProxyAddress.IsValid"/>,
+    /// WL-PROXY); null = in Ordnung. Nur ein neuer Wert zählt: Bringt die Datei den schon gespeicherten kaputten mit, kommen ihre
+    /// anderen Werte trotzdem an. Die Meldung nennt die Adresse nicht, sie kann Zugangsdaten enthalten.
     /// </summary>
-    internal static void NewProxyUrl(List<string> errors, JsonObject before, JsonObject merged)
+    internal static string? ProxyUrlError(JsonObject current, JsonObject incoming)
     {
-        const string path = SyncDocument.DesktopSection + ".proxyUrl";
-        var value = ManagedPaths.Find(merged, path);
-        if (value is null || JsonNode.DeepEquals(value, ManagedPaths.Find(before, path)))
-        {
-            return;
-        }
-        if (!(value is JsonValue v && v.TryGetValue<string>(out var url) && ProxyAddress.IsValid(url)))
-        {
-            errors.Add($"{path}: leer oder http(s)-URL mit Host, z. B. http://proxy:3128");
-        }
+        var value = ManagedPaths.Find(incoming, ProxyUrlPath);
+        return value is null || JsonNode.DeepEquals(value, ManagedPaths.Find(current, ProxyUrlPath))
+            || (value is JsonValue v && v.TryGetValue<string>(out var url) && ProxyAddress.IsValid(url))
+            ? null
+            : $"{ProxyUrlPath}: leer oder http(s)-URL mit Host, z. B. http://proxy:3128";
     }
 
     private static void OneOf(List<string> errors, string path, string value, IEnumerable<string> allowed)

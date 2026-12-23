@@ -101,6 +101,9 @@ public static class HttpClients
     /// <summary>Lokalisierungs-Schlüssel des Hinweises zu <see cref="InvalidAddress"/>.</summary>
     public const string InvalidAddressKey = "Proxy_Invalid";
 
+    /// <summary>Wie <see cref="InvalidAddressKey"/>, wenn die Firma die Adresse fest vorgibt.</summary>
+    public const string InvalidManagedKey = "Proxy_InvalidManaged";
+
     /// <summary>Eine manuelle Adresse, die der Handler nicht nutzen kann (<see cref="ProxyAddress.IsUsable"/>), gilt als System-Proxy.</summary>
     public static HttpProxyOptions Proxy(DesktopSettings desktop) => desktop.ProxyMode switch
     {

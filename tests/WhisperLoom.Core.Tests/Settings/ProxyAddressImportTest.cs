@@ -100,6 +100,19 @@ public class ProxyAddressImportTest
         Assert.Equal(Before, Desktop(repaired.Settings!, "proxyUrl"));
     }
 
+    /// <summary>Hat der Nutzer die Vorgabe geändert, überspringt das Zusammenführen sie; „Zurücksetzen“ setzte sie später.</summary>
+    [Fact]
+    public void Ungueltige_Vorgabe_kommt_auch_hinter_einer_Nutzer_Aenderung_nicht_in_die_Richtlinie()
+    {
+        var current = Current();
+        current.Management.Overrides = ["desktop.proxyUrl"];
+
+        var plan = Provision("""{"schemaVersion":1,"desktop":{"proxyUrl":"C:\\x"},"policy":{"levels":{"desktop.proxyUrl":"default"}}}""", current);
+
+        Assert.False(plan.CanApply);
+        Assert.StartsWith("desktop.proxyUrl:", Assert.Single(plan.Errors), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Gesperrte_Adresse_bleibt_und_der_Rest_der_Datei_gilt()
     {

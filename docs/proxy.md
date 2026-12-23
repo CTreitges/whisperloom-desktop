@@ -20,7 +20,8 @@ Import, Provisioning und Firmen-Server prüfen das gleich: Eine Datei bzw. Serve
 Adresse wird abgelehnt (`desktop.proxyUrl: …`), der bisherige Stand bleibt.
 
 Steht schon eine unbrauchbare Adresse in `settings.json` (z. B. `C:\x`), startet die App trotzdem: Es gilt **System**, ein
-Hinweis nennt den Fehler, und die Zeile „Proxy-Adresse“ in den Einstellungen zeigt ihn. Im Log steht
+Hinweis nennt den Fehler, und die Zeile „Proxy-Adresse“ in den Einstellungen zeigt ihn. Hat die Firma die Adresse fest
+gesetzt, verweist der Hinweis auf die IT. Im Log steht
 `proxy mode=manual used=system reason=invalid` (ohne Adresse: `reason=empty`, kein Hinweis), nie die Adresse selbst.
 Schon gespeicherte Formen, die funktionieren (`proxy.firma.local:3128`, `socks5://…`), gelten weiter.
 

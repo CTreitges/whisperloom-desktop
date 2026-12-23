@@ -49,7 +49,8 @@ public sealed partial class AppHost
         policy = RetireDefaults(policy, settings);
         policy.Enforce(settings);
         History = new FileHistoryStore(Path.Combine(options.DataDir, "history"), () => Controller!.Settings.History);
-        var dictation = pipeline(() => Controller!.Settings);
+        // Beim Aufbau der Pipeline gibt es den Controller noch nicht: Dann gilt der eben geladene Stand mit den festen Werten.
+        var dictation = pipeline(() => Controller?.Settings ?? settings);
         Controller = new DictationController(recorder, dictation, output, History, Log, settings, Store.Save)
         {
             Policy = policy,
@@ -283,10 +284,9 @@ public sealed partial class AppHost
         var cache = new ModelCache(Path.Combine(options.DataDir, "model-cache.json"));
         LocalParts? local = null;
         AppPipeline? pipeline = null;
-        var desktop = SettingsStore.Desktop(TryLoad(options.DataDir));
         host = new AppHost(options, secrets, settings =>
         {
-            local = new LocalParts(options, settings, desktop);
+            local = new LocalParts(options, settings, SettingsStore.Desktop(settings()));
             return pipeline = new AppPipeline(settings, secrets, cache, local.Stt, local.Text);
         }, recorder, output);
         host.Clipboard = clipboard;
@@ -303,20 +303,8 @@ public sealed partial class AppHost
         }
         management = new ManagementService(
             new HostManagedTarget(host.Controller, host.Policies, onUiThread), userSecrets, companySecrets,
-            ManagementFactory.Api(HttpClients.Create(desktop)), new ManagementCache(options.DataDir).Load(), host.Log);
+            ManagementFactory.Api(HttpClients.Create(SettingsStore.Desktop(host.Controller.Settings))), new ManagementCache(options.DataDir).Load(), host.Log);
         host.Manager = management;
         return host;
-    }
-
-    private static WhisperLoomSettings TryLoad(string dataDir)
-    {
-        try
-        {
-            return new SettingsStore(dataDir).Load();
-        }
-        catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException or IOException)
-        {
-            return new WhisperLoomSettings();
-        }
     }
 }

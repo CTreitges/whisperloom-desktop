@@ -463,6 +463,7 @@
   "Providers_DeleteConfirm": "Anbieter samt Key löschen? Erkennung, Text und Ersatz, die ihn nutzen, fallen auf den Standard zurück. Das lässt sich nicht rückgängig machen.",
   "Providers_Empty": "Noch keine eigenen Anbieter. Die eingebauten brauchen nur einen API-Key.",
   "Proxy_Invalid": "Proxy-Adresse ungültig – es gilt der System-Proxy. Prüfen unter Einstellungen › Verbindungen › Proxy.",
+  "Proxy_InvalidManaged": "Proxy-Adresse der Firma ungültig – es gilt der System-Proxy. Der IT Bescheid geben.",
   "Proxy_manual": "Eigener Proxy",
   "Proxy_off": "Kein Proxy",
   "Proxy_system": "System-Proxy",

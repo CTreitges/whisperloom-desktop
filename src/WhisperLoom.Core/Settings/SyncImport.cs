@@ -125,6 +125,10 @@ public static class SyncImport
         var modeWarnings = new List<CustomModeWarning>();
         var customModeChanges = ImportCustomModes.Guard(settings, current, currentTree, warnings, modeWarnings);
         var merge = Merge(current, file with { Settings = settings }, policy, policy.IsLocked, warnings);
+        if (!policy.IsLocked(SyncValidator.ProxyUrlPath) && SyncValidator.ProxyUrlError(currentTree, settings) is { } proxyError)
+        {
+            merge = merge with { Settings = null, Errors = [.. merge.Errors, proxyError] };
+        }
         var preview = merge with
         {
             EnterDisabled = enterDisabled, CustomModeChanges = customModeChanges, CustomModeWarnings = [.. modeWarnings, .. merge.CustomModeWarnings],
@@ -208,10 +212,8 @@ public static class SyncImport
             .. DropMissingActive(merged, current, ImportCustomModes.BringsActive(file.Settings), warnings)];
         var errors = new List<string>(SyncValidator.Validate(merged));
         errors.AddRange(policy.Violations(merged));
-        var mergedTree = Tree(merged);
-        SyncValidator.NewProxyUrl(errors, before, mergedTree);
 
-        var changes = Diff(before, mergedTree);
+        var changes = Diff(before, Tree(merged));
         var oldLeaves = SyncTree.Leaves(before);
         var newLeaves = SyncTree.Leaves(incoming);
         changes.AddRange(skipped.Where(p => !IsAndroid(p)).Select(p =>

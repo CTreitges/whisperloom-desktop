@@ -35,7 +35,8 @@ public sealed partial class AppHost
             HttpClients.LogFallback(Log, desktop);
             if (reason == HttpClients.InvalidAddress)
             {
-                notify(HttpClients.InvalidAddressKey);
+                // Feste Werte blendet das Einstellungsfenster aus: Dann kann nur die IT die Adresse ändern.
+                notify(Controller.Policy.IsLocked("desktop.proxyUrl") ? HttpClients.InvalidManagedKey : HttpClients.InvalidAddressKey);
             }
         }
     }

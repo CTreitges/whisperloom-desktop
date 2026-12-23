@@ -8,7 +8,9 @@ using WhisperLoom.App.Services;
 using WhisperLoom.App.ViewModels;
 using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Contracts.Settings;
+using WhisperLoom.Core.Settings;
 using WhisperLoom.Core.Testing;
+using WhisperLoom.Core.Tests.Support;
 
 namespace WhisperLoom.App.Tests;
 
@@ -23,13 +25,18 @@ public sealed class InvalidProxyStartTest : IDisposable
 
     /// <summary>Absolute URIs (<c>/etc/proxy</c>: nur unter Linux), aus denen <c>WebProxy</c> keine Adresse baut, und Schemas, die der Handler nicht kennt.</summary>
     public static TheoryData<string> Broken =>
-        ["C:\\x", "\\\\host\\share", "javascript:alert(1)", "file:///C:/x", "ftp://proxy.example:21", "/etc/proxy"];
+        ["C:\\x", "\\\\host\\share", "javascript:alert(1)", "file:///C:/x", "ftp://proxy.example:21", "/etc/proxy", "C:/x", "mailto:it@example.test"];
 
-    private async Task<AppHost> Start(string mode, string url)
+    private static WhisperLoomSettings WithProxy(string mode, string url)
     {
         var settings = new WhisperLoomSettings();
         SettingsStore.SetDesktop(settings, new DesktopSettings { ProxyMode = mode, ProxyUrl = url });
-        new SettingsStore(_dir).Save(settings);
+        return settings;
+    }
+
+    private async Task<AppHost> Start(string mode, string url)
+    {
+        new SettingsStore(_dir).Save(WithProxy(mode, url));
         var options = new AppOptions(_dir, TestAudio: Path.Combine(_dir, "kein.wav"), OutputFile: Path.Combine(_dir, "aus.txt"),
             SecretPrefix: "WhisperLoom-Test-proxy:");
         return await AppHost.CreateAsync(options, f => f(), CancellationToken.None);
@@ -69,6 +76,40 @@ public sealed class InvalidProxyStartTest : IDisposable
         Assert.DoesNotContain("geheim", LogText, StringComparison.Ordinal);
         Assert.DoesNotContain("nutzer", LogText, StringComparison.Ordinal);
         Assert.DoesNotContain("proxy.example", LogText, StringComparison.Ordinal);
+        await Stop(host);
+    }
+
+    /// <summary>Feste Adresse der Firma: Die Zeile ist ausgeblendet, der Hinweis verweist deshalb auf die IT.</summary>
+    [AvaloniaFact]
+    public async Task Fester_kaputter_Firmenwert_verweist_auf_die_IT()
+    {
+        var policies = new PolicyStore(_dir);
+        policies.Save(new PolicySettings { Locked = ["desktop.proxyUrl"] }, WithProxy("manual", "C:\\x"));
+        var host = await Start("manual", "C:\\x");
+        var shown = new List<string>();
+
+        host.WatchProxy(shown.Add);
+
+        Assert.Equal(["Proxy_InvalidManaged"], shown);
+        await Stop(host);
+    }
+
+    /// <summary>
+    /// Fester gültiger Wert, settings.json lokal kaputt: Alle Clients nutzen den eingesetzten Firmenwert, auch der für
+    /// Downloads, den der Start als Erstes baut — sonst liefe er still über den System-Proxy.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Fester_gueltiger_Wert_gilt_trotz_kaputter_lokaler_Datei_auch_fuer_Downloads()
+    {
+        await using var proxy = new FakeServer();
+        proxy.Map("http://dl.invalid/modell", _ => new FakeResponse(200, "ueber den Proxy"));
+        new PolicyStore(_dir).Save(new PolicySettings { Locked = ["desktop.proxyMode", "desktop.proxyUrl"] }, WithProxy("manual", proxy.Base));
+        var host = await Start("manual", "C:\\x");
+        var shown = new List<string>();
+        host.WatchProxy(shown.Add);
+
+        Assert.Equal("ueber den Proxy", await host.Local!.Download.GetStringAsync("http://dl.invalid/modell"));
+        Assert.Empty(shown);
         await Stop(host);
     }
 
@@ -120,16 +161,18 @@ public sealed class InvalidProxyStartTest : IDisposable
         await Stop(host);
     }
 
-    [AvaloniaFact]
-    public void Hinweis_ist_eine_Warnung_und_in_beiden_Sprachen_da()
+    [AvaloniaTheory]
+    [InlineData("Proxy_Invalid", "Proxy-Adresse ungültig", "Proxy address is invalid")]
+    [InlineData("Proxy_InvalidManaged", "Proxy-Adresse der Firma ungültig", "The company proxy address is invalid")]
+    public void Hinweis_ist_eine_Warnung_und_in_beiden_Sprachen_da(string key, string de, string en)
     {
-        Assert.Equal(HintTone.Warning, InputFlow.ToneOf(HttpClients.InvalidAddressKey));
+        Assert.Equal(HintTone.Warning, InputFlow.ToneOf(key));
         try
         {
             Loc.Instance.SetLanguage("de");
-            Assert.StartsWith("Proxy-Adresse ungültig", Loc.Instance[HttpClients.InvalidAddressKey], StringComparison.Ordinal);
+            Assert.StartsWith(de, Loc.Instance[key], StringComparison.Ordinal);
             Loc.Instance.SetLanguage("en");
-            Assert.StartsWith("Proxy address is invalid", Loc.Instance[HttpClients.InvalidAddressKey], StringComparison.Ordinal);
+            Assert.StartsWith(en, Loc.Instance[key], StringComparison.Ordinal);
         }
         finally
         {
@@ -141,9 +184,7 @@ public sealed class InvalidProxyStartTest : IDisposable
     [AvaloniaFact]
     public async Task Einstellungsfenster_nennt_die_kaputte_Adresse_und_sperrt_nichts()
     {
-        var settings = new WhisperLoomSettings();
-        SettingsStore.SetDesktop(settings, new DesktopSettings { ProxyMode = "manual", ProxyUrl = "C:\\x" });
-        using var f = new ControllerFixture(settings);
+        using var f = new ControllerFixture(WithProxy("manual", "C:\\x"));
         var vm = new SettingsViewModel(f.Controller, new MemorySecretStore(), new FakeAccessChecker()) { AutoSave = true };
 
         Assert.Equal(Loc.Instance["Proxy_Invalid"], vm.Errors["desktop.proxyUrl"]);

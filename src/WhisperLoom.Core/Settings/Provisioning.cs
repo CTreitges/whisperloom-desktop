@@ -99,6 +99,12 @@ public static class Provisioning
         var preview = SyncImport.Merge(current, file, policy,
             p => policy.StateOf(p) == ManagedState.Default && ManagedDefaults.IsOverridden(current, p), warnings);
         errors.AddRange(preview.Errors);
+        // Am Wert der Datei, nicht am Ergebnis: Eine Vorgabe hinter einer Änderung des Nutzers überspringt das Zusammenführen,
+        // sie stünde aber in der Richtlinie und käme mit „Auf Firmenvorgabe zurücksetzen“.
+        if (SyncValidator.ProxyUrlError(SyncImport.Tree(current), file.Settings) is { } proxyError)
+        {
+            errors.Add(proxyError);
+        }
         foreach (var path in policy.Locked.Where(p => !KnownPath(p)))
         {
             errors.Add($"policy.lockSettings: Pfad unbekannt: {path}");
