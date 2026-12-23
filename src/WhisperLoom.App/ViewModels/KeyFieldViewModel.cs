@@ -96,20 +96,6 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// Anderer Anbieter gewählt: Der gespeicherte Key, eine offene Eingabe und „Rückgängig“ gehörten zu <paramref name="previous"/>.
-    /// </summary>
-    internal void ProviderSwitched(string previous)
-    {
-        Forget();
-        CancelReplace();
-        Status = IsSet ? Loc.Instance.Format("Key_OtherProvider", previous) : "";
-        _ = LoadAsync();
-    }
-
-    /// <summary>Inzwischen steht ein anderer Anbieter da: Ergebnis und Meldung der laufenden Aktion gelten nicht für ihn.</summary>
-    private bool Left(string providerId) => _target().ProviderId != providerId;
-
     [RelayCommand]
     private void Replace()
     {
@@ -185,6 +171,20 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         _deleted = null;
         CanUndo = false;
     }
+
+    /// <summary>
+    /// Anderer Anbieter gewählt: Der gespeicherte Key, eine offene Eingabe und „Rückgängig“ gehörten zu <paramref name="previous"/>.
+    /// </summary>
+    internal void ProviderSwitched(string previous)
+    {
+        Forget();
+        CancelReplace();
+        Status = IsSet ? Loc.Instance.Format("Key_OtherProvider", previous) : "";
+        _ = LoadAsync();
+    }
+
+    /// <summary>Inzwischen steht ein anderer Anbieter da: Ergebnis und Meldung der laufenden Aktion gelten nicht für ihn.</summary>
+    private bool Left(string providerId) => _target().ProviderId != providerId;
 
     private async Task<bool> StoreAsync(string value)
     {
