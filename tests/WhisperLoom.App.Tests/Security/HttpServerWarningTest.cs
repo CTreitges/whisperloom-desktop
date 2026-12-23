@@ -37,11 +37,12 @@ public sealed class HttpServerWarningTest : IDisposable
         public override void WriteLine(string? value) => Lines.Add((value ?? "", server.Requests.Count));
     }
 
-    private async Task<(int Code, List<(string Line, int Requests)> Errors)> Join(string url, FakeManagementServer? server = null)
+    private async Task<(int Code, List<(string Line, int Requests)> Errors)> Join(string url, FakeManagementServer? server = null,
+        string companyCode = FakeManagementServer.Code)
     {
         server ??= new FakeManagementServer();
         var errors = new OrderedWriter(server);
-        var code = await JoinCommand.RunAsync(_dir, url, FakeManagementServer.Code, "PC-3", new MemorySecretStore(), new MemorySecretStore(), server.Client(),
+        var code = await JoinCommand.RunAsync(_dir, url, companyCode, "PC-3", new MemorySecretStore(), new MemorySecretStore(), server.Client(),
             TextWriter.Null, errors, CancellationToken.None);
         return (code, errors.Lines);
     }
@@ -98,6 +99,35 @@ public sealed class HttpServerWarningTest : IDisposable
 
         Assert.Equal(1, code);
         Assert.Equal("error " + Loc.Instance["Company_ServerHttps"], Assert.Single(errors).Line);
+
+        // Firmencode ungültig: kein Versand.
+        var server = new FakeManagementServer();
+        (code, errors) = await Join(Http, server, "zu-kurz");
+        Assert.Equal((1, 0), (code, server.Requests.Count));
+        Assert.StartsWith("error ", Assert.Single(errors).Line, StringComparison.Ordinal);
+
+        // Gerät schon verbunden: ebenso.
+        new SettingsStore(_dir).Save(new WhisperLoomSettings
+        {
+            Management = new ManagementSettings { ServerUrl = FakeManagementServer.Url, State = "approved", DeviceId = "d_1" },
+        });
+        (code, errors) = await Join(Http, server);
+        Assert.Equal((1, 0), (code, server.Requests.Count));
+        Assert.Equal("error " + Loc.Instance["Company_AlreadyJoined"], Assert.Single(errors).Line);
+    }
+
+    [AvaloniaFact]
+    public async Task Join_after_the_company_revoked_the_device_warns_again()
+    {
+        new SettingsStore(_dir).Save(new WhisperLoomSettings
+        {
+            Management = new ManagementSettings { ServerUrl = FakeManagementServer.Url, State = "revoked", DeviceId = "d_1" },
+        });
+
+        var (code, errors) = await Join(Http);
+
+        Assert.Equal(0, code);
+        Assert.Equal("warn " + Loc.Instance["Folge_Company_HttpWarning"], Assert.Single(errors).Line);
     }
 
     [AvaloniaTheory]
@@ -140,6 +170,17 @@ public sealed class HttpServerWarningTest : IDisposable
 
         Assert.Equal(0, code);
         Assert.Empty(errors);
+    }
+
+    [AvaloniaFact]
+    public async Task Provision_of_only_the_code_warns_about_the_stored_http_address()
+    {
+        new SettingsStore(_dir).Save(new WhisperLoomSettings { Management = new ManagementSettings { ServerUrl = Http } });
+
+        var (code, errors) = await Provision(new JsonObject { ["management"] = new JsonObject { ["code"] = FakeManagementServer.Code } });
+
+        Assert.Equal(0, code);
+        Assert.Equal("warn " + Loc.Instance["Folge_Company_HttpWarning"], Assert.Single(errors));
     }
 
     [AvaloniaFact]

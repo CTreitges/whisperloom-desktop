@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using WhisperLoom.App.Services;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
@@ -83,10 +84,11 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
             // Endstand nach den Sperren der Firma; ein gesperrter Key der Datei ersetzt den eigenen nicht.
             drops = Provisioning.KeyDrops(current, settings, stored, keys.Keys);
         }
-        else if (file.Settings[ManagedPaths.ManagementSection]?["serverUrl"] is not null
+        else if (file.Settings[ManagedPaths.ManagementSection] is JsonObject section && (section["serverUrl"] ?? section["code"]) is not null
             && Management.EnrollInput.IsUnencrypted(settings.Management.ServerUrl))
         {
-            // Der erste Start schickt Firmencode und Diktate dorthin: gleicher Hinweis wie im Beitreten-Dialog, kein Abbruch.
+            // Der erste Start schickt Firmencode und Diktate dorthin, auch wenn die Datei nur den Code zu einer schon gespeicherten
+            // Adresse bringt: gleicher Hinweis wie im Beitreten-Dialog, kein Abbruch.
             Report([Localization.Loc.Instance["Folge_Company_HttpWarning"]], []);
         }
         // Erst die Keys: scheitert die Ablage, bleiben Einstellungen und Richtlinie wie vorher. Zuerst löschen (K1: Keys mit

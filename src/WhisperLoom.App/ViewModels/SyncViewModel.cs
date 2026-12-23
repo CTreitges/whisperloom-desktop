@@ -33,6 +33,15 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
     /// <summary>Meldungstext der gezeigten Vorschau (<see cref="Status"/> kann inzwischen etwas anderes sagen).</summary>
     private string _shownText = "";
 
+    /// <summary>Wann <see cref="PreviewChanged"/> erschien (Zeitstempel von <see cref="Time"/>).</summary>
+    private long _changedAt;
+
+    /// <summary>So lange zählt nach <see cref="PreviewChanged"/> kein Klick: Ein Doppelklick schriebe sonst, was niemand gelesen hat.</summary>
+    internal static readonly TimeSpan ReadTime = TimeSpan.FromSeconds(1);
+
+    /// <summary>Zeitquelle für <see cref="ReadTime"/>; Tests setzen eine steuerbare Uhr.</summary>
+    internal TimeProvider Time { get; set; } = TimeProvider.System;
+
     public ObservableCollection<ChangeRow> Changes { get; } = [];
 
     [ObservableProperty] private string _status = "";
@@ -40,6 +49,9 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
     private bool _canApply;
+
+    /// <summary>„Übernehmen“ hat nichts geschrieben, weil der Import nicht mehr der gezeigten Vorschau entsprach; die neue steht da.</summary>
+    [ObservableProperty] private bool _previewChanged;
 
     /// <summary>Nach dem Übernehmen: das Einstellungsfenster muss neu laden (seine Kopie ist veraltet).</summary>
     public event Action? Applied;
@@ -54,6 +66,7 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
         Changes.Clear();
         _json = null;
         CanApply = false;
+        PreviewChanged = false;
         try
         {
             var preview = await ComputeAsync(json);
@@ -79,14 +92,14 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
         return SyncImport.Preview(controller.Settings, file, controller.Policy, stored);
     }
 
-    private void Show(string json, ImportPreview preview, List<ChangeRow> rows, string text, string hint = "")
+    private void Show(string json, ImportPreview preview, List<ChangeRow> rows, string text)
     {
         Changes.Clear();
         foreach (var row in rows)
         {
             Changes.Add(row);
         }
-        Status = hint + text;
+        Status = text;
         _shownText = text;
         _json = json;
         CanApply = preview.CanApply && preview.Changes.Any(c => !c.Locked);
@@ -100,21 +113,15 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
     ];
 
     /// <summary>
-    /// Zahl der Änderungen bzw. Fehler, dann jede Warnung auf ihrer Zeile. Namen aus der Datei bringen keine eigenen Zeilen mit
-    /// (WL-VORSCHAU): Umbrüche und verborgene Zeichen fallen je Zeile weg.
+    /// Überschrift (Zahl der Änderungen bzw. „nicht übernehmbar“), dann jede Meldung mit Aufzählungszeichen. Text aus der Datei
+    /// bringt keine eigenen Zeilen mit (WL-VORSCHAU): Umbrüche fallen weg, und wo eine lange Meldung am Rand umbricht, fehlt das
+    /// Aufzählungszeichen. Es gehört nur der App.
     /// </summary>
     private static string Text(ImportPreview preview)
     {
-        var lines = new List<string>();
-        if (preview.Errors.Count > 0)
-        {
-            lines.Add(Loc.Instance["Sync_Invalid"]);
-            lines.AddRange(preview.Errors);
-        }
-        else
-        {
-            lines.Add(Loc.Instance.Format("Sync_Preview", preview.Changes.Count(c => !c.Locked)));
-        }
+        var title = preview.Errors.Count > 0 ? Loc.Instance["Sync_Invalid"]
+            : Loc.Instance.Format("Sync_Preview", preview.Changes.Count(c => !c.Locked));
+        var lines = new List<string>(preview.Errors);
         // EXTRA-IMPORT-WARN: jede Import-Warnung einzeln und übersetzt; eine Core-Warnung ohne Art bleibt als Klartext
         // sichtbar, statt auf einen Pauschalsatz abgebildet zu werden.
         lines.AddRange(preview.ImportWarnings.Select(w => Loc.Instance[w.Kind switch
@@ -141,21 +148,23 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
             : Loc.Instance.Format("Sync_KeyDropWarning", d.Name, d.Target)));
         lines.AddRange(preview.EnterDisabled.Select(p => Loc.Instance.Format("Sync_EnterDisabled", p)));
         lines.AddRange(preview.DictationTargets.Select(t => Loc.Instance.Format("Sync_DictationTarget", t)));
-        return string.Join("\n", lines.Select(VisibleText.Clean));
+        return string.Join("\n", [title, .. lines.Select(l => "• " + VisibleText.Clean(l).Replace('•', '·'))]);
     }
 
     /// <summary>
     /// Schreibt genau das, was die Vorschau gezeigt hat. Ergibt der Import inzwischen etwas anderes (Modus aktiviert, Key
-    /// gespeichert, Einstellung oder Richtlinie geändert), zeigt der erste Klick die neue Vorschau und schreibt nichts.
+    /// gespeichert, Einstellung oder Richtlinie geändert), zeigt der erste Klick die neue Vorschau und schreibt nichts
+    /// (<see cref="PreviewChanged"/>).
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanApply))]
     public async Task Apply()
     {
-        if (_json is not { } json)
+        if (_json is not { } json || (PreviewChanged && Time.GetElapsedTime(_changedAt) < ReadTime))
         {
             return;
         }
         CanApply = false;
+        PreviewChanged = false;
         _json = null;
         try
         {
@@ -163,7 +172,9 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
             var (rows, text) = (Rows(preview), Text(preview));
             if (preview.Settings is not { } settings || text != _shownText || !rows.SequenceEqual(Changes))
             {
-                Show(json, preview, rows, text, Loc.Instance["Sync_PreviewChanged"] + "\n");
+                Show(json, preview, rows, text);
+                _changedAt = Time.GetTimestamp();
+                PreviewChanged = true;
                 return;
             }
             // Erst die Keys: scheitert das Löschen, bleiben die Einstellungen wie vorher.

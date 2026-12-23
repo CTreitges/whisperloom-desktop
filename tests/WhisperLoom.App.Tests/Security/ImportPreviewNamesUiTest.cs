@@ -53,11 +53,35 @@ public sealed class ImportPreviewNamesUiTest
         var lines = sync.Status.Split(Breaks);
         Assert.Equal(2, lines.Length); // Zahl der Änderungen und der neue Modus
         Assert.DoesNotContain(FakeLine, lines);
-        Assert.StartsWith("Neuer eigener Modus „Shell ", lines[1], StringComparison.Ordinal);
+        Assert.StartsWith("• Neuer eigener Modus „Shell ", lines[1], StringComparison.Ordinal);
 
         await sync.ApplyCommand.ExecuteAsync(null);
 
         Assert.Equal(name, Assert.Single(f.Store.Load().Refine.CustomModes).Name);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(' ')]
+    [InlineData('\u00a0')]
+    [InlineData('\u2003')] // breites Leerzeichen
+    public async Task Padding_does_not_push_text_to_the_start_of_the_next_wrapped_line(char space)
+    {
+        using var f = new ControllerFixture();
+        var padding = new string(space, 100);
+        var sync = await Preview(f, ModeFile("Shell" + padding + "x", "Kürze." + padding + FakeLine));
+
+        Assert.Contains("• Neuer eigener Modus „Shell x“: Kürze. " + FakeLine, sync.Status, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task Only_messages_of_the_app_start_with_a_bullet()
+    {
+        using var f = new ControllerFixture();
+        var sync = await Preview(f, ModeFile("Shell • " + FakeLine, "Kürze. • " + FakeLine));
+
+        var lines = sync.Status.Split(Breaks);
+        Assert.False(lines[0].Contains('•'));
+        Assert.All(lines[1..], l => Assert.Equal(0, l.LastIndexOf('•')));
     }
 
     [AvaloniaFact]
@@ -102,7 +126,7 @@ public sealed class ImportPreviewNamesUiTest
 
         var lines = sync.Status.Split(Breaks);
         Assert.DoesNotContain(FakeLine, lines);
-        var warning = Assert.Single(lines, l => l.StartsWith("Profil „Büro " + FakeLine, StringComparison.Ordinal));
+        var warning = Assert.Single(lines, l => l.StartsWith("• Profil „Büro " + FakeLine, StringComparison.Ordinal));
         Assert.InRange(warning.Length, 1, 250);
     }
 
@@ -123,6 +147,7 @@ public sealed class ImportPreviewNamesUiTest
     [AvaloniaTheory]
     [InlineData("""{"llm":{"stageModels":{"NAME":"m"}}}""", "llm.stageModels.")]
     [InlineData("""{"secrets":{"NAME":5}}""", "secrets.")]
+    [InlineData("""{"llm":{"stageModels":{"NAME":5}}}""", "Falscher Typ bei $.llm.stageModels['")]
     public async Task Error_texts_with_foreign_names_stay_on_their_line(string json, string expected)
     {
         using var f = new ControllerFixture();

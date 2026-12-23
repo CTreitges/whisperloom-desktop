@@ -212,8 +212,7 @@ public static class SyncImport
         var changes = Diff(before, Tree(merged));
         var oldLeaves = SyncTree.Leaves(before);
         var newLeaves = SyncTree.Leaves(incoming);
-        changes.AddRange(skipped.Where(p => !IsAndroid(p)).Select(p =>
-            new SettingsChange(p, SyncTree.Show(oldLeaves.GetValueOrDefault(p)), SyncTree.Show(newLeaves.GetValueOrDefault(p)), Locked: true)));
+        changes.AddRange(skipped.Where(p => !IsAndroid(p)).Select(p => Change(p, oldLeaves.GetValueOrDefault(p), newLeaves.GetValueOrDefault(p), locked: true)));
         changes.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
         return new ImportPreview(errors.Count == 0 ? merged : null, changes, errors, warnings) { RetiredModels = retired, CustomModeWarnings = missing };
     }
@@ -280,9 +279,11 @@ public static class SyncImport
 
     /// <summary>
     /// Die ID stammt aus der fremden Datei: ohne Steuer- und Formatzeichen (<see cref="Text.VisibleText"/>) und höchstens
-    /// <paramref name="max"/> Zeichen, danach „…“ — so bringt eine Datei keinen beliebig langen Text in die Vorschau.
+    /// <paramref name="max"/> Zeichen, danach „…“ — so bringt eine Datei keinen beliebig langen Text in die Vorschau. Leerraum
+    /// am Stück wird ein Leerzeichen, sonst schiebt eine Datei Text an den Anfang der nächsten umbrochenen Zeile.
     /// </summary>
-    internal static string ShownId(string id, int max = ShownIdMax) => Shorten(Text.VisibleText.Clean(id).Trim(), max);
+    internal static string ShownId(string id, int max = ShownIdMax) =>
+        Shorten(string.Join(' ', Text.VisibleText.Clean(id).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), max);
 
     /// <summary>Höchstens <paramref name="max"/> Zeichen, danach „…“; trennt kein Surrogat-Paar.</summary>
     internal static string Shorten(string text, int max)
@@ -318,10 +319,16 @@ public static class SyncImport
             }
             if (!JsonNode.DeepEquals(oldValue, newValue))
             {
-                changes.Add(new SettingsChange(path, SyncTree.Show(oldValue), SyncTree.Show(newValue)));
+                changes.Add(Change(path, oldValue, newValue, locked: false));
             }
         }
         return changes;
+    }
+
+    private static SettingsChange Change(string path, JsonNode? old, JsonNode? incoming, bool locked)
+    {
+        var shown = SyncTree.Show(old, incoming);
+        return new SettingsChange(path, shown.Old, shown.New, locked);
     }
 
     internal static JsonObject Tree(WhisperLoomSettings s) => JsonNode.Parse(SettingsJson.Serialize(s))!.AsObject();

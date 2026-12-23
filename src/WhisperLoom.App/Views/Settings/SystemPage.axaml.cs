@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.ViewModels;
 using WhisperLoom.App.ViewModels.Settings;
@@ -13,7 +14,22 @@ public partial class SystemPage : UserControl
     // Doku: docs.avaloniaui.net/docs/concepts/services/storage-provider (abgerufen 2026-10-31).
     private static readonly FilePickerFileType JsonFiles = new("JSON") { Patterns = ["*.json"], MimeTypes = ["application/json"] };
 
-    public SystemPage() => InitializeComponent();
+    public SystemPage()
+    {
+        InitializeComponent();
+        SyncChanged.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && SyncChanged.IsVisible)
+            {
+                // Nach dem Layout; zuerst die Warnungen, dann der Hinweis darüber, damit beides im Bild ist, wenn es passt.
+                Dispatcher.UIThread.Post(() =>
+                {
+                    SyncStatus.BringIntoView();
+                    SyncChanged.BringIntoView();
+                }, DispatcherPriority.Background);
+            }
+        };
+    }
 
     private SyncViewModel? Sync => (DataContext as SystemPageViewModel)?.Sync;
 

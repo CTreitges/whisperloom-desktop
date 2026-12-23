@@ -74,18 +74,21 @@
             </Button>
           </ds:SettingRow>
           <ds:SettingRow TitleKey="Sync_PreviewTitle" Stacked="True" IsVisible="{Binding Changes.Count}">
-            <StackPanel Spacing="{DynamicResource Loom.Space.2}">
-              <ListBox x:Name="SyncChanges" ItemsSource="{Binding Changes}" MaxHeight="220">
-                <ListBox.ItemTemplate>
-                  <DataTemplate x:DataType="avm:ChangeRow">
-                    <TextBlock Text="{Binding Text}" FontFamily="monospace" TextWrapping="Wrap" />
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
-              <Button x:Name="ApplyImportButton" Classes="accent" HorizontalAlignment="Left" Content="{Binding [Sync_Apply], Source={x:Static l:Loc.Instance}}" Command="{Binding ApplyCommand}" />
-            </StackPanel>
+            <ListBox x:Name="SyncChanges" ItemsSource="{Binding Changes}" MaxHeight="220">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="avm:ChangeRow">
+                  <TextBlock Text="{Binding Text}" FontFamily="monospace" TextWrapping="Wrap" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
           </ds:SettingRow>
-          <ds:HintRow x:Name="SyncStatus" Text="{Binding Status}" IsVisible="{Binding Status.Length}" Margin="16,0,16,12" />
+          <!-- WL-VORSCHAU: Hinweis und Warnungen stehen vor dem Knopf, nicht darunter: Wer klickt, ist an ihnen vorbeigekommen. -->
+          <ds:HintRow x:Name="SyncChanged" Kind="Warning" TextKey="Sync_PreviewChanged" IsVisible="{Binding PreviewChanged}" Margin="16,0,16,8"
+                      AutomationProperties.LiveSetting="Assertive" />
+          <ds:HintRow x:Name="SyncStatus" Text="{Binding Status}" IsVisible="{Binding Status.Length}" Margin="16,0,16,12"
+                      AutomationProperties.LiveSetting="Polite" />
+          <Button x:Name="ApplyImportButton" Classes="accent" HorizontalAlignment="Left" Margin="16,0,16,12" IsVisible="{Binding Changes.Count}"
+                  Content="{Binding [Sync_Apply], Source={x:Static l:Loc.Instance}}" Command="{Binding ApplyCommand}" />
         </StackPanel>
       </ds:SettingsGroup>
 

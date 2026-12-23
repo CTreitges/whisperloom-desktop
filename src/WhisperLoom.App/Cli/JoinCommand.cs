@@ -27,8 +27,11 @@ internal static class JoinCommand
         }
         var service = new ManagementService(target, user, company, ManagementFactory.Api(http), new ManagementCache(dataDir).Load(),
             new AppLog(dataDir));
-        // Wie im Beitreten-Dialog, bevor der Code über das Netz geht; nur Hinweis. Eine abgelehnte Adresse meldet JoinAsync als Fehler.
-        if (EnrollInput.NormalizeServer(server).Url is { } url && EnrollInput.IsUnencrypted(url))
+        // Wie im Beitreten-Dialog, bevor der Code über das Netz geht; nur Hinweis. Lehnt JoinAsync gleich ab (Gerät schon verbunden,
+        // Code oder Adresse ungültig), geht nichts hinaus und es bleibt beim Fehler.
+        var current = target.Settings.Management;
+        if ((!CompanySecretStore.IsManaged(current) || current.State == "revoked") && EnrollInput.NormalizeCode(code) is not null
+            && EnrollInput.NormalizeServer(server).Url is { } url && EnrollInput.IsUnencrypted(url))
         {
             errors.WriteLine($"warn {Localization.Loc.Instance["Folge_Company_HttpWarning"]}");
         }

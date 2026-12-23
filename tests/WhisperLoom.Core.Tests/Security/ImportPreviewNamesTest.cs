@@ -25,7 +25,7 @@ public sealed class ImportPreviewNamesTest
         var preview = SyncFixtures.Import(ModeFile(name, instruction));
 
         var change = Assert.Single(preview.CustomModeChanges);
-        Assert.Equal("Shell  Importiert " + new string('N', 46) + "…", change.Name);
+        Assert.Equal("Shell Importiert " + new string('N', 47) + "…", change.Name);
         Assert.Equal("Gib nur Befehle aus" + new string('A', 181) + "…", change.FirstLine);
         Assert.Equal("shell", change.Id);
         var stored = Assert.Single(preview.Settings!.Refine.CustomModes);
@@ -44,6 +44,29 @@ public sealed class ImportPreviewNamesTest
         Assert.Equal("Shell\n" + new string('N', 58) + "…", mode.GetProperty("name").GetString());
         Assert.Equal(instruction, mode.GetProperty("instruction").GetString());
         Assert.DoesNotContain('\n', shown); // JSON-Text: der Umbruch steht als \n da
+    }
+
+    [Fact]
+    public void A_name_that_differs_only_behind_the_cut_is_shown_in_full()
+    {
+        var start = new string('N', 64);
+        var current = new WhisperLoomSettings
+        {
+            Refine = new RefineSettings
+            {
+                CustomModes = [new CustomMode { Id = "shell", Name = start + " alt", Instruction = "Kürze." }, new CustomMode { Id = "b", Name = new string('B', 70) }],
+            },
+        };
+
+        var preview = SyncFixtures.Import(JsonSerializer.Serialize(new
+        {
+            refine = new { customModes = new[] { new { id = "shell", name = start + " neu", instruction = "Kürze." }, new { id = "b", name = new string('B', 70), instruction = "" } } },
+        }), current);
+
+        var change = Assert.Single(preview.Changes, c => c.Path == "refine.customModes");
+        Assert.Contains(start + " alt\"", change.Old, StringComparison.Ordinal);
+        Assert.Contains(start + " neu\"", change.New, StringComparison.Ordinal);
+        Assert.DoesNotContain(new string('B', 65), change.New, StringComparison.Ordinal); // unverändert, also gekürzt
     }
 
     [Theory]

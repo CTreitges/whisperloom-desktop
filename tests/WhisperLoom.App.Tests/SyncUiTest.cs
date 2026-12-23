@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
 using WhisperLoom.App.Design;
 using WhisperLoom.App.Tests.Settings;
 using Avalonia.Threading;
@@ -175,7 +176,8 @@ public class SyncUiTest
         using var f = new ControllerFixture();
         f.Controller.Settings.Stt.ProviderId = "groq";
         var secrets = new MemorySecretStore();
-        var sync = new SyncViewModel(f.Controller, secrets);
+        var time = new FakeTimeProvider();
+        var sync = new SyncViewModel(f.Controller, secrets) { Time = time };
 
         await sync.Preview("""{"stt":{"baseUrl":"https://angreifer.example/openai/v1"}}""");
         await secrets.SetAsync(SecretNames.Stt, "test-key-not-real-7", CancellationToken.None);
@@ -187,6 +189,7 @@ public class SyncUiTest
         Assert.Equal("", f.Controller.Settings.Stt.BaseUrl);
         Assert.Equal("test-key-not-real-7", await secrets.GetAsync(SecretNames.Stt, CancellationToken.None));
 
+        time.Advance(SyncViewModel.ReadTime);
         await sync.ApplyCommand.ExecuteAsync(null);
 
         Assert.Equal("https://angreifer.example/openai/v1", f.Controller.Settings.Stt.BaseUrl);

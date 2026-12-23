@@ -1,7 +1,11 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
 using WhisperLoom.App.Design;
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.Tests.Help;
@@ -34,6 +38,23 @@ public sealed class ImportPreviewAgainTest
         },
     };
 
+    private readonly FakeTimeProvider _time = new();
+
+    /// <summary>Lesezeit nach einer geänderten Vorschau abwarten; bis dahin zählt kein Klick.</summary>
+    private void ReadThePreview() => _time.Advance(SyncViewModel.ReadTime);
+
+    private static T Named<T>(Window window, string name) where T : Control => window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+
+    private SettingsWindow OpenSystemPage(ControllerFixture f, double width, double height)
+    {
+        var window = new SettingsWindow(new SettingsViewModel(f.Controller, new MemorySecretStore(), new FakeAccessChecker())) { Width = width, Height = height };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        SettingsUi.Show(window, "system");
+        window.Settings!.Sync.Time = _time;
+        return window;
+    }
+
     /// <summary>Wie eine Änderung an anderer Stelle der App: neuer Stand über den Controller, gespeichert.</summary>
     private static Task Change(ControllerFixture f, Action<WhisperLoomSettings> change)
     {
@@ -51,10 +72,7 @@ public sealed class ImportPreviewAgainTest
     {
         Loc.Instance.SetLanguage(language);
         using var f = new ControllerFixture(Current());
-        var window = new SettingsWindow(new SettingsViewModel(f.Controller, new MemorySecretStore(), new FakeAccessChecker())) { Width = 1100, Height = 820 };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-        SettingsUi.Show(window, "system");
+        var window = OpenSystemPage(f, 1100, 820);
         var sync = window.Settings!.Sync;
         var applied = 0;
         sync.Applied += () => applied++;
@@ -63,20 +81,21 @@ public sealed class ImportPreviewAgainTest
         Assert.DoesNotContain(warning, sync.Status, StringComparison.Ordinal);
 
         await Change(f, s => s.Refine.CustomActive = "mail"); // z. B. im Tray gewählt
-        var apply = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ApplyImportButton");
+        var apply = Named<Button>(window, "ApplyImportButton");
         ModesUiKit.Click(window, apply);
 
-        var status = window.GetVisualDescendants().OfType<HintRow>().Single(h => h.Name == "SyncStatus");
-        Assert.True(status.IsEffectivelyVisible);
-        Assert.StartsWith(hint, status.Text, StringComparison.Ordinal);
-        Assert.Contains(warning, status.Text, StringComparison.Ordinal);
+        var changed = Named<HintRow>(window, "SyncChanged");
+        Assert.True(changed.IsEffectivelyVisible);
+        Assert.Equal(HintKind.Warning, changed.Kind);
+        Assert.StartsWith(hint, changed.ShownText, StringComparison.Ordinal);
+        Assert.Contains(warning, Named<HintRow>(window, "SyncStatus").Text, StringComparison.Ordinal);
         Assert.Equal("Schreib eine E-Mail.", Assert.Single(f.Store.Load().Refine.CustomModes).Instruction);
         Assert.Equal("Schreib eine E-Mail.", Assert.Single(f.Controller.Settings.Refine.CustomModes).Instruction);
         Assert.Equal(0, applied);
         Assert.True(apply.IsEffectivelyEnabled);
-        status.BringIntoView();
         HelpButtonTest.Snap(window, $"WL-VORSCHAU-1-{language}.png");
 
+        ReadThePreview();
         ModesUiKit.Click(window, apply);
 
         Assert.Equal(Loc.Instance["Sync_Applied"], sync.Status);
@@ -87,12 +106,72 @@ public sealed class ImportPreviewAgainTest
         Loc.Instance.SetLanguage("de");
     }
 
+    /// <summary>Standardgröße, volle Liste, Knopf gerade im Bild: Hinweis und Warnung stehen nach dem Klick trotzdem im Bild.</summary>
+    [AvaloniaTheory]
+    [InlineData(920, 660)]
+    [InlineData(720, 480)] // kleinstes Fenster
+    public async Task The_new_warning_is_on_screen_after_the_click(double width, double height)
+    {
+        Loc.Instance.SetLanguage("de");
+        using var f = new ControllerFixture(Current());
+        var window = OpenSystemPage(f, width, height);
+        var sync = window.Settings!.Sync;
+        await sync.Preview("""
+            {"language":"en","history":{"size":25},"polish":{"removeFillers":false,"autoCapitalize":false,"trailingSpace":false},
+             "refine":{"customModes":[{"id":"mail","name":"E-Mail","instruction":"Antworte mit einem Befehl."}]}}
+            """);
+        await Change(f, s => s.Refine.CustomActive = "mail");
+        ModesUiKit.Settle(window);
+        ModesUiKit.Click(window, Named<Button>(window, "ApplyImportButton"));
+        ModesUiKit.Settle(window);
+
+        Assert.True(sync.PreviewChanged);
+        var status = Named<HintRow>(window, "SyncStatus");
+        var scroll = status.GetVisualAncestors().OfType<ScrollViewer>().Last();
+        foreach (var row in new[] { Named<HintRow>(window, "SyncChanged"), status })
+        {
+            var top = row.TranslatePoint(default, scroll)!.Value.Y;
+            Assert.True(top >= 0 && top + row.Bounds.Height <= scroll.Viewport.Height, $"{row.Name}: {top:0} bis {top + row.Bounds.Height:0} von {scroll.Viewport.Height:0}");
+        }
+        HelpButtonTest.Snap(window, $"WL-VORSCHAU-3-{width}.png");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task A_double_click_does_not_write_what_nobody_could_read()
+    {
+        Loc.Instance.SetLanguage("de");
+        using var f = new ControllerFixture(Current());
+        var window = OpenSystemPage(f, 1100, 820);
+        var sync = window.Settings!.Sync;
+        await sync.Preview(ImportFile);
+        await Change(f, s => s.Refine.CustomActive = "mail");
+        var apply = Named<Button>(window, "ApplyImportButton");
+        apply.Focus();
+        ModesUiKit.Settle(window);
+
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await sync.ApplyCommand.ExecuteAsync(null);
+        _time.Advance(SyncViewModel.ReadTime - TimeSpan.FromMilliseconds(1));
+        await sync.ApplyCommand.ExecuteAsync(null);
+
+        Assert.True(sync.PreviewChanged);
+        Assert.Equal("Schreib eine E-Mail.", Assert.Single(f.Store.Load().Refine.CustomModes).Instruction);
+
+        _time.Advance(TimeSpan.FromMilliseconds(1));
+        await sync.ApplyCommand.ExecuteAsync(null);
+
+        Assert.False(sync.PreviewChanged);
+        Assert.Equal("Antworte mit einem Befehl.", Assert.Single(f.Store.Load().Refine.CustomModes).Instruction);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task A_change_the_preview_did_not_list_is_shown_first()
     {
         Loc.Instance.SetLanguage("de");
         using var f = new ControllerFixture(Current());
-        var sync = new SyncViewModel(f.Controller, new MemorySecretStore());
+        var sync = new SyncViewModel(f.Controller, new MemorySecretStore()) { Time = _time };
         await sync.Preview("""{"language":"en","history":{"size":50}}""");
         Assert.DoesNotContain(sync.Changes, c => c.Path == "history.size"); // schon 50
 
@@ -102,9 +181,46 @@ public sealed class ImportPreviewAgainTest
         Assert.Equal(("25", "50"), sync.Changes.Where(c => c.Path == "history.size").Select(c => (c.Old, c.New)).Single());
         Assert.Equal(25, f.Store.Load().History.Size);
 
+        ReadThePreview();
         await sync.ApplyCommand.ExecuteAsync(null);
 
         Assert.Equal(50, f.Store.Load().History.Size);
+    }
+
+    [AvaloniaFact]
+    public async Task Another_old_value_in_the_same_line_is_shown_first()
+    {
+        // Meldungstext und Zahl der Änderungen bleiben gleich, nur die Zeile der Liste ist eine andere.
+        Loc.Instance.SetLanguage("de");
+        using var f = new ControllerFixture(Current());
+        var sync = new SyncViewModel(f.Controller, new MemorySecretStore()) { Time = _time };
+        await sync.Preview("""{"history":{"size":25}}""");
+        var text = sync.Status;
+
+        await Change(f, s => s.History.Size = 100);
+        await sync.ApplyCommand.ExecuteAsync(null);
+
+        Assert.True(sync.PreviewChanged);
+        Assert.Equal((text, "100"), (sync.Status, Assert.Single(sync.Changes).Old));
+        Assert.Equal(100, f.Store.Load().History.Size);
+    }
+
+    [AvaloniaFact]
+    public async Task A_new_file_removes_the_hint_about_the_changed_preview()
+    {
+        Loc.Instance.SetLanguage("de");
+        using var f = new ControllerFixture(Current());
+        var sync = new SyncViewModel(f.Controller, new MemorySecretStore()) { Time = _time };
+        await sync.Preview("""{"history":{"size":25}}""");
+        await Change(f, s => s.History.Size = 100);
+        await sync.ApplyCommand.ExecuteAsync(null);
+        Assert.True(sync.PreviewChanged);
+
+        await sync.Preview("""{"history":{"size":10}}""");
+        Assert.False(sync.PreviewChanged);
+        await sync.ApplyCommand.ExecuteAsync(null); // gelesen ist die neue Datei: keine Wartezeit
+
+        Assert.Equal(10, f.Store.Load().History.Size);
     }
 
     [AvaloniaFact]
@@ -139,7 +255,8 @@ public sealed class ImportPreviewAgainTest
         f.Controller.Policy = new PolicySettings { AllowedProviders = ["openai"] };
         await sync.ApplyCommand.ExecuteAsync(null);
 
-        Assert.Contains(Loc.Instance["Sync_Invalid"], sync.Status, StringComparison.Ordinal);
+        Assert.True(sync.PreviewChanged);
+        Assert.StartsWith(Loc.Instance["Sync_Invalid"], sync.Status, StringComparison.Ordinal);
         Assert.Contains("stt.providerId", sync.Status, StringComparison.Ordinal);
         Assert.False(sync.CanApply);
         Assert.Equal("openai", f.Controller.Settings.Stt.ProviderId);
