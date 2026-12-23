@@ -141,6 +141,19 @@ public sealed class SetupReloadEdgeTest
     }
 
     [AvaloniaFact]
+    public async Task A_locked_model_brings_the_provider_it_belongs_to()
+    {
+        using var rig = new SetupReloadRig();
+        Choose(rig, "groq");
+
+        await rig.ProvisionAsync("""{"stt":{"model":"gpt-4o-transcribe"},"policy":{"lockSettings":["stt.model"]}}""");
+
+        Assert.True(rig.Vm.InputDropped);
+        var saved = await rig.FinishAsync();
+        Assert.Equal(("openai", "gpt-4o-transcribe"), (saved.Stt.ProviderId, saved.Stt.Model));
+    }
+
+    [AvaloniaFact]
     public async Task An_address_cleared_for_retyping_gives_way_to_the_new_one_of_the_it()
     {
         using var rig = new SetupReloadRig(Stored(Mine));
