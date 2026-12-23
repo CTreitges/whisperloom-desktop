@@ -29,12 +29,18 @@ public class ProxyShownHostTest
         "http://fremd.example:8080/%40proxy.firma.example:3128",
         "https://nutzer:geheim@proxy.firma.example",
         "http://nutzer:geheim@[::1]:3128",
+        "http://[::1]:3128",
+        "http://[fe80::1%25eth0]:3128",
+        "http://nutzer:geheim@[fe80::1%25eth0]:3128",
+        "http://m\u00FCller.example:3128",
         "http://proxy.firma.example:3128",
     ];
 
     /// <summary>
-    /// <c>@</c> hinter dem Host, in Pfad, Query und Fragment, mit und ohne Zugangsdaten davor. Die letzten vier sind B7: ein
-    /// nicht kodiertes Zeichen im Passwort, .NET liest den Nutzer als Host und den Anfang des Passworts als Port.
+    /// <c>@</c> hinter dem Host, in Pfad, Query und Fragment, mit und ohne Zugangsdaten davor. Ebenso in der Klammer einer
+    /// IPv6-Adresse (FIX-PROXYZONE): In der Zone steht es noch in <see cref="Uri.IdnHost"/>, hinter <c>/64</c> in keinem Teil der
+    /// <see cref="Uri"/>. Der breite Schrägstrich <c>\uFF0F</c> hat keine DNS-Form. Die letzten vier sind B7: ein nicht kodiertes
+    /// Zeichen im Passwort, .NET liest den Nutzer als Host und den Anfang des Passworts als Port.
     /// </summary>
     public static TheoryData<string> Misleading =>
     [
@@ -47,6 +53,11 @@ public class ProxyShownHostTest
         "http://nutzer:geheim@fremd.example:8080/@proxy.firma.example:3128",
         "http://nutzer:geheim@fremd.example?@proxy.firma.example:3128",
         "http://nutzer:geheim@fremd.example#@proxy.firma.example:3128",
+        "http://x@[2001:db8::1%25@proxy.firma.example]:3128",
+        "http://x@[2001:db8::1/64%25@proxy.firma.example]:3128",
+        "http://x@[2001:db8::1/64%25@[2001:db8::2]:3128",
+        "http://[2001:db8::1/64%25@proxy.firma.example#]:3128",
+        "http://fremd.example\uFF0Fproxy.firma.example:3128",
         "http://nutzer:1234/geheim@proxy.firma.example:3128",
         "http://nutzer:1234?geheim@proxy.firma.example:3128",
         "http://nutzer:1234#geheim@proxy.firma.example:3128",
@@ -60,6 +71,7 @@ public class ProxyShownHostTest
         "nutzer:geheim@fremd.example:8080/@proxy.firma.example:3128",
         "nutzer:1234/geheim@proxy.firma.example:3128",
         "socks5://fremd.example:1080/@proxy.firma.example:3128",
+        "socks5://x@[2001:db8::1%25@proxy.firma.example]:1080",
     ];
 
     /// <summary>

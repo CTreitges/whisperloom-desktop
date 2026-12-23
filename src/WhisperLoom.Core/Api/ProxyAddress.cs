@@ -29,7 +29,8 @@ public static partial class ProxyAddress
     /// Adresse, die der Handler anspricht: Aus <c>proxy.firma.local:3128</c> macht <see cref="WebProxy"/>
     /// <c>http://proxy.firma.local:3128</c>. null = nicht nutzbar. Dazu gehört ein <c>@</c> hinter dem Host: In
     /// <c>http://nutzer:1234/geheim@proxy:3128</c> liest .NET <c>nutzer</c> als Host, in <c>http://fremd/@proxy.firma:3128</c>
-    /// hält ein Leser den falschen Teil dafür (FIX-PROXYCRED B1, B7).
+    /// hält ein Leser den falschen Teil dafür (FIX-PROXYCRED B1, B7). Hat der Name keine DNS-Form
+    /// (<c>fremd\uFF0Fproxy.firma</c>), wirft <see cref="Uri.IdnHost"/>; damit scheiterte sonst erst jeder Aufruf.
     /// </summary>
     public static Uri? Target(string? address)
     {
@@ -39,7 +40,7 @@ public static partial class ProxyAddress
         }
         try
         {
-            return new WebProxy(address).Address is { Host.Length: > 0 } uri && Schemes.Contains(uri.Scheme) && !HasAtBehindHost(uri) ? uri : null;
+            return new WebProxy(address).Address is { IdnHost.Length: > 0 } uri && Schemes.Contains(uri.Scheme) && !HasAtBehindCredentials(address, uri) ? uri : null;
         }
         catch (UriFormatException)
         {
@@ -57,7 +58,13 @@ public static partial class ProxyAddress
         return !address.Contains("://", StringComparison.Ordinal) && colon >= 0 && address[(colon + 1)..] is ['/' or '\\', ..];
     }
 
-    private static bool HasAtBehindHost(Uri uri) => (uri.PathAndQuery + uri.Fragment).Contains('@', StringComparison.Ordinal);
+    /// <summary>
+    /// Ein <c>@</c>, das nicht Zugangsdaten und Host trennt. Gezählt wird im Text, denn die Teile der <see cref="Uri"/> sind nicht
+    /// vollständig: Aus <c>http://x@[::1%25@proxy.firma]:3128</c> lässt <see cref="Uri.Host"/> die Zone weg, aus
+    /// <c>http://x@[::1/64%25@proxy.firma]:3128</c> auch <see cref="Uri.IdnHost"/> (FIX-PROXYZONE).
+    /// </summary>
+    // Doku: https://learn.microsoft.com/dotnet/api/system.uri.host und …/system.uri.idnhost (abgerufen 2026-12-23)
+    private static bool HasAtBehindCredentials(string address, Uri uri) => address.Count(c => c == '@') > (uri.UserInfo.Length > 0 ? 1 : 0);
 
     /// <summary>
     /// Adresse für Meldungen und Änderungslisten: Nutzer und Passwort werden zu <c>***</c>. In einer nutzbaren Adresse
