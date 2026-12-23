@@ -1,4 +1,3 @@
-using WhisperLoom.App.Management;
 using WhisperLoom.App.Services;
 
 namespace WhisperLoom.App;
@@ -7,20 +6,6 @@ namespace WhisperLoom.App;
 public sealed partial class AppHost
 {
     private string? _proxyFallback;
-
-    /// <summary>Beim Start, bevor Fenster oder Abgleich die Proxy-Adresse ändern können: <see cref="OwnKeyTargets.Upgrade"/>.</summary>
-    private void UpgradeKeyTargets(OwnKeyTargets own)
-    {
-        try
-        {
-            own.Upgrade(Controller.Settings);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // Nicht schreibbar: Der alte Stand gilt weiter, solange die Adresse gleich bleibt (OwnKeyTargets.Allows).
-            Log.Event("own_key_targets", ("status", "upgrade_failed"), ("errorClass", e.GetType().Name));
-        }
-    }
 
     /// <summary>
     /// Prüft die Proxy-Einstellung jetzt und nach jeder Änderung (Fenster, Neuladen, Abgleich). Gilt statt der eigenen Adresse

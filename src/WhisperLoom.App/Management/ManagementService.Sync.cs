@@ -138,7 +138,7 @@ public sealed partial class ManagementService
             // TD-A4: festes Modell der Firma abgeschaltet und auf den Nachfolger umgestellt — nur der Pfad, kein Wert.
             log?.Event("management.retired_model", ("path", path), ("level", "fixed"));
         }
-        _own.Upgrade(target.Settings);
+        _own.TryUpgrade(target.Settings, log);
         // Erst die Keys: scheitert die Ablage, bleiben Werte und Richtlinie wie vorher.
         foreach (var name in CompanyKeyNames().Concat(plan.CompanyKeys.Keys).Distinct(StringComparer.Ordinal))
         {

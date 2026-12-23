@@ -290,7 +290,7 @@ public sealed partial class AppHost
             local = new LocalParts(options, settings, SettingsStore.Desktop(settings()));
             return pipeline = new AppPipeline(settings, secrets, cache, local.Stt, local.Text);
         }, recorder, output);
-        host.UpgradeKeyTargets(ownTargets);
+        ownTargets.TryUpgrade(host.Controller.Settings, host.Log); // bevor Fenster oder Abgleich die Proxy-Adresse ändern können
         host.Clipboard = clipboard;
         host.Local = local;
         if (local is not null)

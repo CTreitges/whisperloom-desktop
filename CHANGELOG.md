@@ -54,7 +54,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   configuration now reject a new invalid address like the settings window does.
 - **Proxy spelling and stored keys** (FIX-PROXY): adding `http://` to an already used address (`proxy:3128` →
   `http://proxy:3128`) keeps the stored API keys; another host, port or scheme still removes them. User name and password in
-  a proxy address no longer appear in messages, import previews or the output of `import`.
+  `desktop.proxyUrl` no longer appear in messages, import previews or the output of `import`.
 
 ## [1.0.0] – 2026-11-02
 

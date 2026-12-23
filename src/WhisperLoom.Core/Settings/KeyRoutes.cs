@@ -136,27 +136,26 @@ public static class KeyRoutes
     /// <see cref="ProxyAddress.Target"/>, nicht aus dem Text: <c>proxy.firma:3128</c> und <c>http://proxy.firma:3128</c> sind
     /// derselbe Proxy (FIX-PROXY).
     /// </summary>
-    private static string? ManualProxy(WhisperLoomSettings s) => ProxyAddress.Target(ManualProxyText(s)) is { } proxy ? Origin(proxy) : null;
-
-    /// <summary>Adresse aus <c>desktop.proxyUrl</c>, unverändert; null, wenn nicht „Eigener Proxy“ gewählt ist.</summary>
-    private static string? ManualProxyText(WhisperLoomSettings s)
+    private static string? ManualProxy(WhisperLoomSettings s)
     {
         var desktop = SyncImport.Tree(s)[SyncDocument.DesktopSection] as JsonObject;
-        return Field(desktop, "proxyMode") == "manual" ? Field(desktop, "proxyUrl") : null;
+        return Field(desktop, "proxyMode") == "manual" && ProxyAddress.Target(Field(desktop, "proxyUrl")) is { } proxy ? Origin(proxy) : null;
     }
 
     /// <summary>
-    /// Ziel des manuellen Proxys, wie <see cref="OriginsOf"/> es bis FIX-PROXY nannte, und wie es heute heißt. Aus
-    /// <c>proxy.firma:3128</c> wurde früher <c>proxy.firma://</c>, ohne Port. null = kein manueller Proxy oder gleicher Name.
+    /// Ziel der eingetragenen Proxy-Adresse, wie <see cref="OriginsOf"/> es bis FIX-PROXY nannte, und wie es heute heißt. Aus
+    /// <c>proxy.firma:3128</c> wurde früher <c>proxy.firma://</c>, ohne Port. Gilt auch, wenn der Proxy gerade nicht eingeschaltet
+    /// ist. null = keine nutzbare Adresse oder gleicher Name.
     /// </summary>
     public static (string Old, string New)? RenamedProxy(WhisperLoomSettings settings)
     {
-        if (ManualProxyText(settings) is not { } text || ManualProxy(settings) is not { } proxy)
+        var text = Field(SyncImport.Tree(settings)[SyncDocument.DesktopSection] as JsonObject, "proxyUrl");
+        if (ProxyAddress.Target(text) is not { } proxy)
         {
             return null;
         }
-        var old = Origin(text);
-        return old == proxy ? null : (ProxyPrefix + old, ProxyPrefix + proxy);
+        var (old, current) = (Origin(text), Origin(proxy));
+        return old == current ? null : (ProxyPrefix + old, ProxyPrefix + current);
     }
 
     /// <summary>

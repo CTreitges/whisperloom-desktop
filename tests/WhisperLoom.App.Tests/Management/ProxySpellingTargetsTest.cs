@@ -42,9 +42,9 @@ public sealed class ProxySpellingTargetsTest : IDisposable
     }
 
     /// <summary>Stand eines Geräts vor dem Update: Einstellungen, eigener Key und dessen Ziele in alter Schreibweise.</summary>
-    private OwnKeyTargets BeforeUpdate(string url = OldForm, string target = OldTarget)
+    private OwnKeyTargets BeforeUpdate(string url = OldForm, string target = OldTarget, string mode = "manual")
     {
-        new SettingsStore(_dir).Save(Managed(url));
+        new SettingsStore(_dir).Save(Managed(url, mode));
         _secrets.Values[SecretNames.Stt] = Own;
         var own = new OwnKeyTargets(_dir);
         WriteTargets(own, target);
@@ -113,6 +113,59 @@ public sealed class ProxySpellingTargetsTest : IDisposable
         Assert.False(own.Allows(Managed("http://frueher.example:3128"), SecretNames.Stt));
     }
 
+    /// <summary>Beim Update steht der Modus auf „System“. Danach ergänzt die IT <c>http://</c>, und der Nutzer schaltet zurück.</summary>
+    [AvaloniaFact]
+    public async Task Auch_ein_gerade_nicht_genutzter_Proxy_bekommt_beim_Start_die_neue_Schreibweise()
+    {
+        var own = BeforeUpdate(mode: "system");
+
+        await StartAppAsync();
+
+        Assert.True(own.Allows(Managed(NewForm), SecretNames.Stt));
+        Assert.False(own.Allows(Managed("http://proxy.example:8080"), SecretNames.Stt));
+        Assert.False(own.Allows(Managed("http://anderer.example:3128"), SecretNames.Stt));
+    }
+
+    /// <summary>Von Hand verdorbene Zieldatei: Die App startet, eigene Keys bleiben zurückgehalten.</summary>
+    [AvaloniaFact]
+    public async Task Doppelte_Namen_in_der_Zieldatei_verhindern_den_Start_nicht()
+    {
+        var own = BeforeUpdate();
+        File.WriteAllText(own.FilePath, """{"stt":["https://a.example"],"stt":["https://b.example"]}""");
+
+        await StartAppAsync();
+
+        Assert.Empty(own.Load());
+        Assert.False(own.Allows(Managed(OldForm), SecretNames.Stt));
+    }
+
+    /// <summary>
+    /// Zieldatei nicht schreibbar (Windows: Schreibschutz): Der Abgleich übernimmt die Konfiguration trotzdem. Der Key bleibt
+    /// dann gespeichert, geht aber nicht hinaus.
+    /// </summary>
+    [Fact]
+    public async Task Nicht_schreibbare_Zieldatei_haelt_den_Abgleich_nicht_auf()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Unter Linux ersetzt File.Move auch eine schreibgeschützte Datei.");
+        using var r = await JoinedAsync();
+        var file = new OwnKeyTargets(r.F.DataDir).FilePath;
+        r.Server.Settings["desktop"] = new JsonObject { ["proxyMode"] = "manual", ["proxyUrl"] = NewForm };
+        File.SetAttributes(file, FileAttributes.ReadOnly);
+        try
+        {
+            Assert.Equal(SyncOutcome.Synced, await r.Service.SyncAsync(CancellationToken.None));
+        }
+        finally
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Assert.Equal(NewForm, SettingsStore.Desktop(r.Settings).ProxyUrl);
+        Assert.Contains("own_key_targets status=upgrade_failed errorClass=UnauthorizedAccessException", r.F.LogText, StringComparison.Ordinal);
+        Assert.True(r.User.Values.ContainsKey(SecretNames.Stt));
+        Assert.Null(await r.Secrets.GetAsync(SecretNames.Stt, CancellationToken.None));
+    }
+
     /// <summary>Update und neue IT-Datei in einem Zug: Die App lief dazwischen nicht.</summary>
     [Theory]
     [InlineData("provision", OldForm, OldTarget)]
@@ -164,16 +217,7 @@ public sealed class ProxySpellingTargetsTest : IDisposable
     [InlineData("http://proxy.example:8080", "")]
     public async Task Abgleich_mit_neuer_Schreibweise(string url, string key)
     {
-        var settings = Managed(OldForm);
-        settings.Management = new ManagementSettings();
-        using var r = new ManagementRig(settings);
-        r.Server.AutoApprove = true;
-        r.Server.KeyMode = "distribute";
-        r.Server.Secrets = [];
-        r.User.Values[SecretNames.Stt] = Own;
-        await r.JoinAsync();
-        // Stand einer früheren Version, ohne App-Start dazwischen (z. B. „join“ auf der Kommandozeile nach dem Update).
-        WriteTargets(new OwnKeyTargets(r.F.DataDir), OldTarget);
+        using var r = await JoinedAsync();
         r.Server.Settings["desktop"] = new JsonObject { ["proxyMode"] = "manual", ["proxyUrl"] = url };
 
         Assert.Equal(SyncOutcome.Synced, await r.Service.SyncAsync(CancellationToken.None));
@@ -182,5 +226,20 @@ public sealed class ProxySpellingTargetsTest : IDisposable
         var keys = await SettingsAccess.KeysAsync(r.Secrets, CancellationToken.None, r.Settings);
         Assert.Equal(key, SettingsAccess.Stt(r.Settings, keys).ApiKey);
         Assert.Equal(key.Length > 0, r.User.Values.ContainsKey(SecretNames.Stt));
+    }
+
+    /// <summary>Angebundenes Gerät mit Zielen einer früheren Version, ohne App-Start dazwischen (z. B. <c>join</c> nach dem Update).</summary>
+    private static async Task<ManagementRig> JoinedAsync()
+    {
+        var settings = Managed(OldForm);
+        settings.Management = new ManagementSettings();
+        var r = new ManagementRig(settings);
+        r.Server.AutoApprove = true;
+        r.Server.KeyMode = "distribute";
+        r.Server.Secrets = [];
+        r.User.Values[SecretNames.Stt] = Own;
+        await r.JoinAsync();
+        WriteTargets(new OwnKeyTargets(r.F.DataDir), OldTarget);
+        return r;
     }
 }

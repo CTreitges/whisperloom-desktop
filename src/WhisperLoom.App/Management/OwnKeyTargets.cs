@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using WhisperLoom.App.Services;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
 using WhisperLoom.Core.Settings;
@@ -35,7 +36,8 @@ public sealed class OwnKeyTargets(string dataDir)
                 }
             }
         }
-        catch (Exception e) when (e is JsonException or IOException or InvalidOperationException)
+        // ArgumentException: doppelte Namen, erst beim Aufzählen.
+        catch (Exception e) when (e is JsonException or IOException or InvalidOperationException or ArgumentException)
         {
             result.Clear();
         }
@@ -61,6 +63,22 @@ public sealed class OwnKeyTargets(string dataDir)
         if (!ReferenceEquals(stored, renamed))
         {
             Write(renamed);
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Upgrade"/> für Start und Abgleich: Ein Schreibfehler hält beide nicht auf. Der alte Stand gilt weiter, solange die
+    /// Adresse gleich bleibt; danach wird der Key zurückgehalten.
+    /// </summary>
+    public void TryUpgrade(WhisperLoomSettings settings, AppLog? log)
+    {
+        try
+        {
+            Upgrade(settings);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            log?.Event("own_key_targets", ("status", "upgrade_failed"), ("errorClass", e.GetType().Name));
         }
     }
 
