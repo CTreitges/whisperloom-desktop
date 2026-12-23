@@ -31,6 +31,9 @@ public sealed partial class SetupViewModel
         }
     }
 
+    /// <summary>false = von IT gesperrte Adresse: zeigen, wohin es geht, aber nicht ändern lassen.</summary>
+    public bool ServerUrlEditable => Settings.Editable[UrlPath];
+
     /// <summary>Modell-ID des Servers; leer = Standard des Servers.</summary>
     public string ServerModel
     {

@@ -217,6 +217,29 @@ public sealed class SetupProviderSwitchTest
         Assert.Equal((OpenAi, ""), await Target(s));
     }
 
+    /// <summary>Von IT gesperrte Adresse (Firmen-Proxy): zu sehen, aber nicht zu ändern; der Key des Nutzers wird gespeichert.</summary>
+    [AvaloniaFact]
+    public async Task An_address_locked_by_it_is_shown_read_only_and_the_key_is_kept()
+    {
+        using var s = Fixture(Saved("openai", Server), new PolicySettings { Locked = ["stt.baseUrl"] });
+        var window = Show(s.Vm);
+        while (s.Vm.Current != SetupStep.Recognition)
+        {
+            s.Vm.Next();
+        }
+        Dispatcher.UIThread.RunJobs();
+        var box = Named<TextBox>(window, "ServerUrlBox");
+        Assert.Equal(Server, box.Text);
+        Assert.False(box.IsEffectivelyEnabled);
+
+        await TypeKey(s, CloudKey);
+        ToEnd(s);
+        await s.Vm.FinishCommand.ExecuteAsync(null);
+
+        Assert.Equal((Server, CloudKey), await Target(s));
+        window.Close();
+    }
+
     /// <summary>Gespeicherte eigene Adresse bei einem festen Anbieter: Absicht oder Altlast? Zeigen, nicht umschreiben.</summary>
     [AvaloniaFact]
     public async Task A_saved_address_of_a_fixed_provider_is_shown_and_kept_until_the_user_clears_it()

@@ -31,6 +31,10 @@ public sealed partial class SettingsViewModel
         fresh.Company = Company;
         fresh.OpenVersions = OpenVersions;
         fresh.OpenSetup = OpenSetup;
+        foreach (var (field, old) in fresh.AccessKeyFields.Zip(AccessKeyFields))
+        {
+            field.Slot.TakeHeld(old.Slot);
+        }
         return fresh;
     }
 
@@ -122,7 +126,7 @@ public sealed partial class SettingsViewModel
 
         async Task Run(Task previous)
         {
-            await previous;
+            await Task.WhenAny(previous); // ein früherer Fehler hält spätere Änderungen nicht auf
             await work();
         }
     }

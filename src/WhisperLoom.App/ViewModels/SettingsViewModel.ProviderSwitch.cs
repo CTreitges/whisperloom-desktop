@@ -1,3 +1,4 @@
+using WhisperLoom.App.Localization;
 using WhisperLoom.App.Management;
 using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Contracts;
@@ -18,17 +19,64 @@ public sealed partial class SettingsViewModel
 
     private IEnumerable<KeyFieldViewModel> AccessKeyFields => [SttKey, SttFallbackKey, LlmKey, LlmFallbackKey];
 
-    /// <summary>Anbieter und Adresse, an die der Key <paramref name="name"/> geht; „wie Erkennung“ = Ziel der Erkennung.</summary>
+    /// <summary>
+    /// Anbieter und Adresse, an die der Key <paramref name="name"/> geht; "" = Standard des Anbieters. „wie Erkennung“ und eine leere
+    /// Adresse bei gleichem Anbieter ergeben das Ziel der Erkennung, wie beim Diktat (<see cref="AccessResolver"/>).
+    /// </summary>
     private static KeyTarget TargetOf(WhisperLoomSettings s, string name)
     {
-        var (providerId, baseUrl, _) = ConfigApply.Access(s, ConfigApply.Section(name));
-        return name == SecretNames.Llm && (string.IsNullOrWhiteSpace(providerId) || providerId == LlmSettings.Same)
-            ? TargetOf(s, SecretNames.Stt)
-            : new KeyTarget(ProviderDirectory.For(s).ById(providerId).Id, baseUrl);
+        var section = AddressSection(s, name);
+        var (providerId, baseUrl, _) = ConfigApply.Access(s, section);
+        var provider = ProviderDirectory.For(s).ById(providerId);
+        if (baseUrl.Length == 0 && Resolved(s, section).BaseUrl is var url && url != provider.BaseUrl)
+        {
+            baseUrl = url;
+        }
+        return new KeyTarget(provider.Id, baseUrl);
     }
 
-    private KeyFieldViewModel AccessKey(string name, Func<(string ProviderId, string BaseUrl)> shown) =>
-        new(name, _secrets, Checker, shown, () => TargetOf(_controller.Settings, name), Enqueue) { Editable = KeyEditable(name), Policy = _policy };
+    /// <summary>Abschnitt, dessen Anbieter und Adresse für den Key gelten: „wie Erkennung“ = die der Erkennung.</summary>
+    private static string AddressSection(WhisperLoomSettings s, string name) =>
+        name == SecretNames.Llm && (string.IsNullOrWhiteSpace(s.Llm.ProviderId) || s.Llm.ProviderId == LlmSettings.Same)
+            ? ConfigApply.Section(SecretNames.Stt)
+            : ConfigApply.Section(name);
+
+    private KeyFieldViewModel AccessKey(string name) =>
+        new(name, _secrets, Checker, () => (TargetOf(_s, name).ProviderId, TargetOf(_s, name).BaseUrl), () => TargetOf(_controller.Settings, name), Enqueue)
+        {
+            Editable = KeyEditable(name),
+            Policy = _policy,
+            AddressInvalid = () => Errors[AddressSection(_s, name) + ".baseUrl"].Length > 0,
+        };
+
+    /// <summary>Hinweis unter dem Anbieter: Ohne eigene Adresse geht der Zugang nicht an den Standard, sondern an eine geerbte.</summary>
+    public string SttFallbackAddressHint => AddressHint(SecretNames.SttFallback);
+    public string LlmAddressHint => AddressHint(SecretNames.Llm);
+    public string LlmFallbackAddressHint => AddressHint(SecretNames.LlmFallback);
+
+    private string AddressHint(string name)
+    {
+        var section = ConfigApply.Section(name);
+        return AddressSection(_s, name) == section && ConfigApply.Access(_s, section).BaseUrl.Length == 0 && TargetOf(_s, name).BaseUrl is { Length: > 0 } url
+            ? Loc.Instance.Format("Address_Inherited", url)
+            : "";
+    }
+
+    private void NotifyAddressHints()
+    {
+        OnPropertyChanged(nameof(SttFallbackAddressHint));
+        OnPropertyChanged(nameof(LlmAddressHint));
+        OnPropertyChanged(nameof(LlmFallbackAddressHint));
+    }
+
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName is nameof(SttBaseUrl) or nameof(SttFallbackBaseUrl) or nameof(LlmBaseUrl) or nameof(LlmFallbackBaseUrl))
+        {
+            NotifyAddressHints();
+        }
+    }
 
     private void SwitchProvider(string section, string providerId)
     {
@@ -41,15 +89,22 @@ public sealed partial class SettingsViewModel
         _left[(section, previous)] = (baseUrl, section == "stt" ? _s.Stt.Model : "");
         var (nextUrl, nextModel) = _left.GetValueOrDefault((section, providerId), ("", ""));
         var path = section + ".baseUrl";
-        set(providerId, Editable[path] ? nextUrl : baseUrl);
-        Errors.Set(path, null);
-        OnPropertyChanged(section switch
+        var address = section switch
         {
             "stt" => nameof(SttBaseUrl),
             "sttFallback" => nameof(SttFallbackBaseUrl),
             "llm" => nameof(LlmBaseUrl),
             _ => nameof(LlmFallbackBaseUrl),
-        });
+        };
+        if (Errors[path].Length > 0)
+        {
+            // Ungültiger Text steht nur im Feld. Das Feld übernimmt einen Wert nur, wenn er sich ändert: einmal wechseln.
+            set(providerId, " ");
+            OnPropertyChanged(address);
+        }
+        set(providerId, Editable[path] ? nextUrl : baseUrl);
+        Errors.Set(path, null);
+        OnPropertyChanged(address);
         // Der Assistent zeigt das Modellfeld nur beim eigenen Server. Im Einstellungsfenster bleibt das Modell sichtbar stehen.
         if (!AutoSave && section == "stt" && Editable["stt.model"])
         {
@@ -59,7 +114,7 @@ public sealed partial class SettingsViewModel
         {
             if (TargetOf(_s, field.Name).ProviderId != before)
             {
-                field.ProviderSwitched(Providers.Find(before) is { } p ? ProviderLabel(p) : before);
+                field.ProviderSwitched(IsEntry(before) ? null : ProviderLabel(Providers.ById(before)));
             }
         }
     }
@@ -86,11 +141,11 @@ public sealed partial class SettingsViewModel
         {
             foreach (var field in AccessKeyFields)
             {
-                await field.Slot.ReleaseAsync(TargetOf(next, field.Name));
+                await field.Slot.ReleaseAsync(TargetOf(next, field.Name), (_secrets as CompanySecretStore)?.OwnKeyFits(next, field.Name) == true);
             }
             return true;
         }
-        catch (IOException)
+        catch (Exception e) when (KeyFieldViewModel.IsStoreError(e))
         {
             await RestoreKeysAsync();
             return false;
@@ -105,7 +160,7 @@ public sealed partial class SettingsViewModel
             {
                 await field.Slot.RestoreAsync();
             }
-            catch (IOException)
+            catch (Exception e) when (KeyFieldViewModel.IsStoreError(e))
             {
                 // Ablage weg: Der Key bleibt gemerkt und kommt beim nächsten Speichern zurück.
             }
@@ -125,7 +180,7 @@ public sealed partial class SettingsViewModel
                     await field.LoadAsync();
                 }
             }
-            catch (IOException)
+            catch (Exception e) when (KeyFieldViewModel.IsStoreError(e))
             {
                 stored = false;
             }

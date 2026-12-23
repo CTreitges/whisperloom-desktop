@@ -115,11 +115,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         };
         _historySize = HistorySizes.Contains(_s.History.Size) ? _s.History.Size : HistorySettings.DefaultSize;
 
-        SttKey = AccessKey(SecretNames.Stt, () => (SttProvider.Value, SttBaseUrl));
-        SttFallbackKey = AccessKey(SecretNames.SttFallback, () => (SttFallbackProvider.Value, SttFallbackBaseUrl));
-        // „wie Erkennung“: Adresse der Erkennung wie in der Auflösung (llm.baseUrl gilt dann nicht).
-        LlmKey = AccessKey(SecretNames.Llm, () => LlmProvider.Value == LlmSettings.Same ? (SttProvider.Value, SttBaseUrl) : (LlmProvider.Value, LlmBaseUrl));
-        LlmFallbackKey = AccessKey(SecretNames.LlmFallback, () => (LlmFallbackProvider.Value, LlmFallbackBaseUrl));
+        SttKey = AccessKey(SecretNames.Stt);
+        SttFallbackKey = AccessKey(SecretNames.SttFallback);
+        LlmKey = AccessKey(SecretNames.Llm);
+        LlmFallbackKey = AccessKey(SecretNames.LlmFallback);
         Local = new LocalViewModel(_s, local);
         Local.PropertyChanged += (_, e) =>
         {

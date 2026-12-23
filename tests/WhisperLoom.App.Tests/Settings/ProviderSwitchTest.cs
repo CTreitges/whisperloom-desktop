@@ -251,7 +251,7 @@ public sealed class ProviderSwitchTest
         var seen = new List<string>();
         server.Map("/v1/models", r =>
         {
-            seen.Add(r.Latin1);
+            seen.Add(r.Header("Authorization") ?? "");
             return new WhisperLoom.Core.Tests.Support.FakeResponse(200, """{"data":[{"id":"m1"}]}""");
         });
         var slot = new AccessSlot(SecretNames.Stt);

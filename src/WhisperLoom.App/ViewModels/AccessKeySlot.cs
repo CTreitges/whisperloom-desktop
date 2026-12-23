@@ -45,21 +45,33 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<(strin
     /// <summary>Löscht den Key dieses Anbieters. Rückgabe: der eigene Key für „Rückgängig“ (nie ein Firmen-Key), null = keiner.</summary>
     public Task<string?> DeleteAsync(string providerId) => Queued(async () =>
     {
-        _held.Remove(providerId, out var key);
-        if (IsStored(providerId))
+        // Ein wartender Key ist der angezeigte; der gespeicherte gehört evtl. zu einer anderen Adresse und bleibt.
+        if (_held.Remove(providerId, out var key) || !IsStored(providerId))
         {
-            key ??= await Own.GetAsync(name, CancellationToken.None);
-            await store.DeleteAsync(name, CancellationToken.None);
+            return key;
         }
+        key = await Own.GetAsync(name, CancellationToken.None);
+        await store.DeleteAsync(name, CancellationToken.None);
         return key;
     });
 
+    /// <summary>Neue Arbeitskopie: einen wartenden Key mitnehmen, wenn sie dasselbe Ziel zeigt.</summary>
+    public void TakeHeld(AccessKeySlot old)
+    {
+        var (providerId, baseUrl) = shown();
+        if (old._held.TryGetValue(providerId, out var key) && old.Shown().Matches(providerId, baseUrl))
+        {
+            _held[providerId] = key;
+        }
+    }
+
     /// <summary>Vor dem Speichern: Wechselt der Anbieter, verlässt der Key des alten die Ablage.</summary>
-    public async Task ReleaseAsync(KeyTarget next)
+    /// <param name="fits">Der gespeicherte Key war schon für <paramref name="next"/> gedacht (Firmen-Verwaltung): Er bleibt.</param>
+    public async Task ReleaseAsync(KeyTarget next, bool fits)
     {
         var old = saved!().ProviderId;
         _switched = old != next.ProviderId;
-        if (_switched && await Own.GetAsync(name, CancellationToken.None) is { } key)
+        if (_switched && !fits && await Own.GetAsync(name, CancellationToken.None) is { } key)
         {
             await store.DeleteAsync(name, CancellationToken.None);
             _released = (old, key);
@@ -95,6 +107,12 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<(strin
             changed = true;
         }
         return changed;
+    }
+
+    private KeyTarget Shown()
+    {
+        var (providerId, baseUrl) = shown();
+        return new KeyTarget(providerId, baseUrl);
     }
 
     /// <summary>Was wirklich gespeichert ist: Unter Firmen-Verwaltung liefert die Ablage beim Lesen evtl. den Firmen-Key.</summary>

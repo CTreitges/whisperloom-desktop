@@ -122,6 +122,7 @@ public sealed partial class SettingsViewModel
         OnPropertyChanged(nameof(SttFallbackKeyHint));
         OnPropertyChanged(nameof(LlmKeyHint));
         OnPropertyChanged(nameof(LlmFallbackKeyHint));
+        NotifyAddressHints();
     }
 
     /// <summary>
@@ -136,7 +137,7 @@ public sealed partial class SettingsViewModel
         {
             keys = await ShownKeysAsync(s, ct);
         }
-        catch (IOException)
+        catch (Exception e) when (KeyFieldViewModel.IsStoreError(e))
         {
             return Loc.Instance["Key_StoreError"];
         }
@@ -190,20 +191,22 @@ public sealed partial class SettingsViewModel
     /// <summary>Anbieter und Adresse eines Zugangs ohne Keys (für den Cache-Schlüssel).</summary>
     private (string ProviderId, string BaseUrl) SlotTarget(string slot)
     {
-        var s = SettingsJson.Deserialize(SettingsJson.Serialize(_s));
-        s.Stt.ProviderId = SttProvider?.Value ?? s.Stt.ProviderId;
-        s.SttFallback.ProviderId = SttFallbackProvider?.Value ?? s.SttFallback.ProviderId;
-        s.Llm.ProviderId = LlmProvider?.Value ?? s.Llm.ProviderId;
-        s.LlmFallback.ProviderId = LlmFallbackProvider?.Value ?? s.LlmFallback.ProviderId;
+        var access = Resolved(_s, slot);
+        return (access.Provider.Id, access.BaseUrl);
+    }
+
+    /// <summary>Zugang wie beim Diktat aufgelöst, ohne Keys; ein abgeschalteter Ersatzanbieter zählt mit.</summary>
+    private static ApiAccess Resolved(WhisperLoomSettings settings, string slot)
+    {
+        var s = SettingsJson.Deserialize(SettingsJson.Serialize(settings));
         s.SttFallback.Enabled = s.LlmFallback.Enabled = true;
         var none = new AccessKeys();
-        var access = slot switch
+        return slot switch
         {
             "sttFallback" => SettingsAccess.SttFallback(s, none)!,
             "llm" => SettingsAccess.Llm(s, none),
             "llmFallback" => SettingsAccess.LlmFallback(s, none)!,
             _ => SettingsAccess.Stt(s, none),
         };
-        return (access.Provider.Id, access.BaseUrl);
     }
 }

@@ -19,6 +19,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     private readonly IAccessChecker _checker;
     private readonly Func<(string ProviderId, string BaseUrl)> _target;
     private string? _deleted;
+    private bool _leftBehind;
 
     /// <param name="saved">Gespeichertes Ziel des Zugangs; null = Key eines Eintrags (<see cref="AccessKeySlot"/>).</param>
     /// <param name="queue">Reiht Zugriffe auf die Ablage hinter laufendes Speichern ein.</param>
@@ -47,6 +48,9 @@ public sealed partial class KeyFieldViewModel : ObservableObject
 
     /// <summary>false = Key von IT festgelegt (Richtlinie): Ersetzen und Löschen ausgegraut, Prüfen bleibt.</summary>
     public bool Editable { get; init; } = true;
+
+    /// <summary>An der angezeigten Adresse steht ein Fehler: Es gilt noch die alte, dorthin darf der neue Key nicht.</summary>
+    internal Func<bool> AddressInvalid { get; init; } = () => false;
 
     /// <summary>Richtlinie für „Verbindung testen“ (<see cref="PolicySettings.AllowsTarget"/>).</summary>
     public PolicySettings Policy { get; init; } = PolicySettings.None;
@@ -89,8 +93,13 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         {
             IsSet = await Slot.PeekAsync() is not null;
             OnPropertyChanged(nameof(StateText));
+            if (IsSet && _leftBehind)
+            {
+                _leftBehind = false;
+                Status = ""; // der neue Anbieter hat einen Key
+            }
         }
-        catch (IOException)
+        catch (Exception e) when (IsStoreError(e))
         {
             Status = Loc.Instance["Key_StoreError"];
         }
@@ -109,6 +118,11 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     private async Task SaveKey()
     {
         Forget();
+        if (AddressInvalid())
+        {
+            Status = Loc.Instance["Key_AddressFirst"];
+            return;
+        }
         var value = NewValue.Trim();
         NewValue = "";
         IsReplacing = false;
@@ -147,7 +161,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
             _deleted = current;
             CanUndo = current is not null;
         }
-        catch (IOException)
+        catch (Exception e) when (IsStoreError(e))
         {
             Status = Loc.Instance["Key_StoreError"];
         }
@@ -173,18 +187,23 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Anderer Anbieter gewählt: Der gespeicherte Key, eine offene Eingabe und „Rückgängig“ gehörten zu <paramref name="previous"/>.
+    /// Anderer Anbieter gewählt: Der gespeicherte Key, eine offene Eingabe und „Rückgängig“ gehörten zu <paramref name="previous"/>
+    /// (null = Eintrag mit eigenem Key; der Key dieses Zugangs stammt dann von einem noch früheren Anbieter).
     /// </summary>
-    internal void ProviderSwitched(string previous)
+    internal void ProviderSwitched(string? previous)
     {
         Forget();
         CancelReplace();
-        Status = IsSet ? Loc.Instance.Format("Key_OtherProvider", previous) : "";
+        _leftBehind = IsSet;
+        Status = !IsSet ? "" : previous is null ? Loc.Instance["Key_OlderProvider"] : Loc.Instance.Format("Key_OtherProvider", previous);
         _ = LoadAsync();
     }
 
     /// <summary>Inzwischen steht ein anderer Anbieter da: Ergebnis und Meldung der laufenden Aktion gelten nicht für ihn.</summary>
     private bool Left(string providerId) => _target().ProviderId != providerId;
+
+    /// <summary>Ablage oder Zieldatei nicht erreichbar bzw. gerade gesperrt.</summary>
+    internal static bool IsStoreError(Exception e) => e is IOException or UnauthorizedAccessException;
 
     private async Task<bool> StoreAsync(string value)
     {
@@ -200,7 +219,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
             OnPropertyChanged(nameof(StateText)); // „gespeichert“ oder „noch nicht gespeichert“
             return true;
         }
-        catch (IOException)
+        catch (Exception e) when (IsStoreError(e))
         {
             Status = Loc.Instance["Key_StoreError"];
             return false;
@@ -211,6 +230,11 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     private async Task Check()
     {
         Forget();
+        if (AddressInvalid())
+        {
+            Status = Loc.Instance["Key_AddressFirst"];
+            return;
+        }
         Status = Loc.Instance["Access_Checking"];
         var (providerId, baseUrl) = _target();
         string? key;
@@ -218,7 +242,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         {
             key = await Slot.GetAsync(providerId);
         }
-        catch (IOException)
+        catch (Exception e) when (IsStoreError(e))
         {
             Status = Loc.Instance["Key_StoreError"];
             return;
