@@ -162,11 +162,17 @@ public sealed partial class SetupViewModel : IDisposable
         StopMic();
         Join?.Deactivate();
         Status = "";
+        DropHiddenAddress();
         var settings = Settings; // wie in Finish
         await settings.Save();
         if (settings.SaveStatus != Loc.Instance["Settings_Saved"])
         {
             Status = settings.SaveStatus;
+            return;
+        }
+        if (!await TakeBackKeyAfterSaveAsync(settings))
+        {
+            Status = Loc.Instance["Key_StoreError"];
             return;
         }
         CloseRequested?.Invoke();

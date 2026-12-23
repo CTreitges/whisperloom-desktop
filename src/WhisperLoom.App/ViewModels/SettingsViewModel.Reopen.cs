@@ -1,3 +1,4 @@
+using WhisperLoom.App.Localization;
 using WhisperLoom.App.Services;
 using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Contracts.Settings;
@@ -26,8 +27,9 @@ public sealed partial class SettingsViewModel
     /// Sie bleiben ungespeichert: erst <see cref="Save"/> schreibt sie.
     /// </summary>
     /// <param name="stagePreset">Die Stufe hat der Assistent vorgewählt, nicht der Nutzer: Ein neuer Modus der IT geht vor.</param>
+    /// <param name="showsAddress">Zeigt der Assistent mit diesem Stand das Adressfeld des eigenen Servers?</param>
     /// <param name="dropped">Mindestens eine Eingabe des Nutzers gilt nicht mehr (gesperrt bzw. passt nicht zum neuen Stand).</param>
-    internal SettingsViewModel ReopenWithEdits(bool stagePreset, out bool dropped)
+    internal SettingsViewModel ReopenWithEdits(bool stagePreset, Func<WhisperLoomSettings, bool> showsAddress, out bool dropped)
     {
         var live = Reopen()._baseline;
         var edited = BuildResult();
@@ -54,16 +56,24 @@ public sealed partial class SettingsViewModel
 
         var removed = _baseline.Offline.CustomModels.Where(m => !Has(edited, m)).ToList();
         var start = Merged();
-        if (kept.Overlaps(ServerPaths) && !ServerAccepted(start))
+        var rejected = kept.Overlaps(ServerPaths) ? RejectedPaths(start) : [];
+        var addressOnly = rejected.Count > 0 && rejected.All(p => p == AddressPath) && showsAddress(start);
+        if (rejected.Count > 0 && !addressOnly)
         {
-            // „Fertig“ scheiterte daran, und der Schritt Erkennung ist evtl. nicht mehr da, um es zu ändern.
+            // „Fertig“ scheiterte daran, und im Assistenten ließe es sich nicht mehr ändern.
             kept.ExceptWith(ServerPaths);
             start = Merged();
         }
         var fresh = Reopen(start);
         fresh._baseline = live;
+        if (addressOnly)
+        {
+            // Das Feld nahm die Adresse an, also stört nur das http:// (SettingsValidation.BaseUrl gegen SyncValidator).
+            fresh.Errors.Set(AddressPath, Loc.Instance["Validation_PublicHttp"]);
+        }
         dropped = changed.Where(p => p != ModelFilesPath).Intersect(SettingsMerge.Changed(edited, start)).Any() || removed.Any(m => Has(start, m))
-            || (changed.Contains(StagePath) && start.Refine.CustomActive.Length > 0); // ein fester eigener Modus hebelt die Stufe aus
+            // ein fester eigener Modus hebelt die Stufe aus; steht er schon in der alten Kopie, kam der Hinweis bereits
+            || (changed.Contains(StagePath) && start.Refine.CustomActive.Length > 0 && start.Refine.CustomActive != edited.Refine.CustomActive);
         return fresh;
 
         WhisperLoomSettings Merged()
@@ -102,12 +112,37 @@ public sealed partial class SettingsViewModel
         {
             kept.ExceptWith(ServerPaths); // nur die IT hat den Anbieter gewechselt: ein getipptes Modell gehört zum alten
         }
+        else if (!kept.Contains(AddressPath) && live.BaseUrl != _baseline.Stt.BaseUrl && live.Model != _baseline.Stt.Model)
+        {
+            kept.Remove(ModelPath); // neuer Server der IT mit eigenem Modell: das getippte war für einen anderen gedacht
+        }
     }
 
-    /// <summary>Nimmt das Speichern den Server an? Mit Richtlinie wie <see cref="ApplyAsync"/>; einen Eintrag muss es immer noch geben.</summary>
-    private bool ServerAccepted(WhisperLoomSettings start) =>
-        (!IsEntry(start.Stt.ProviderId) || ProviderDirectory.For(start).All.Any(p => p.Id == start.Stt.ProviderId))
-        && (!LivePolicy.IsActive || SyncImport.ApplyPolicy(_controller.Settings, start, LivePolicy).CanApply);
+    /// <summary>
+    /// Pfade, an denen das Speichern den Stand ablehnt; leer = angenommen. Mit Richtlinie wie <see cref="ApplyAsync"/>; einen
+    /// Eintrag muss es immer noch geben.
+    /// </summary>
+    private List<string> RejectedPaths(WhisperLoomSettings start) =>
+        IsEntry(start.Stt.ProviderId) && ProviderDirectory.For(start).All.All(p => p.Id != start.Stt.ProviderId) ? [ProviderPath]
+        : !LivePolicy.IsActive ? []
+        : [.. SyncImport.ApplyPolicy(_controller.Settings, start, LivePolicy).Errors.Select(PathOf)];
+
+    /// <summary>
+    /// Vor „Fertig“, wenn der Assistent das Adressfeld nicht mehr zeigt (offline oder ein anderer Anbieter gewählt): Scheiterte das
+    /// Speichern an der Adresse, sähe der Nutzer nicht, woran. Dann gilt die gespeicherte weiter, bei anderem Anbieter keine.
+    /// </summary>
+    /// <returns>true = eine abgelehnte Adresse ist weggefallen.</returns>
+    internal bool DropRejectedAddress()
+    {
+        var edited = BuildResult();
+        var next = SettingsMerge.Apply(_controller.Settings, edited, SettingsMerge.Changed(_baseline, edited));
+        if (!RejectedPaths(next).Contains(AddressPath))
+        {
+            return false;
+        }
+        SttBaseUrl = edited.Stt.ProviderId == _baseline.Stt.ProviderId ? _baseline.Stt.BaseUrl : "";
+        return true;
+    }
 
     /// <summary>
     /// Die Liste eigener Whisper-Dateien ist ein Blatt: nur das Entfernen übernehmen (mehr kann der Assistent nicht), nie die alte

@@ -124,6 +124,23 @@ public sealed class SetupReloadEdgeTest
     }
 
     [AvaloniaTheory]
+    [InlineData("""{"stt":{"providerId":"openai"}}""")]
+    [InlineData("{" + ForcedOffline + "}")]
+    public async Task A_half_typed_address_whose_field_disappears_is_reported(string json)
+    {
+        using var rig = new SetupReloadRig(Stored(Mine));
+        var window = Show(rig.Vm);
+        rig.GoTo(SetupStep.Recognition);
+        Dispatcher.UIThread.RunJobs();
+        ModesUiKit.Type(window, Named<TextBox>(window, "ServerUrlBox"), "stt.neu.example.test/v1");
+
+        await rig.ProvisionAsync(json);
+
+        Assert.True(rig.Vm.InputDropped);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
     [InlineData("stt.model")]
     [InlineData("stt.baseUrl")]
     public async Task A_locked_part_of_the_same_provider_brings_the_whole_server_of_the_it(string locked)
@@ -165,6 +182,21 @@ public sealed class SetupReloadEdgeTest
         Assert.Equal((Firm, false), (rig.Vm.ServerUrl, rig.Vm.InputDropped));
     }
 
+    [AvaloniaTheory]
+    [InlineData(",\"model\":\"firma\"", "firma", true)]
+    [InlineData("", "neu-modell", false)] // ohne eigenes Modell der IT bleibt das getippte
+    public async Task A_model_typed_for_a_cleared_address_does_not_go_to_a_server_of_the_it_with_its_own(string model, string expected, bool dropped)
+    {
+        using var rig = new SetupReloadRig(Stored(Mine));
+        rig.GoTo(SetupStep.Recognition);
+        rig.Vm.ServerUrl = "";
+        rig.Vm.ServerModel = "neu-modell";
+
+        await rig.ProvisionAsync("{\"stt\":{\"baseUrl\":\"" + Firm + "\"" + model + "}}");
+
+        Assert.Equal((Firm, expected, dropped), (rig.Vm.ServerUrl, rig.Vm.ServerModel, rig.Vm.InputDropped));
+    }
+
     [AvaloniaFact]
     public async Task A_locked_own_mode_that_overrules_the_chosen_stage_is_reported()
     {
@@ -178,6 +210,10 @@ public sealed class SetupReloadEdgeTest
             """);
 
         Assert.True(rig.Vm.InputDropped);
+        rig.Vm.Next(); // gelesen; danach ändert die IT etwas ohne Bezug
+        await rig.QueueAsync("import", Unrelated);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(rig.Vm.InputDropped);
         Assert.Equal("mail", (await rig.FinishAsync()).Refine.CustomActive);
     }
 

@@ -41,6 +41,9 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     /// <summary>false = Key von IT festgelegt (Richtlinie): Ersetzen und Löschen ausgegraut, Prüfen bleibt.</summary>
     public bool Editable { get; init; } = true;
 
+    /// <summary>Vor dem Speichern eines eingegebenen Keys; der Einrichtungs-Assistent merkt sich, für welchen Server er war.</summary>
+    internal Func<string, Task>? Saving { get; set; }
+
     /// <summary>Richtlinie für „Verbindung testen“ (<see cref="PolicySettings.AllowsTarget"/>).</summary>
     public PolicySettings Policy { get; init; } = PolicySettings.None;
 
@@ -136,6 +139,10 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         var value = NewValue.Trim();
         NewValue = "";
         IsReplacing = false;
+        if (value.Length > 0 && Saving is { } saving)
+        {
+            await saving(value);
+        }
         if (value.Length > 0 && await StoreAsync(value))
         {
             // Fest-Ziel der Firma: gespeichert, aber unter Verwaltung nicht genutzt (W3-REST Befund 3, wie die CLI).

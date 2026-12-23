@@ -287,6 +287,7 @@ public sealed partial class SetupViewModel : ObservableObject
             Status = ServerError; // eigener Server ohne gültige Adresse: nichts speichern
             return;
         }
+        DropHiddenAddress();
         if (NeedsPromptEnabled(Settings))
         {
             Settings.PromptEnabled = true;
@@ -296,6 +297,11 @@ public sealed partial class SetupViewModel : ObservableObject
         if (settings.SaveStatus != Loc.Instance["Settings_Saved"])
         {
             Status = settings.SaveStatus; // z. B. Anbieter von IT nicht freigegeben: Assistent bleibt offen
+            return;
+        }
+        if (!await TakeBackKeyAfterSaveAsync(settings))
+        {
+            Status = Loc.Instance["Key_StoreError"];
             return;
         }
         // Auch bei gleichem Schalter schreiben, wenn der vorhandene Eintrag eine andere Datei startet (alter Dev-Build o. Ä.).

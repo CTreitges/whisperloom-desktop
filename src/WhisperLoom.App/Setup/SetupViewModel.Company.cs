@@ -80,6 +80,7 @@ public sealed partial class SetupViewModel
     private void Attach(SettingsViewModel settings)
     {
         settings.LiveReloaded += OnLiveReloaded;
+        settings.SttKey.Saving = key => RememberKeyAsync(settings, key);
         if (settings.Company is { } company)
         {
             company.Changed += OnManagementChanged;

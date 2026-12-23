@@ -3,7 +3,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.Services;
 using WhisperLoom.App.ViewModels;
+using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Contracts;
+using WhisperLoom.Core.Contracts.Settings;
 
 namespace WhisperLoom.App.Setup;
 
@@ -47,10 +49,12 @@ public sealed partial class SetupViewModel
         CommitInput?.Invoke();
         var old = Settings;
         KeepUiLanguage(old); // vor dem Neuaufbau: die Auswahllisten nehmen ihre Texte beim Anlegen
-        var fresh = old.ReopenWithEdits(stagePreset: _stageDefaultOpen && old.Stage.Value == _stageDefaultSet, out var dropped);
+        var fresh = old.ReopenWithEdits(stagePreset: _stageDefaultOpen && old.Stage.Value == _stageDefaultSet,
+            start => ShowsAddress(start, new LockMap(old.LivePolicy)), out var dropped);
         fresh.Local.TakeModelRows(old.Local); // ein laufender Download bleibt sichtbar und anhaltbar
         dropped |= !KeepServerInput(old, fresh) || (_unfinishedServerUrl && fresh.SttBaseUrl != old.SttBaseUrl) || InputDropped;
         Use(fresh);
+        dropped |= _unfinishedServerUrl && !(ShowServer && Steps.Contains(SetupStep.Recognition)); // verschwindet samt dem Feld
         old.SttKey.DropInput(); // erst jetzt: vorher hinge das Key-Feld noch daran und verlöre Fokus und Textmarke
         // Vorwahl der Stufe nur, solange die IT keine gesetzt hat (R-19).
         _stageDefaultOpen &= DictationController.StageOf(fresh.Current.Refine) == RefineMode.Off;
@@ -71,6 +75,14 @@ public sealed partial class SetupViewModel
     }
 
     /// <summary>
+    /// Zeigt der Assistent mit diesem Stand das Adressfeld (Schritt Erkennung, online, eigener Server)? Nur dort kann der Nutzer
+    /// eine abgelehnte Adresse ändern.
+    /// </summary>
+    private static bool ShowsAddress(WhisperLoomSettings s, LockMap editable) =>
+        s.Engine != "offline" && ProviderCatalog.Find(s.Stt.ProviderId)?.NeedsUrl == true
+        && VisibleSteps(editable, "online").Contains(SetupStep.Recognition);
+
+    /// <summary>
     /// Das <c>reload</c> der App hat die gespeicherte Oberflächensprache gesetzt. Hat der Nutzer im Assistenten eine gewählt und
     /// ist sie nicht gesperrt, gilt sie weiter; Überspringen führt zur gespeicherten zurück.
     /// </summary>
@@ -84,14 +96,15 @@ public sealed partial class SetupViewModel
     /// <summary>Neue Arbeitskopie anhängen und die Schritte nach ihrer Richtlinie neu bilden.</summary>
     private void Use(SettingsViewModel fresh)
     {
-        var addressChanged = fresh.SttBaseUrl != Settings.SttBaseUrl;
-        Detach(Settings);
+        var old = Settings;
+        var addressChanged = fresh.SttBaseUrl != old.SttBaseUrl;
+        Detach(old);
         Settings = fresh;
         Managed = ManagedFor(fresh);
         Attach(fresh);
         Hotkey.Clear();
         _uiLanguageBefore = SettingsStore.Desktop(fresh.Current).UiLanguage;
-        _ = fresh.LoadKeysAsync();
+        _ = LoadKeysAsync(old, fresh);
         Steps = BuildSteps();
         if (addressChanged)
         {

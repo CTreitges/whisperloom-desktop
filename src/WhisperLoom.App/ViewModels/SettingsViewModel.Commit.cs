@@ -247,10 +247,12 @@ public sealed partial class SettingsViewModel
         {
             Errors.Set(path, null);
         }
-        _policyErrorPaths = [.. errors.Select(e => e.Split(':')[0].Trim()).Distinct()];
+        _policyErrorPaths = [.. errors.Select(PathOf).Distinct()];
         foreach (var path in _policyErrorPaths)
         {
             Errors.Set(path, Loc.Instance["Validation_Policy"]);
         }
     }
+
+    private static string PathOf(string error) => error.Split(':')[0].Trim();
 }

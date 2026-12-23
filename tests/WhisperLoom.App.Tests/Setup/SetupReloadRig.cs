@@ -3,6 +3,7 @@ using WhisperLoom.App.Cli;
 using WhisperLoom.App.Services;
 using WhisperLoom.App.Setup;
 using WhisperLoom.App.ViewModels;
+using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
 using WhisperLoom.Core.Testing;
 
@@ -17,14 +18,15 @@ internal sealed class SetupReloadRig : IDisposable
     private readonly StringWriter _out = new();
     private readonly StringWriter _err = new();
 
-    public SetupReloadRig(WhisperLoomSettings? before = null)
+    /// <param name="store">Key-Ablage des Assistenten vor <see cref="Secrets"/> (langsam, nicht erreichbar); null = direkt.</param>
+    public SetupReloadRig(WhisperLoomSettings? before = null, Func<MemorySecretStore, ISecretStore>? store = null)
     {
         Directory.CreateDirectory(Data);
         Store = new SettingsStore(Data);
         Store.Save(before ?? new WhisperLoomSettings());
         Host = new AppHost(new AppOptions(Data), Secrets, _ => new FakeDictationPipeline(), new FakeRecorder(), new CaptureSink());
-        Vm = new SetupViewModel(new SettingsViewModel(Host.Controller, Secrets, new FakeAccessChecker(), ["USB-Mikrofon"]), new SetupState(Data),
-            new FakeAutostart(), null, null, true, "whisperloom toggle");
+        Vm = new SetupViewModel(new SettingsViewModel(Host.Controller, store?.Invoke(Secrets) ?? Secrets, new FakeAccessChecker(), ["USB-Mikrofon"]),
+            new SetupState(Data), new FakeAutostart(), null, null, true, "whisperloom toggle");
         Vm.CloseRequested += () => Closed++;
     }
 
