@@ -15,15 +15,15 @@ namespace WhisperLoom.App.ViewModels;
 public sealed record ChangeRow(string Path, string Old, string New, bool Locked)
 {
     /// <summary>
-    /// Eine Zeile Anzeige; Feldnamen und Werte stammen aus der fremden Datei. Was sich unterscheidet, sieht verschieden aus,
-    /// auch wenn es nur Leerraum ist.
+    /// Eine Zeile Anzeige; Feldnamen und Werte stammen aus der fremden Datei. Ein Unterschied nur in Leerraum oder unsichtbaren
+    /// Zeichen bleibt erkennbar.
     /// </summary>
     public string Text => VisibleText.OneLine($"{ShownPath}: {ShowSpaces(Old)} → {ShowSpaces(New)}")
         + (Locked ? "  (" + Loc.Instance["Policy_ByIt"] + ")" : "");
 
-    /// <summary>Feldname, wie er ist; mit auffälligem Leerraum, verborgenen Zeichen oder Anführungszeichen als JSON-Text (wie die Werte).</summary>
-    private string ShownPath => Path.Contains('"') || VisibleText.OneLine(Path) != Path
-        ? $"\"{ShowSpaces(JavaScriptEncoder.Default.Encode(Path))}\"" : Path;
+    /// <summary>Die Feldnamen der App sind sichtbares ASCII ohne Leerzeichen; jeder andere steht als JSON-Text da (wie die Werte).</summary>
+    private string ShownPath => Path.All(c => c is > ' ' and <= '~' and not '"')
+        ? Path : $"\"{ShowSpaces(JavaScriptEncoder.Default.Encode(Path))}\"";
 
     /// <summary>Mehrere Leerzeichen am Stück als <c>\u0020</c>; anderen Leerraum schreibt JSON-Text schon so.</summary>
     private static string ShowSpaces(string json) => json.Replace("  ", @"\u0020\u0020", StringComparison.Ordinal);

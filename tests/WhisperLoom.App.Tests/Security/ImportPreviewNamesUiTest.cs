@@ -109,14 +109,16 @@ public sealed class ImportPreviewNamesUiTest
         Assert.All(values, v => Assert.DoesNotContain("  ", v, StringComparison.Ordinal)); // Leerraum am Stück schöbe Text weiter
     }
 
-    /// <summary>Ein fremdes Feld, das nur im Leerraum abweicht, sieht nicht aus wie das echte.</summary>
+    /// <summary>Ein fremdes Feld, das nur im Leerraum oder in kaum sichtbaren Zeichen abweicht, sieht nicht aus wie das echte.</summary>
     [AvaloniaTheory]
     [InlineData(" language")]
     [InlineData("language ")]
     [InlineData("\u3164language")] // Hangul-Füllzeichen
     [InlineData("\u2800language")] // leeres Braille-Muster
     [InlineData("lang\u200buage")] // ohne Breite
-    public async Task A_field_name_that_differs_only_in_blank_characters_looks_different_in_the_list(string name)
+    [InlineData("language\ufe0f")] // Variantenauswahl, unsichtbar
+    [InlineData("l\u0430nguage")] // kyrillisches a
+    public async Task A_field_name_that_only_looks_like_a_real_one_is_shown_differently_in_the_list(string name)
     {
         using var f = new ControllerFixture(new WhisperLoomSettings { Language = "de" });
         var sync = await Preview(f, JsonSerializer.Serialize(new Dictionary<string, object> { ["language"] = "en", [name] = "fr" }));

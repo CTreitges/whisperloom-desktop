@@ -38,8 +38,8 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
   verborgene Zeichen fallen weg, Leerraum am Stück wird ein Leerzeichen, jede Meldung der App beginnt mit „•“. Namen von Modi und Profilen sind dort auf 64 Zeichen
   gekürzt, die erste Zeile einer Anweisung auf 200. In der Liste der Änderungen steht ein langer Name ganz, wenn er sich erst
   hinter der Kürzung vom alten unterscheidet. Mehrere Leerzeichen am Stück stehen in der Liste als `\u0020`, ein Feldname mit
-  auffälligem Leerraum, verborgenen Zeichen oder Anführungszeichen als JSON-Text: Was sich unterscheidet, sieht dort
-  verschieden aus. Gespeichert wird der Name unverändert.
+  Leerzeichen, Anführungszeichen oder Zeichen außerhalb von ASCII als JSON-Text. So sieht kein fremdes Feld aus wie ein
+  echtes. Gespeichert wird der Name unverändert.
 - **Fremde Dateien lenken keinen Key um.** Ändert ein Import `*.baseUrl`, `*.providerId` oder einen manuellen Proxy
   (`desktop.proxyMode`/`proxyUrl`) so, dass ein gespeicherter Key an ein neues Ziel ginge (anderer Host, auch über
   einen Fallback oder die Textverbesserung, die den Key erben; abgeschaltete Fallbacks zählen mit), zeigt die Vorschau

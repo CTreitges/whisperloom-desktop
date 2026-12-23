@@ -85,7 +85,7 @@ public sealed partial class ImportPreviewAgainTest
         ModesUiKit.Click(window, apply);
 
         var changed = Named<HintRow>(window, "SyncChanged");
-        Assert.True(changed.IsEffectivelyVisible);
+        Assert.True(changed.IsEffectivelyVisible && changed.Bounds.Height > 0);
         Assert.Equal(HintKind.Warning, changed.Kind);
         Assert.StartsWith(hint, changed.ShownText, StringComparison.Ordinal);
         Assert.Contains(warning, Named<HintRow>(window, "SyncStatus").Text, StringComparison.Ordinal);
@@ -131,7 +131,7 @@ public sealed partial class ImportPreviewAgainTest
         foreach (var row in new[] { Named<HintRow>(window, "SyncChanged"), status })
         {
             var top = row.TranslatePoint(default, scroll)!.Value.Y;
-            Assert.True(top >= 0 && top + row.Bounds.Height <= scroll.Viewport.Height, $"{row.Name}: {top:0} bis {top + row.Bounds.Height:0} von {scroll.Viewport.Height:0}");
+            Assert.True(row.Bounds.Height > 0 && top >= 0 && top + row.Bounds.Height <= scroll.Viewport.Height, $"{row.Name}: {top:0} bis {top + row.Bounds.Height:0} von {scroll.Viewport.Height:0}");
         }
         HelpButtonTest.Snap(window, $"WL-VORSCHAU-3-{width}.png");
         window.Close();
