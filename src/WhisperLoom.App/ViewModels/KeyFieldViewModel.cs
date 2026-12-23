@@ -41,13 +41,13 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     /// <summary>false = Key von IT festgelegt (Richtlinie): Ersetzen und Löschen ausgegraut, Prüfen bleibt.</summary>
     public bool Editable { get; init; } = true;
 
-    /// <summary>Vor dem Speichern eines eingegebenen Keys; der Einrichtungs-Assistent merkt sich, für welchen Server er war.</summary>
-    internal Func<string, Task>? Saving { get; set; }
-
     /// <summary>Richtlinie für „Verbindung testen“ (<see cref="PolicySettings.AllowsTarget"/>).</summary>
     public PolicySettings Policy { get; init; } = PolicySettings.None;
 
     public bool CanDelete => IsSet && Editable;
+
+    /// <summary>Vor dem Speichern eines eingegebenen Keys; der Einrichtungs-Assistent merkt sich, für welchen Server er war.</summary>
+    internal Func<string, Task>? Saving { get; set; }
 
     /// <summary>„Ersetzen …“ nur, wenn ein Key da ist (sonst ist „Key eingeben …“ die Hauptaktion).</summary>
     public bool CanReplace => IsSet && Editable;
