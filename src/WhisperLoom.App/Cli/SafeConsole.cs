@@ -13,11 +13,26 @@ internal static class SafeConsole
 {
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
-    /// <summary>Gleich zu Beginn aufrufen; geöffnet wird erst beim ersten Schreiben (nach <c>AttachConsole</c>).</summary>
+    /// <summary>In <c>Main</c> vor der ersten Ausgabe und vor <c>AttachConsole</c> aufrufen.</summary>
     public static void Install()
     {
-        Console.SetOut(new SafeConsoleWriter(() => Open(Console.OpenStandardOutput(), Console.IsOutputRedirected)));
-        Console.SetError(new SafeConsoleWriter(() => Open(Console.OpenStandardError(), Console.IsErrorRedirected)));
+        Console.SetOut(Writer(Console.OpenStandardOutput, () => Console.IsOutputRedirected));
+        Console.SetError(Writer(Console.OpenStandardError, () => Console.IsErrorRedirected));
+    }
+
+    /// <summary>
+    /// Einen vorhandenen Strom sofort öffnen: <c>AttachConsole</c> ersetzt auch umgeleitete Handles (<c>2&gt; datei</c>).
+    /// Ohne Handle (WinExe an einer Konsole, bis sie sich anhängt) erst beim ersten Schreiben.
+    /// </summary>
+    private static SafeConsoleWriter Writer(Func<Stream> open, Func<bool> redirected)
+    {
+        var stream = open();
+        if (stream == Stream.Null)
+        {
+            return new(() => Open(open(), redirected()));
+        }
+        var writer = Open(stream, redirected());
+        return new(() => writer);
     }
 
     private static StreamWriter Open(Stream stream, bool redirected)

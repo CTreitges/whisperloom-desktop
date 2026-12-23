@@ -17,7 +17,7 @@ internal sealed class SafeConsoleWriter(Func<TextWriter> open) : TextWriter
 
     public override Encoding Encoding => Inner.Encoding;
 
-    // Alle übrigen Write- und WriteLine-Überladungen von TextWriter laufen über diese fünf.
+    // Alle übrigen Write- und WriteLine-Überladungen von TextWriter laufen über diese sechs.
     public override void Write(char value) => Inner.Write(Clean(value.ToString(), Encoding));
 
     public override void Write(string? value) => Inner.Write(Clean(value, Encoding));
@@ -25,6 +25,8 @@ internal sealed class SafeConsoleWriter(Func<TextWriter> open) : TextWriter
     public override void Write(char[] buffer, int index, int count) => Inner.Write(Clean(new string(buffer, index, count), Encoding));
 
     public override void WriteLine() => Inner.WriteLine();
+
+    public override Task WriteLineAsync() => Inner.WriteLineAsync();
 
     public override void WriteLine(string? value) => Inner.WriteLine(Clean(value, Encoding));
 

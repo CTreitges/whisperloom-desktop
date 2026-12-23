@@ -179,6 +179,45 @@ public sealed class CliSafeOutputTest : IDisposable
     }
 
     [Fact]
+    public async Task Async_write_methods_are_filtered_and_end_the_line()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var writer = SafeConsole.Writer(_out, CodePage(850));
+        await writer.WriteAsync("a←");
+        await writer.WriteLineAsync();
+        await writer.WriteLineAsync("b•");
+        await writer.WriteLineAsync("c←".AsMemory(), ct);
+        await writer.WriteAsync("d•".ToCharArray());
+        await writer.WriteLineAsync('←');
+
+        Assert.Equal(["a?", "b?", "c?", "d??"], Lines(_out, CodePage(850)));
+    }
+
+    /// <summary>
+    /// Die ganze Befehlszeile an einer echten Konsole mit Codepage 850 (Pseudokonsole, kein Fenster): Ohne Filter wertet die
+    /// Konsole „←[8m“ als Escape-Folge aus und verbirgt den Text danach. Gestartet wird die DLL über <c>dotnet</c>, damit der
+    /// Prozess die Konsole von Anfang an hat.
+    /// </summary>
+    [Fact]
+    public async Task Program_writes_no_escape_sequence_to_a_real_console_with_code_page_850()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Codepages und Pseudokonsole gibt es nur unter Windows");
+        var dll = Path.Combine(AppContext.BaseDirectory, "WhisperLoom.dll");
+
+        await using var server = new IpcServer(new InstanceEndpoint(_dir), (_, _) => Task.FromResult(new IpcResponse(true, "Größe" + Evil + "ENDE")));
+        server.Start();
+
+        var screen = await PseudoConsole.RunAsync(
+            $"cmd.exe /d /s /c \"chcp 850 & dotnet \"{dll}\" pause --data-dir \"{_dir}\" & dotnet \"{dll}\" --Büß{Evil}ENDE\"",
+            TestContext.Current.CancellationToken);
+
+        Assert.Contains("850", screen, StringComparison.Ordinal);
+        Assert.Contains("Größe?[8m?ENDE", screen, StringComparison.Ordinal); // stdout
+        Assert.Contains("Unbekannter Schalter: --Büß?[8m?ENDE", screen, StringComparison.Ordinal); // stderr
+        Assert.DoesNotContain("\u001b[8m", screen, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Program_filters_foreign_text_and_stays_utf8_when_redirected()
     {
         var (code, stdout, stderr) = await CliEncodingTest.RunAsync("--Büß←•\u001b[31m\u202e\u2028x\nok");

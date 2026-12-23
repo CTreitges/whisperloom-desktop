@@ -3,9 +3,10 @@ using System.Text.RegularExpressions;
 namespace WhisperLoom.App.Tests.Security;
 
 /// <summary>
-/// WL-CLISAFE, Wächter: Jeder Weg auf stdout und stderr geht durch <c>SafeConsoleWriter</c>. <c>Program.Main</c> setzt ihn vor
+/// WL-CLISAFE, Wächter: Jeder Weg des eigenen Prozesses auf stdout und stderr geht durch <c>SafeConsoleWriter</c>. <c>Program.Main</c> setzt ihn vor
 /// der ersten Ausgabe, danach schreibt jedes <c>Console.Out</c>, <c>Console.Error</c> und <c>Console.WriteLine</c> über ihn.
 /// Daran vorbei führt nur ein eigener Stream oder ein anderer Schreiber — den darf allein <c>SafeConsole</c> anlegen.
+/// Nicht erfasst sind Begleitprozesse, die stdout oder stderr erben (Linux: <c>secret-tool</c>, Wächter-Skript).
 /// </summary>
 public sealed partial class CliOutputGuardTest
 {
