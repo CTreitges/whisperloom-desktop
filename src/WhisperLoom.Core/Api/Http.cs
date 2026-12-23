@@ -72,6 +72,7 @@ public static class Http
     /// <summary>
     /// Der gemeinsame Handler. Weiterleitungen folgt <see cref="SendAsync"/> selbst (nur GET, Key nur zum selben Host).
     /// </summary>
+    /// <exception cref="UriFormatException">Eigener Proxy mit einer Adresse, die <see cref="ProxyAddress.IsUsable"/> ablehnt.</exception>
     // Doku: https://learn.microsoft.com/dotnet/api/system.net.http.socketshttphandler.connectcallback (abgerufen 2026-10-30)
     public static HttpMessageHandler CreateHandler(HttpProxyOptions? proxy = null)
     {
@@ -87,16 +88,13 @@ public static class Http
         {
             // Die Windows-Anmeldung (NTLM/Kerberos) nie an eine eingetragene Adresse: sie kann aus einer fremden
             // Einstellungsdatei stammen (Security-Review R2). Name/Passwort nur, wenn ausdrücklich gesetzt.
-            var manual = new WebProxy(proxy.Address)
+            // Die Adresse kommt schon ohne Nutzer und Passwort: Der Handler sendet beides nicht, nennt es aber in seiner Meldung
+            // zu HTTP 407. Sie darf nicht null sein, sonst ginge jeder Aufruf still am Proxy vorbei.
+            var address = ProxyAddress.Target(proxy.Address) ?? throw new UriFormatException("Proxy-Adresse nicht nutzbar");
+            handler.Proxy = new WebProxy(address)
             {
                 Credentials = proxy.UserName.Length > 0 ? new NetworkCredential(proxy.UserName, proxy.Password) : null,
             };
-            if (manual.Address is { UserInfo.Length: > 0 } address)
-            {
-                // Nutzer und Passwort in der Adresse sendet der Handler nicht, nennt sie aber in seiner Meldung zu HTTP 407.
-                manual.Address = new UriBuilder(address) { UserName = "", Password = "" }.Uri;
-            }
-            handler.Proxy = manual;
         }
         else if (proxy.Mode == ProxyMode.System)
         {

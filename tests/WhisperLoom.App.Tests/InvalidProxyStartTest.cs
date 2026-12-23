@@ -51,8 +51,11 @@ public sealed class InvalidProxyStartTest : IDisposable
         }
     }
 
+    /// <summary>Die letzten zwei gelten als nutzbar; mit Zugangsdaten warf der Handler daran beim Start (FIX-PROXYSTART D1).</summary>
     [AvaloniaTheory]
     [MemberData(nameof(Broken))]
+    [InlineData("http://x@\u202E.a:3128")]
+    [InlineData("http://nutzer:geheim@proxy.\u200E.firma.example:3128")]
     public async Task Die_App_startet_mit_kaputter_Adresse(string url)
     {
         var host = await Start("manual", url);

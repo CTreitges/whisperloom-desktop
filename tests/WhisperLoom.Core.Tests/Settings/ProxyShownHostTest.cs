@@ -32,6 +32,7 @@ public class ProxyShownHostTest
         "http://[::1]:3128",
         "http://[fe80::1%25eth0]:3128",
         "http://nutzer:geheim@[fe80::1%25eth0]:3128",
+        "http://nutzer:geheim@[fe80::1%5]:3128",
         "http://m\u00FCller.example:3128",
         "http://@proxy.firma.example:3128",
         "http://proxy.firma.example:3128",
@@ -103,19 +104,22 @@ public class ProxyShownHostTest
 
     private static SettingsChange Url(ImportPreview preview) => Assert.Single(preview.Changes, c => c.Path == "desktop.proxyUrl");
 
+    /// <summary>Host und Port; bei IPv6 nennt nur <see cref="Uri.IdnHost"/> auch die Zone (FIX-PROXYSTART D2).</summary>
+    private static string Server(Uri uri) => $"{uri.Authority} ({uri.IdnHost})";
+
     /// <summary>Host und Port, die ein Leser der Zeile entnimmt: die gezeigte Adresse, so gelesen wie die App sie liest; null = keiner.</summary>
     private static string? ShownHost(string? shown)
     {
         var text = JsonSerializer.Deserialize<string>(shown!)!;
         text = text.Contains("://", StringComparison.Ordinal) ? text : "http://" + text;
-        return text.EndsWith("***", StringComparison.Ordinal) ? null : ProxyAddress.Target(text)?.Authority ?? $"unlesbar: {text}";
+        return text.EndsWith("***", StringComparison.Ordinal) ? null : ProxyAddress.Target(text) is { } read ? Server(read) : $"unlesbar: {text}";
     }
 
-    /// <summary>Host und Port des Proxys im Handler, unabhängig von <see cref="ProxyAddress"/>.</summary>
+    /// <summary>Host und Port des Proxys im Handler.</summary>
     private static string HandlerHost(string url)
     {
         using var handler = (SocketsHttpHandler)Http.CreateHandler(new HttpProxyOptions(ProxyMode.Manual, url));
-        return Assert.IsType<WebProxy>(handler.Proxy).Address!.Authority;
+        return Server(Assert.IsType<WebProxy>(handler.Proxy).Address!);
     }
 
     [Theory]
@@ -130,7 +134,7 @@ public class ProxyShownHostTest
         var neu = Url(SyncFixtures.Import(FileWith(url), With(Other)));
         var old = Url(SyncFixtures.Import(FileWith(Other), With(url)));
 
-        var used = ProxyAddress.Target(url)?.Authority;
+        var used = ProxyAddress.Target(url) is { } target ? Server(target) : null;
         Assert.Equal((used, used), (ShownHost(neu.New), ShownHost(old.Old)));
     }
 

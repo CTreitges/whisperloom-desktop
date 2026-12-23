@@ -26,8 +26,9 @@ public static partial class ProxyAddress
     public static bool IsUsable(string? address) => Target(address) is not null;
 
     /// <summary>
-    /// Adresse, die der Handler anspricht: Aus <c>proxy.firma.local:3128</c> macht <see cref="WebProxy"/>
-    /// <c>http://proxy.firma.local:3128</c>. null = nicht nutzbar. Dazu gehört ein <c>@</c> hinter dem Host: In
+    /// Adresse, die der Handler anspricht, ohne Nutzer und Passwort: Aus <c>proxy.firma.local:3128</c> macht <see cref="WebProxy"/>
+    /// <c>http://proxy.firma.local:3128</c>. Handler, Vorschau und Key-Ziele nehmen alle diesen Wert, deshalb wirft der Handler an
+    /// einer angenommenen Adresse nie (FIX-PROXYSTART). null = nicht nutzbar. Dazu gehört ein <c>@</c> hinter dem Host: In
     /// <c>http://nutzer:1234/geheim@proxy:3128</c> liest .NET <c>nutzer</c> als Host, in <c>http://fremd/@proxy.firma:3128</c>
     /// hält ein Leser den falschen Teil dafür (FIX-PROXYCRED B1, B7). Hat der Name keine DNS-Form
     /// (<c>fremd\uFF0Fproxy.firma</c>), wirft <see cref="Uri.IdnHost"/>; damit scheiterte sonst erst jeder Aufruf.
@@ -40,7 +41,11 @@ public static partial class ProxyAddress
         }
         try
         {
-            return new WebProxy(address).Address is { IdnHost.Length: > 0 } uri && Schemes.Contains(uri.Scheme) && !HasAtBehindCredentials(address, uri) ? uri : null;
+            if (HasAtBehindCredentials(address, new WebProxy(address).Address!))
+            {
+                return null;
+            }
+            return new WebProxy(CutCredentials(address)).Address is { IdnHost.Length: > 0 } uri && Schemes.Contains(uri.Scheme) ? uri : null;
         }
         catch (UriFormatException)
         {
@@ -72,21 +77,50 @@ public static partial class ProxyAddress
     }
 
     /// <summary>
-    /// Adresse für Meldungen und Änderungslisten: Nutzer und Passwort werden zu <c>***</c>. In einer nutzbaren Adresse
-    /// (<see cref="Target"/>) trennt das letzte <c>@</c> die Zugangsdaten vom Host. In jeder anderen ist offen, was davon Host und
-    /// was Passwort ist, auch ohne <c>@</c> (<c>http://nutzer:geheim%40proxy:3128</c>): Dann bleibt nur <c>***</c>.
+    /// Die Adresse ohne das, was vor dem einzigen <c>@</c> steht (<see cref="HasAtBehindCredentials"/>). Aus dem Text geschnitten,
+    /// denn <see cref="UriBuilder"/> verliert die Zone einer IPv6-Adresse und wirft bei <c>http://x@\u202E.a:3128</c>: .NET entfernt
+    /// das Richtungszeichen, und <c>.a</c> liest er nicht mehr.
+    /// </summary>
+    private static string CutCredentials(string address)
+    {
+        var at = address.IndexOf('@', StringComparison.Ordinal);
+        var scheme = address.IndexOf("://", StringComparison.Ordinal);
+        var start = scheme >= 0 && scheme < at ? scheme + 3 : 0;
+        return at < 0 ? address : address.Remove(start, at + 1 - start);
+    }
+
+    /// <summary>
+    /// Adresse für Meldungen und Änderungslisten: Nutzer und Passwort werden zu <c>***</c>. Host und Port kommen aus
+    /// <see cref="Target"/>, nicht aus dem Text. Dahinter steht höchstens <c>/…</c>, denn der Rest kann ein Passwort sein
+    /// (<c>http://nutzer:1234/geheim%40proxy:3128</c>) oder wie der Proxy aussehen (<c>http://[2001:db8::1]proxy:3128</c>). In einer
+    /// nicht nutzbaren Adresse ist offen, was davon Host und was Passwort ist: Dann bleibt nur <c>***</c>.
     /// </summary>
     public static string WithoutCredentials(string address)
     {
-        var usable = IsUsable(address);
-        var at = address.LastIndexOf('@');
-        if (address.Length == 0 || (usable && at < 0))
+        if (address.Length == 0)
         {
             return address;
         }
         // Nur ein bekanntes Schema bleibt stehen: In „nutzer://geheim@proxy“ ist der Teil davor der Nutzer.
-        var scheme = Schemes.FirstOrDefault(s => address.StartsWith(s + "://", StringComparison.OrdinalIgnoreCase)) is { } known ? known.Length + 3 : 0;
-        return $"{address[..scheme]}***{(usable ? address[at..] : "")}";
+        var text = address.Trim();
+        var scheme = Schemes.FirstOrDefault(s => text.StartsWith(s + "://", StringComparison.OrdinalIgnoreCase)) is { } known ? text[..(known.Length + 3)] : "";
+        if (Target(address) is not { } uri)
+        {
+            return scheme + "***";
+        }
+        var rest = uri.PathAndQuery + uri.Fragment is not ("" or "/") ? "/…" : text.EndsWith('/') ? "/" : "";
+        return $"{scheme}{(text.Contains('@', StringComparison.Ordinal) ? "***@" : "")}{HostAndPort(uri, text)}{rest}";
+    }
+
+    /// <summary>
+    /// Wie <see cref="Uri.Authority"/>, dazu die Zone einer IPv6-Adresse und der Standard-Port, wenn er in <paramref name="text"/>
+    /// steht (<c>http://proxy.firma:80</c>). SOCKS ohne Port hat den Wert -1.
+    /// </summary>
+    private static string HostAndPort(Uri uri, string text)
+    {
+        var host = uri.HostNameType == UriHostNameType.IPv6 ? $"[{uri.IdnHost}]" : uri.Host;
+        var port = $":{uri.Port}";
+        return uri.Port >= 0 && (!uri.IsDefaultPort || text.Contains(port, StringComparison.Ordinal)) ? host + port : host;
     }
 
     /// <summary>

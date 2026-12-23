@@ -59,6 +59,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   invalid now; the import preview showed `proxy` while the app used `other`. If one is already stored, the system proxy
   applies, with a notice. If the proxy from `HTTPS_PROXY` answers 407, its user name and password no longer appear in the
   message, the history or the output of `update`; existing history entries are not changed.
+- **Start with every accepted proxy address** (FIX-PROXYSTART): an address with user name, password and an invisible direction
+  mark in the host name passed the check but kept the app from starting. With credentials in the address, the zone of an IPv6
+  address (`[fe80::1%5]`) is no longer lost. Import previews show the host and port in use and only `/…` for anything behind
+  them, because part of a password can end up there.
 
 ## [1.0.0] – 2026-11-02
 
