@@ -100,17 +100,28 @@ public class ProxyAddressImportTest
         Assert.Equal(Before, Desktop(repaired.Settings!, "proxyUrl"));
     }
 
-    /// <summary>Hat der Nutzer die Vorgabe geändert, überspringt das Zusammenführen sie; „Zurücksetzen“ setzte sie später.</summary>
-    [Fact]
-    public void Ungueltige_Vorgabe_kommt_auch_hinter_einer_Nutzer_Aenderung_nicht_in_die_Richtlinie()
+    /// <summary>
+    /// Hat der Nutzer die Vorgabe geändert, gilt seine Adresse weiter: Die ungültige Vorgabe ist dann nur eine Warnung, die
+    /// übrigen Werte und Sperren der Datei kommen an, und seine Änderung bleibt als solche gemerkt.
+    /// </summary>
+    [Theory]
+    [InlineData("C:\\x")]
+    [InlineData("proxy.example:3128")]
+    public void Ungueltige_Vorgabe_hinter_einer_Nutzer_Aenderung_ist_nur_eine_Warnung(string url)
     {
         var current = Current();
         current.Management.Overrides = ["desktop.proxyUrl"];
 
-        var plan = Provision("""{"schemaVersion":1,"desktop":{"proxyUrl":"C:\\x"},"policy":{"levels":{"desktop.proxyUrl":"default"}}}""", current);
+        var plan = Provision($$$"""
+            {"schemaVersion":1,"language":"en","desktop":{"proxyUrl":{{{Json(url)}}} },
+             "policy":{"levels":{"desktop.proxyUrl":"default","language":"fixed"} }}
+            """, current);
 
-        Assert.False(plan.CanApply);
-        Assert.StartsWith("desktop.proxyUrl:", Assert.Single(plan.Errors), StringComparison.Ordinal);
+        Assert.True(plan.CanApply, string.Join("; ", plan.Errors));
+        Assert.StartsWith("desktop.proxyUrl:", Assert.Single(plan.Warnings), StringComparison.Ordinal);
+        Assert.Equal(("en", Before), (plan.Settings!.Language, Desktop(plan.Settings, "proxyUrl")));
+        Assert.True(plan.Policy.IsLocked("language"));
+        Assert.Equal(["desktop.proxyUrl"], plan.Settings.Management.Overrides);
     }
 
     [Fact]

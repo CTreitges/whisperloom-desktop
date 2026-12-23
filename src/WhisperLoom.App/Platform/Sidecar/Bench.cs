@@ -34,7 +34,9 @@ internal static class Bench
         local.Backend = backend;
         LocalSettings.Set(settings, local);
 
-        using var download = LocalParts.DownloadClient(SettingsStore.Desktop(settings));
+        var desktop = SettingsStore.Desktop(settings);
+        HttpClients.LogFallback(new AppLog(options.DataDir), desktop);
+        using var download = LocalParts.DownloadClient(desktop);
         await using var stt = new LocalStt(LocalDir(options), () => settings, download);
         var lastPercent = -10L;
         DownloadProgress progress = (bytes, total, _) =>

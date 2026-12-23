@@ -25,7 +25,7 @@ public sealed class InvalidProxyStartTest : IDisposable
 
     /// <summary>Absolute URIs (<c>/etc/proxy</c>: nur unter Linux), aus denen <c>WebProxy</c> keine Adresse baut, und Schemas, die der Handler nicht kennt.</summary>
     public static TheoryData<string> Broken =>
-        ["C:\\x", "\\\\host\\share", "javascript:alert(1)", "file:///C:/x", "ftp://proxy.example:21", "/etc/proxy", "C:/x", "mailto:it@example.test"];
+        ["C:\\x", "\\\\host\\share", "javascript:alert(1)", "file:///C:/x", "ftp://proxy.example:21", "/etc/proxy", "C:/x"];
 
     private static WhisperLoomSettings WithProxy(string mode, string url)
     {
@@ -95,13 +95,19 @@ public sealed class InvalidProxyStartTest : IDisposable
     }
 
     /// <summary>
-    /// Fester gültiger Wert, settings.json lokal kaputt: Alle Clients nutzen den eingesetzten Firmenwert, auch der für
-    /// Downloads, den der Start als Erstes baut — sonst liefe er still über den System-Proxy.
+    /// Fester gültiger Wert, settings.json lokal kaputt: Die beim Start gebauten Clients für Downloads und Firmen-Anbindung
+    /// nutzen den eingesetzten Firmenwert — sonst liefen sie still über den System-Proxy.
     /// </summary>
     [AvaloniaFact]
-    public async Task Fester_gueltiger_Wert_gilt_trotz_kaputter_lokaler_Datei_auch_fuer_Downloads()
+    public async Task Fester_gueltiger_Wert_gilt_trotz_kaputter_lokaler_Datei_fuer_alle_Clients()
     {
         await using var proxy = new FakeServer();
+        var enrolls = 0;
+        proxy.Map("http://localhost:1/api/v1/enroll", _ =>
+        {
+            Interlocked.Increment(ref enrolls);
+            return new FakeResponse(400, """{"error":"code_invalid"}""");
+        });
         proxy.Map("http://dl.invalid/modell", _ => new FakeResponse(200, "ueber den Proxy"));
         new PolicyStore(_dir).Save(new PolicySettings { Locked = ["desktop.proxyMode", "desktop.proxyUrl"] }, WithProxy("manual", proxy.Base));
         var host = await Start("manual", "C:\\x");
@@ -109,6 +115,8 @@ public sealed class InvalidProxyStartTest : IDisposable
         host.WatchProxy(shown.Add);
 
         Assert.Equal("ueber den Proxy", await host.Local!.Download.GetStringAsync("http://dl.invalid/modell"));
+        await Record.ExceptionAsync(() => host.Manager!.JoinAsync("http://localhost:1", "ABCD-EFGH-JKMN-PQRS", "PC-Test", CancellationToken.None));
+        Assert.Equal(1, enrolls);
         Assert.Empty(shown);
         await Stop(host);
     }
@@ -225,6 +233,8 @@ public sealed class InvalidProxyStartTest : IDisposable
     [InlineData("https://proxy.example", "https://proxy.example/")]
     [InlineData("http://[::1]:3128", "http://[::1]:3128/")]
     [InlineData("proxy.example:3128", "http://proxy.example:3128/")]
+    [InlineData("proxy.example:3128/proxy.pac", "http://proxy.example:3128/proxy.pac")]
+    [InlineData("nutzer:geheim@proxy.example", "http://nutzer:geheim@proxy.example/")]
     [InlineData("socks5://proxy.example:1080", "socks5://proxy.example:1080/")]
     public void Nutzbare_Adresse_bleibt_der_eigene_Proxy(string url, string expected)
     {

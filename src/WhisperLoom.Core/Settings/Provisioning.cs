@@ -96,14 +96,13 @@ public static class Provisioning
         }
 
         // Vorgaben fahren nicht über Änderungen des Nutzers (User-Override).
-        var preview = SyncImport.Merge(current, file, policy,
-            p => policy.StateOf(p) == ManagedState.Default && ManagedDefaults.IsOverridden(current, p), warnings);
+        bool UserKeeps(string p) => policy.StateOf(p) == ManagedState.Default && ManagedDefaults.IsOverridden(current, p);
+        var preview = SyncImport.Merge(current, file, policy, UserKeeps, warnings);
         errors.AddRange(preview.Errors);
-        // Am Wert der Datei, nicht am Ergebnis: Eine Vorgabe hinter einer Änderung des Nutzers überspringt das Zusammenführen,
-        // sie stünde aber in der Richtlinie und käme mit „Auf Firmenvorgabe zurücksetzen“.
         if (SyncValidator.ProxyUrlError(SyncImport.Tree(current), file.Settings) is { } proxyError)
         {
-            errors.Add(proxyError);
+            // Behält der Nutzer seine Adresse, wird die ungültige nicht übernommen: kein Grund, die ganze Datei abzulehnen.
+            (UserKeeps(SyncValidator.ProxyUrlPath) ? warnings : errors).Add(proxyError);
         }
         foreach (var path in policy.Locked.Where(p => !KnownPath(p)))
         {
