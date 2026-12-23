@@ -15,8 +15,17 @@ Proxy gilt, stellst du unter **Einstellungen → Netzwerk → Proxy** ein. Lokal
 | **Aus** | `"off"` | direkt, ohne Proxy |
 | **Manuell** | `"manual"` + `desktop.proxyUrl` | genau diese Adresse, z. B. `http://proxy.firma.local:3128` |
 
-Eine manuelle Adresse, die keine vollständige URL ist (ohne `http://`), gilt als **System**. Per IT-Datei lassen
-sich beide Felder setzen und sperren (`docs/provisioning.md`, Pfade `desktop.proxyMode`, `desktop.proxyUrl`).
+Eine manuelle Adresse ist leer oder beginnt mit `http://` bzw. `https://` und nennt einen Host. Einstellungsfenster,
+Import, Provisioning und Firmen-Server prüfen das gleich: Eine Datei bzw. Server-Konfiguration mit einer neuen ungültigen
+Adresse wird abgelehnt (`desktop.proxyUrl: …`), der bisherige Stand bleibt.
+
+Steht schon eine unbrauchbare Adresse in `settings.json` (z. B. `C:\x`), startet die App trotzdem: Es gilt **System**, ein
+Hinweis nennt den Fehler, und die Zeile „Proxy-Adresse“ in den Einstellungen zeigt ihn. Im Log steht
+`proxy mode=manual used=system reason=invalid` (ohne Adresse: `reason=empty`, kein Hinweis), nie die Adresse selbst.
+Schon gespeicherte Formen, die funktionieren (`proxy.firma.local:3128`, `socks5://…`), gelten weiter.
+
+Per IT-Datei lassen sich beide Felder setzen und sperren (`docs/provisioning.md`, Pfade `desktop.proxyMode`,
+`desktop.proxyUrl`).
 
 Der Download-Client (Modelle, whisper-server) liest den Proxy beim App-Start. Nach einer Änderung die App einmal
 beenden und neu starten; Erkennung und Text übernehmen ihn sofort.
@@ -95,6 +104,9 @@ Auswahl in der App passend einschränken.
 
 - **Settings → Network → Proxy**: *System* (default), *Off*, or *Manual* (`http://host:port`). Local services
   (whisper-server, Ollama) never use a proxy. Restart the app after changing the proxy so model downloads pick it up.
+- A manual address must be empty or an `http://`/`https://` URL with a host. Imports, provisioning files and company
+  configurations with a new invalid address are rejected, the previous state stays. If an unusable address is already
+  stored, the app starts with the system proxy, shows a notice and logs `proxy … reason=invalid` without the address.
 - **Windows, System mode**: environment variables first, otherwise the user's proxy settings, including PAC scripts and
   automatic detection (WPAD). Proxy authentication via **NTLM/Kerberos uses the signed-in Windows account** — no
   password is stored. Basic auth only through `HTTPS_PROXY=http://user:pass@host:port` (plain text, ask your IT).

@@ -208,8 +208,10 @@ public static class SyncImport
             .. DropMissingActive(merged, current, ImportCustomModes.BringsActive(file.Settings), warnings)];
         var errors = new List<string>(SyncValidator.Validate(merged));
         errors.AddRange(policy.Violations(merged));
+        var mergedTree = Tree(merged);
+        SyncValidator.NewProxyUrl(errors, before, mergedTree);
 
-        var changes = Diff(before, Tree(merged));
+        var changes = Diff(before, mergedTree);
         var oldLeaves = SyncTree.Leaves(before);
         var newLeaves = SyncTree.Leaves(incoming);
         changes.AddRange(skipped.Where(p => !IsAndroid(p)).Select(p =>

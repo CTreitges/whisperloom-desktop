@@ -132,7 +132,7 @@ public static class KeyRoutes
     {
         var desktop = SyncImport.Tree(s)[SyncDocument.DesktopSection] as JsonObject;
         var url = Field(desktop, "proxyUrl").Trim();
-        return Field(desktop, "proxyMode") == "manual" && Uri.TryCreate(url, UriKind.Absolute, out _) ? Origin(url) : null;
+        return Field(desktop, "proxyMode") == "manual" && ProxyAddress.IsUsable(url) ? Origin(url) : null;
     }
 
     /// <summary>

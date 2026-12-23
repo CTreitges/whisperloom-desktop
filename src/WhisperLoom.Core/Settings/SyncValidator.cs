@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
@@ -102,6 +103,25 @@ public static class SyncValidator
                  (problem.Severity == ServerUrlCheck.Severity.Error || problem.Message == ServerUrlCheck.MsgPublicHttp))
         {
             errors.Add($"{path}: {problem.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Proxy-Adresse wie im Einstellungsfenster (<see cref="ProxyAddress.IsValid"/>, WL-PROXY). Nur ein geänderter Wert zählt:
+    /// Ein schon gespeicherter kaputter darf weder den Import anderer Werte noch das Speichern im Fenster sperren. Die Meldung
+    /// nennt die Adresse nicht, sie kann Zugangsdaten enthalten.
+    /// </summary>
+    internal static void NewProxyUrl(List<string> errors, JsonObject before, JsonObject merged)
+    {
+        const string path = SyncDocument.DesktopSection + ".proxyUrl";
+        var value = ManagedPaths.Find(merged, path);
+        if (value is null || JsonNode.DeepEquals(value, ManagedPaths.Find(before, path)))
+        {
+            return;
+        }
+        if (!(value is JsonValue v && v.TryGetValue<string>(out var url) && ProxyAddress.IsValid(url)))
+        {
+            errors.Add($"{path}: leer oder http(s)-URL mit Host, z. B. http://proxy:3128");
         }
     }
 

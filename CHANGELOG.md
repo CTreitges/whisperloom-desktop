@@ -49,6 +49,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   data for a moment; the Providers page reads its keys once instead of on every visit.
 - **Command line** (W3-FUND): redirected output (scripts, pipes) is now UTF-8 on Windows too; umlauts in `warn`/`error`
   lines no longer arrive as replacement characters.
+- **Invalid proxy address** (WL-PROXY): an unusable `desktop.proxyUrl` (e.g. `C:\x`) no longer keeps the app from
+  starting; the system proxy applies, with a notice and a log entry without the address. Import, provisioning and company
+  configuration now reject a new invalid address like the settings window does.
 
 ## [1.0.0] – 2026-11-02
 

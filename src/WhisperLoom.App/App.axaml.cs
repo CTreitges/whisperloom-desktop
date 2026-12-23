@@ -74,6 +74,8 @@ public partial class App : Application
         // Die Windows-Bedienung steht erst jetzt: „Letzte Diktate“ heißen dann „Einfügen – …“ statt „Kopieren – …“.
         _trayMenu?.Refresh();
         StartLengthWatch(_host);
+        // Kaputte Proxy-Adresse (WL-PROXY): erst jetzt, wenn die Hinweise ihr Fenster haben.
+        _host.WatchProxy(ShowNotice);
         StartUpdates(_host);
         StartManagement(_host);
         if (verb is not null)
@@ -157,17 +159,22 @@ public partial class App : Application
             {
                 return;
             }
-            var key = notice == "long" ? "Recording_Long" : "Recording_Capped";
-            if (flow is not null)
-            {
-                flow.ShowNotice(key);
-            }
-            else if (OperatingSystem.IsLinux())
-            {
-                _ = Output.DesktopNotify.ShowAsync(Localization.Loc.Instance[key]);
-            }
+            ShowNotice(notice == "long" ? "Recording_Long" : "Recording_Capped");
         };
         timer.Start();
+    }
+
+    /// <summary>Hinweis zeigen: Windows über die Eingabe-Fenster (ohne Tastenkürzel keiner), Linux als Benachrichtigung.</summary>
+    private void ShowNotice(string key)
+    {
+        if (_flow is { } flow)
+        {
+            flow.ShowNotice(key);
+        }
+        else if (OperatingSystem.IsLinux())
+        {
+            _ = Output.DesktopNotify.ShowAsync(Localization.Loc.Instance[key]);
+        }
     }
 
     private void StartHotkeys(AppHost host)
