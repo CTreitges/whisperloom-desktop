@@ -48,10 +48,13 @@ public partial class SetupWindow : Window
     /// <summary>Adresse und Modell des eigenen Servers geben ihren Text erst beim Verlassen ab (LostFocus): jetzt übernehmen.</summary>
     private void CommitServerFields()
     {
-        if (ViewModel is { ShowServer: true })
+        if (ViewModel is { ShowServer: true } vm)
         {
             // Doku: Avalonia 12 Avalonia.Base.xml, BindingExpressionBase.UpdateSource (abgerufen 2026-12-23).
-            BindingOperations.GetBindingExpressionBase(ServerUrlBox, TextBox.TextProperty)?.UpdateSource();
+            if (vm.IsNewServerUrl(ServerUrlBox.Text))
+            {
+                BindingOperations.GetBindingExpressionBase(ServerUrlBox, TextBox.TextProperty)?.UpdateSource();
+            }
             BindingOperations.GetBindingExpressionBase(ServerModelBox, TextBox.TextProperty)?.UpdateSource();
         }
     }

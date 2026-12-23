@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -148,6 +149,7 @@ public sealed class SetupReloadTest
         Assert.Same(current, vm.Settings);
 
         vm.Dispose();
+        Assert.Null(Subscribers(rig.Service, "Changed"));
         await rig.Service.LeaveAsync(CancellationToken.None);
         Dispatcher.UIThread.RunJobs();
         Assert.NotSame(rig.Policy, vm.Settings.Policy); // die Richtlinie ist weg …
@@ -160,13 +162,40 @@ public sealed class SetupReloadTest
         // Der Controller lebt länger als das Fenster: nach dem Schließen (SetupWindow.Closed → Dispose) hängt nichts mehr an ihm.
         using var rig = new SetupReloadRig();
         var window = SetupUiTest.Show(rig.Vm);
+        var rebuilds = 0;
+        rig.Vm.PropertyChanged += (_, e) => rebuilds += e.PropertyName == nameof(SetupViewModel.Settings) ? 1 : 0;
+        await rig.ProvisionAsync("""{"history":{"size":250}}""");
+        await rig.ProvisionAsync("""{"history":{"size":500}}""");
+        Assert.Equal(2, rebuilds); // die ersetzte Kopie hängt nicht mehr am Controller, sonst baute jeder reload öfter neu auf
         var settings = rig.Vm.Settings;
         window.Close();
 
+        Assert.Null(Subscribers(rig.Host.Controller, "SettingsReloaded"));
         await rig.ProvisionAsync(Locked);
 
         Assert.Same(settings, rig.Vm.Settings);
     }
+
+    [AvaloniaFact]
+    public async Task An_approval_that_arrives_after_closing_does_not_reopen_the_working_copy()
+    {
+        using var rig = new ManagementRig(uiThread: true);
+        rig.Server.AutoApprove = true;
+        var settings = new SettingsViewModel(rig.F.Controller, rig.Secrets, new FakeAccessChecker()) { Company = rig.Service };
+        var vm = new SetupViewModel(settings, new SetupState(rig.F.DataDir), new FakeAutostart(), null, null, true, "whisperloom toggle", rig.Service);
+        vm.Dispose();
+
+        (vm.Join!.Server, vm.Join.Code) = (FakeManagementServer.Url, FakeManagementServer.Code);
+        await vm.Join.JoinCommand.ExecuteAsync(null);
+
+        Assert.Equal(JoinPhase.Approved, vm.Join.Phase);
+        Assert.Same(settings, vm.Settings);
+        Assert.Null(Subscribers(rig.F.Controller, "SettingsReloaded"));
+    }
+
+    /// <summary>Abonnenten eines Ereignisses; null = keine. Ein geschlossener Assistent darf an langlebigen Objekten nicht hängen.</summary>
+    private static object? Subscribers(object owner, string name) =>
+        owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner);
 
     [AvaloniaFact]
     public async Task A_wizard_closed_while_the_rebuild_is_still_queued_stays_closed()

@@ -70,8 +70,13 @@ internal sealed class SetupReloadRig : IDisposable
     }
 
     /// <summary>„Fertig“; der Assistent muss schließen. Liefert die gespeicherte Datei.</summary>
-    public async Task<WhisperLoomSettings> FinishAsync()
+    /// <param name="left">Feld, das der Klick auf „Fertig“ verlässt.</param>
+    public async Task<WhisperLoomSettings> FinishAsync(Avalonia.Controls.TextBox? left = null)
     {
+        if (left is not null)
+        {
+            Avalonia.Controls.TopLevel.GetTopLevel(left)!.FocusManager!.Focus(null);
+        }
         await Vm.FinishCommand.ExecuteAsync(null);
         Assert.Equal("", Vm.Status);
         Assert.Equal(1, Closed);

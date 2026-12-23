@@ -179,6 +179,8 @@
                      Foreground="{DynamicResource Loom.TextSecondary}" />
           <ds:HintRow x:Name="PolicyHint" Kind="Managed" Text="{Binding SkippedStepsText}"
                       IsVisible="{Binding SkippedStepsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <ds:HintRow x:Name="ReloadHint" Kind="Warning" TextKey="Setup_ReloadDropped" IsVisible="{Binding InputDropped}"
+                      AutomationProperties.LiveSetting="Polite" />
 
           <!-- 1 Wie nutzt du WhisperLoom? -->
           <StackPanel x:Name="UsagePanel" Spacing="{DynamicResource Loom.Space.2}" IsVisible="{Binding ShowUsage}">

@@ -253,6 +253,7 @@ public sealed partial class SetupViewModel : IDisposable
     partial void OnCurrentChanged(SetupStep value)
     {
         LaterPending = false;
+        InputDropped = false;
         OnPropertyChanged(nameof(StepItems));
         OnPropertyChanged(nameof(HelpName));
         OnPropertyChanged(nameof(Intro));

@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.Services;
 using WhisperLoom.App.ViewModels;
@@ -16,6 +17,13 @@ public sealed partial class SetupViewModel
 {
     /// <summary>Vor dem Neuaufbau: Das Fenster übernimmt Text aus Feldern, die ihn erst beim Verlassen abgeben.</summary>
     public event Action? CommitInput;
+
+    /// <summary>
+    /// Beim Neuaufbau ist eine Eingabe weggefallen (jetzt gesperrt oder für einen anderen Server gedacht): Hinweis zeigen, bis der
+    /// Nutzer weitergeht.
+    /// </summary>
+    [ObservableProperty]
+    private bool _inputDropped;
 
     private void OnLiveReloaded() => Dispatcher.UIThread.Post(Reload);
 
@@ -37,10 +45,12 @@ public sealed partial class SetupViewModel
         }
         CommitInput?.Invoke();
         var old = Settings;
-        var fresh = old.ReopenWithEdits(stagePreset: _stageDefaultOpen && old.Stage.Value == _stageDefaultSet);
+        KeepUiLanguage(old); // vor dem Neuaufbau: die Auswahllisten nehmen ihre Texte beim Anlegen
+        var fresh = old.ReopenWithEdits(stagePreset: _stageDefaultOpen && old.Stage.Value == _stageDefaultSet, out var dropped);
         fresh.Local.TakeModelRows(old.Local); // ein laufender Download bleibt sichtbar und anhaltbar
-        KeepServerInput(old, fresh);
+        dropped |= !KeepServerInput(old, fresh) || InputDropped;
         Use(fresh);
+        old.SttKey.DropInput(); // erst jetzt: vorher hinge das Key-Feld noch daran und verlöre Fokus und Textmarke
         // Vorwahl der Stufe nur, solange die IT keine gesetzt hat (R-19).
         _stageDefaultOpen &= DictationController.StageOf(fresh.Current.Refine) == RefineMode.Off;
         if (!_stageDefaultOpen)
@@ -56,21 +66,35 @@ public sealed partial class SetupViewModel
             Go(Steps.ToList().FindIndex(s => s > Current)); // Schritt jetzt Fest: weiter zum nächsten offenen („Fertig“ bleibt immer)
         }
         RaiseSettings();
-        // Das reload der App hat die gespeicherte Sprache gesetzt; hier gilt weiter die im Assistenten gewählte.
-        _uiLanguageBefore = SettingsStore.Desktop(fresh.Current).UiLanguage;
-        Loc.Instance.SetLanguage(fresh.UiLanguage.Value);
+        InputDropped = dropped;
+    }
+
+    /// <summary>
+    /// Das <c>reload</c> der App hat die gespeicherte Oberflächensprache gesetzt. Hat der Nutzer im Assistenten eine gewählt und
+    /// ist sie nicht gesperrt, gilt sie weiter; Überspringen führt zur gespeicherten zurück.
+    /// </summary>
+    private void KeepUiLanguage(SettingsViewModel old)
+    {
+        var stored = SettingsStore.Desktop(old.Current).UiLanguage;
+        var chosen = old.UiLanguage.Value != _uiLanguageBefore && !old.LivePolicy.IsLocked("desktop.uiLanguage");
+        Loc.Instance.SetLanguage(chosen ? old.UiLanguage.Value : stored);
+        _uiLanguageBefore = stored;
     }
 
     /// <summary>Neue Arbeitskopie anhängen und die Schritte nach ihrer Richtlinie neu bilden.</summary>
     private void Use(SettingsViewModel fresh)
     {
+        var addressChanged = fresh.SttBaseUrl != Settings.SttBaseUrl;
         Detach(Settings);
         Settings = fresh;
         Managed = ManagedFor(fresh);
-        Hotkey = new HotkeyCheck(fresh.Hotkeys, _recordHotkey);
         Attach(fresh);
         _ = fresh.LoadKeysAsync();
         Steps = BuildSteps();
+        if (addressChanged)
+        {
+            OnPropertyChanged(nameof(ServerUrl)); // nur dann: sonst verlöre das Feld eine halb getippte Adresse
+        }
     }
 
     /// <summary>Alles, was aus der Arbeitskopie abgeleitet ist.</summary>
@@ -83,7 +107,6 @@ public sealed partial class SetupViewModel
         OnPropertyChanged(nameof(ShowOffline));
         OnPropertyChanged(nameof(SelectedModel));
         OnPropertyChanged(nameof(RecognitionFooter));
-        OnPropertyChanged(nameof(ServerUrl));
         OnPropertyChanged(nameof(ServerModel));
         RaiseServer();
     }

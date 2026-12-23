@@ -653,6 +653,7 @@
   "Setup_Next": "Weiter",
   "Setup_PolicyHint": "Einige Schritte hat deine IT bereits festgelegt; sie entfallen: {0}.",
   "Setup_Progress": "Schritt {0} von {1}",
+  "Setup_ReloadDropped": "Deine IT hat gerade Einstellungen geändert. Ein Teil deiner Eingaben gilt nicht mehr. Prüfe die Schritte noch einmal, bevor du fertigstellst.",
   "Setup_Skip": "Einrichtung überspringen",
   "Setup_StageNote": "Modi mit Textverbesserung nutzen den Anbieter der Online-Erkennung oder ein lokales Textmodell. Der Modus lässt sich jederzeit im Tray, im Overlay und je App-Profil wechseln.",
   "Setup_Step_Autostart": "Autostart",

@@ -653,6 +653,7 @@
   "Setup_Next": "Next",
   "Setup_PolicyHint": "Your IT team has already set some steps; they are left out: {0}.",
   "Setup_Progress": "Step {0} of {1}",
+  "Setup_ReloadDropped": "Your IT team has just changed settings. Some of your entries no longer apply. Check the steps again before you finish.",
   "Setup_Skip": "Skip setup",
   "Setup_StageNote": "Modes that improve the text use the online recognition provider or a local text model. You can switch the mode any time in the tray, in the overlay and per app profile.",
   "Setup_Step_Autostart": "Autostart",

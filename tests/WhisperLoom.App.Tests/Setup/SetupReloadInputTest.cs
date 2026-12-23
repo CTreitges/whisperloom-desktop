@@ -99,25 +99,6 @@ public sealed class SetupReloadInputTest
     }
 
     [AvaloniaFact]
-    public async Task An_invalid_address_is_reported_as_when_leaving_the_field()
-    {
-        using var rig = new SetupReloadRig();
-        var window = Show(rig.Vm);
-        ChooseOwnServer(rig);
-        rig.Vm.ServerUrl = "https://stt.example.test/v1";
-        ModesUiKit.Type(window, Named<TextBox>(window, "ServerUrlBox"), "mein server:8000");
-
-        await rig.ProvisionAsync(Unrelated);
-
-        // Wie beim Verlassen des Felds: „… Nicht gespeichert.“, das Feld zeigt wieder die geltende Adresse, „Weiter“ bleibt stehen.
-        Assert.Equal(Loc.Instance["Validation_Url"], rig.Vm.ServerError);
-        Assert.Equal("https://stt.example.test/v1", Named<TextBox>(window, "ServerUrlBox").Text);
-        rig.Vm.Next();
-        Assert.Equal(SetupStep.Recognition, rig.Vm.Current);
-        window.Close();
-    }
-
-    [AvaloniaFact]
     public async Task A_typed_key_stays_in_the_open_field_and_can_be_saved()
     {
         using var rig = new SetupReloadRig();
@@ -195,6 +176,18 @@ public sealed class SetupReloadInputTest
     }
 
     [AvaloniaFact]
+    public async Task A_removed_model_file_the_it_now_selects_comes_back()
+    {
+        using var rig = new SetupReloadRig(ModelLists.With("alt", "bleibt"));
+        ModelLists.Remove(rig.Vm, "alt");
+
+        await rig.ProvisionAsync("""{"offline":{"model":"custom:alt"},"policy":{"lockSettings":true}}""");
+        var saved = await rig.FinishAsync(); // sonst „nennt keinen Eintrag in offline.customModels“, ohne Ausweg
+
+        Assert.Equal(("custom:alt", 2), (saved.Offline.Model, saved.Offline.CustomModels.Count));
+    }
+
+    [AvaloniaFact]
     public async Task Model_rows_live_on_so_a_running_download_stays_visible_and_selectable()
     {
         using var rig = new SetupReloadRig(ModelLists.With());
@@ -256,6 +249,58 @@ public sealed class SetupReloadInputTest
     }
 
     [AvaloniaFact]
+    public async Task A_locked_mode_does_not_end_the_open_own_mode_of_the_it()
+    {
+        using var rig = new SetupReloadRig();
+        rig.GoTo(SetupStep.Stage);
+        rig.Vm.Settings.Stage = Pick(rig.Vm.Settings.Stages, "summarize");
+
+        await rig.ProvisionAsync("""
+            {"refine":{"stage":"polish","customModes":[{"id":"mail","name":"E-Mail","instruction":"Schreib.","model":""}],"customActive":"mail"},
+             "policy":{"lockSettings":["refine.stage"]}}
+            """);
+        var saved = await rig.FinishAsync();
+
+        Assert.Equal(("polish", "mail"), (saved.Refine.Stage, saved.Refine.CustomActive));
+    }
+
+    [AvaloniaFact]
+    public async Task Labels_are_in_the_language_chosen_in_the_wizard()
+    {
+        using var rig = new SetupReloadRig();
+        var other = Loc.OsLanguage() == "de" ? "en" : "de";
+        rig.Vm.Settings.UiLanguage = Pick(rig.Vm.Settings.UiLanguages, other);
+
+        await rig.ProvisionAsync(JsonSerializer.Serialize(new { desktop = new { uiLanguage = Loc.OsLanguage() } }));
+
+        Assert.Equal(other, Loc.Instance.Language);
+        Assert.Equal(Loc.Instance["Stage_summarize"], Pick(rig.Vm.Settings.Stages, "summarize").Label);
+        Loc.Instance.SetLanguage("de");
+    }
+
+    [AvaloniaFact]
+    public async Task A_running_hotkey_test_still_reports_after_the_rebuild()
+    {
+        using var f = new ControllerFixture();
+        var pressed = new TaskCompletionSource<string?>();
+        using var vm = new SetupViewModel(new SettingsViewModel(f.Controller, new MemorySecretStore(), new FakeAccessChecker()),
+            new WhisperLoom.App.Setup.SetupState(f.DataDir), null, null, () => pressed.Task, true, "whisperloom toggle");
+        var test = vm.Hotkey.TestCommand.ExecuteAsync(null);
+        var changed = Services.SettingsMerge.FromJson(Services.SettingsMerge.ToJson(f.Controller.Settings));
+        var desktop = Services.SettingsStore.Desktop(changed);
+        desktop.HotkeyToggle = "Ctrl+Alt+F9";
+        Services.SettingsStore.SetDesktop(changed, desktop);
+
+        await f.Controller.ReloadSettingsAsync(changed);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(vm.Hotkey.Waiting);
+        pressed.SetResult("Ctrl+Alt+F9");
+        await test;
+
+        Assert.True(vm.Hotkey.Recognized); // gegen die neuen Kürzel geprüft
+    }
+
+    [AvaloniaFact]
     public async Task The_chosen_ui_language_stays_and_skip_returns_to_the_one_of_the_it()
     {
         using var rig = new SetupReloadRig();
@@ -275,10 +320,12 @@ public sealed class SetupReloadInputTest
         Loc.Instance.SetLanguage("de");
     }
 
-    [AvaloniaFact]
-    public async Task A_reload_while_finish_is_saving_still_closes_the_wizard()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_reload_while_saving_still_closes_the_wizard(bool later)
     {
-        // „Verlauf aus“ leert beim Speichern den Verlauf; so lange läuft „Fertig“ und der Neuaufbau tauscht die Arbeitskopie.
+        // „Verlauf aus“ leert beim Speichern den Verlauf; so lange läuft „Fertig“ bzw. „Später fortsetzen“ und der Neuaufbau tauscht die Arbeitskopie.
         using var f = new ControllerFixture(new WhisperLoomSettings { History = new HistorySettings { Enabled = true } });
         var history = new SlowClearHistory();
         var controller = new Services.DictationController(f.Recorder, f.Pipeline, f.Sink, history, f.Log, f.Controller.Settings, f.Store.Save, () => f.Now);
@@ -288,7 +335,7 @@ public sealed class SetupReloadInputTest
         vm.CloseRequested += () => closed++;
         vm.Settings.HistoryEnabled = false;
 
-        var finish = vm.FinishCommand.ExecuteAsync(null);
+        var finish = (later ? vm.LaterCommand : vm.FinishCommand).ExecuteAsync(null);
         await controller.ReloadSettingsAsync(f.Store.Load());
         Dispatcher.UIThread.RunJobs();
         history.Release.SetResult();

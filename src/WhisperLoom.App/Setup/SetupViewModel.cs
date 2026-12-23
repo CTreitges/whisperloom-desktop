@@ -41,7 +41,6 @@ public sealed partial class SetupViewModel : ObservableObject
     private readonly SetupState _state;
     private readonly IAutostart? _autostart;
     private string _uiLanguageBefore;
-    private readonly Func<Task<string?>>? _recordHotkey;
     private readonly bool _companyAvailable;
 
     /// <param name="settings">Kopie der Einstellungen samt Key-Feldern, lokalen Modellen und Hotkey-Rekorder.</param>
@@ -59,9 +58,8 @@ public sealed partial class SetupViewModel : ObservableObject
         _settings = settings;
         _state = state;
         _autostart = autostart;
-        _recordHotkey = recordHotkey;
         Mic = microphone;
-        _hotkey = new HotkeyCheck(settings.Hotkeys, recordHotkey);
+        Hotkey = new HotkeyCheck(() => Settings.Hotkeys, recordHotkey);
         Windows = windows;
         ToggleCommand = toggleCommand;
         _uiLanguageBefore = settings.UiLanguage.Value;
@@ -122,13 +120,7 @@ public sealed partial class SetupViewModel : ObservableObject
 
     public MicLevelTest? Mic { get; }
 
-    public HotkeyCheck Hotkey
-    {
-        get => _hotkey;
-        private set => SetProperty(ref _hotkey, value);
-    }
-
-    private HotkeyCheck _hotkey;
+    public HotkeyCheck Hotkey { get; }
 
     public bool Windows { get; }
 

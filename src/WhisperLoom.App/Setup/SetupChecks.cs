@@ -82,9 +82,10 @@ public sealed partial class MicLevelTest(IAudioRecorder recorder, Func<string> m
 /// Hotkey-Test (Windows): wartet über den globalen Hook auf die nächste Kombi und meldet, ob sie Halten oder Umschalten
 /// entspricht (bzw. Stufe, erneut einfügen, umschreiben). Ohne laufenden Hook (Testbetrieb, Hook nicht installierbar) steht nur ein Hinweis da.
 /// </summary>
-public sealed partial class HotkeyCheck(HotkeysViewModel hotkeys, Func<Task<string?>>? record) : ObservableObject
+/// <param name="hotkeys">Kürzel der aktuellen Arbeitskopie; sie kann sich ändern, während der Test wartet.</param>
+public sealed partial class HotkeyCheck(Func<HotkeysViewModel> hotkeys, Func<Task<string?>>? record) : ObservableObject
 {
-    private readonly HotkeysViewModel _hotkeys = hotkeys;
+    private readonly Func<HotkeysViewModel> _hotkeys = hotkeys;
     private readonly Func<Task<string?>>? _record = record;
 
     public bool Available => _record is not null;
@@ -118,7 +119,8 @@ public sealed partial class HotkeyCheck(HotkeysViewModel hotkeys, Func<Task<stri
                 Status = Loc.Instance["Setup_HotkeyNone"];
                 return;
             }
-            var match = new[] { _hotkeys.Hold, _hotkeys.Toggle, _hotkeys.Stage, _hotkeys.Reinsert, _hotkeys.Selection }.FirstOrDefault(r => Hotkey.Parse(r.Value) == pressed);
+            var h = _hotkeys();
+            var match = new[] { h.Hold, h.Toggle, h.Stage, h.Reinsert, h.Selection }.FirstOrDefault(r => Hotkey.Parse(r.Value) == pressed);
             Recognized = match is not null;
             Status = match is null
                 ? Loc.Instance.Format("Setup_HotkeyOther", KeyNames.Display(pressed.ToString()))

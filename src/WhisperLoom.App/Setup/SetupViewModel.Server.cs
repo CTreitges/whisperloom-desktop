@@ -1,5 +1,6 @@
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.ViewModels;
+using WhisperLoom.App.ViewModels.Settings;
 using WhisperLoom.Core.Api;
 
 namespace WhisperLoom.App.Setup;
@@ -75,17 +76,18 @@ public sealed partial class SetupViewModel
     }
 
     /// <summary>
-    /// Neue Arbeitskopie: Ein getippter Key und der Fehler einer ungültigen Adresse bleiben stehen, solange es derselbe Anbieter
-    /// ist. Sonst ginge der Key an einen Server, für den er nicht gedacht war.
+    /// Neue Arbeitskopie: Ein getippter Key und der Fehler einer ungültigen Adresse bleiben stehen, solange es derselbe Server
+    /// ist (Anbieter und Adresse). Sonst ginge der Key an einen, für den er nicht gedacht war.
     /// </summary>
-    private void KeepServerInput(SettingsViewModel old, SettingsViewModel fresh)
+    /// <returns>false, wenn ein getippter Key wegfällt.</returns>
+    private bool KeepServerInput(SettingsViewModel old, SettingsViewModel fresh)
     {
-        var sameProvider = fresh.SttProvider.Value == old.SttProvider.Value;
-        if (sameProvider)
+        var sameServer = fresh.SttProvider.Value == old.SttProvider.Value && fresh.SttBaseUrl == old.SttBaseUrl;
+        if (sameServer)
         {
             fresh.SttKey.TakeInput(old.SttKey);
         }
-        if (sameProvider && fresh.Editable[UrlPath] && _invalidServerUrl is { } typed)
+        if (sameServer && fresh.Editable[UrlPath] && _invalidServerUrl is { } typed)
         {
             fresh.SttBaseUrl = typed;
         }
@@ -93,7 +95,15 @@ public sealed partial class SetupViewModel
         {
             _invalidServerUrl = null;
         }
+        return fresh.SttKey.NewValue == old.SttKey.NewValue;
     }
+
+    /// <summary>
+    /// Text im Adressfeld, den das Fenster vor einem Neuaufbau übernehmen darf: neu und gültig. Halb getippte Adressen bleiben im
+    /// Feld, damit der Nutzer weitertippen kann; geprüft werden sie beim Verlassen.
+    /// </summary>
+    internal bool IsNewServerUrl(string? text) =>
+        text is not null && text != ServerUrl && SettingsValidation.BaseUrl(text.Trim(), Settings.SttProvider.Value) is null;
 
     private void RaiseServer()
     {
