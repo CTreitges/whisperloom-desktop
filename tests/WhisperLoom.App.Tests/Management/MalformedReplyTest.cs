@@ -115,6 +115,27 @@ public sealed class MalformedReplyTest
         Assert.Equal("Müller & Söhne", r.Settings.Management.TenantName);
     }
 
+    /// <summary>Kaputte Bytes (Latin-1 statt UTF-8) würden sonst als Ersatzzeichen in Firmenname und Keys gespeichert.</summary>
+    [Theory]
+    [InlineData("utf-8")]
+    [InlineData("iso-8859-1")]
+    public async Task Body_in_Latin1_wird_abgelehnt(string charset)
+    {
+        using var r = await JoinedAsync();
+        r.Server.TenantName = "Müller";
+        var before = State(r);
+        r.Server.Tamper[ConfigPath] = body =>
+        {
+            var content = new ByteArrayContent(Encoding.Latin1.GetBytes(body.Replace("\\u00FC", "ü", StringComparison.OrdinalIgnoreCase)));
+            content.Headers.TryAddWithoutValidation("Content-Type", "application/json; charset=" + charset);
+            return content;
+        };
+
+        Assert.Equal(SyncOutcome.Failed, await r.Service.SyncAsync(CancellationToken.None));
+        Assert.Equal("config_invalid", r.Service.LastError);
+        Assert.Equal(before, State(r));
+    }
+
     /// <summary>Wartet das Gerät auf Freigabe, wartet es nach einer unlesbaren Antwort weiter (der Assistent bräche sonst ab).</summary>
     [Fact]
     public async Task Unlesbare_Antwort_beendet_das_Warten_auf_Freigabe_nicht()
@@ -148,5 +169,23 @@ public sealed class MalformedReplyTest
         Assert.Single(r.Server.Devices);
         Assert.Equal("", r.Settings.Management.Code);
         Assert.Empty(r.User.Values);
+    }
+
+    /// <summary>Eine Wartungsseite (200 statt 201) hat kein Gerät angelegt: Der Firmencode bleibt für den nächsten Abgleich.</summary>
+    [Fact]
+    public async Task Wartungsseite_verwirft_den_Firmencode_nicht()
+    {
+        using var r = new ManagementRig();
+        r.Settings.Management.ServerUrl = FakeManagementServer.Url;
+        r.Settings.Management.Code = FakeManagementServer.Code;
+        r.Server.Maintenance = "<!doctype html><title>Wartung</title>";
+
+        Assert.Equal(SyncOutcome.Failed, await r.Service.SyncAsync(CancellationToken.None));
+        Assert.Equal(FakeManagementServer.Code, r.Settings.Management.Code);
+
+        r.Server.Maintenance = null;
+        r.Server.AutoApprove = true;
+        Assert.Equal(SyncOutcome.Synced, await r.Service.SyncAsync(CancellationToken.None));
+        Assert.Single(r.Server.Devices);
     }
 }

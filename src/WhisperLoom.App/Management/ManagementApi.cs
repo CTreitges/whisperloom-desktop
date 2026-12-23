@@ -27,7 +27,7 @@ public sealed class ManagementException(int status, string error, string message
 
     public string Error { get; } = error;
 
-    /// <summary>Erfolgsstatus, aber ohne brauchbaren Inhalt: Der Server hat die Anfrage womöglich schon ausgeführt.</summary>
+    /// <summary>Erfolgsstatus, aber ohne brauchbaren Inhalt (auch eine Seite, die vor dem Server antwortet).</summary>
     public bool IsUnusableReply => Status is >= 200 and <= 299;
 }
 
@@ -51,15 +51,15 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
         {
             body["deviceName"] = Clip(deviceName.Trim(), 64);
         }
-        var (_, _, json) = await SendAsync(HttpMethod.Post, serverUrl, "/enroll", null, body, null, ct).ConfigureAwait(false);
-        return new EnrollResult(Text(json, "deviceId"), Token(json), Required(json, "state"), Text(json, "tenantName"),
+        var (status, _, json) = await SendAsync(HttpMethod.Post, serverUrl, "/enroll", null, body, null, ct).ConfigureAwait(false);
+        return new EnrollResult(Text(json, "deviceId"), Token(status, json), Required(status, json, "state"), Text(json, "tenantName"),
             Number(json, "pollAfterSec", 10));
     }
 
     public async Task<DeviceInfo> DeviceAsync(string serverUrl, string token, CancellationToken ct)
     {
-        var (_, _, json) = await SendAsync(HttpMethod.Get, serverUrl, "/device", token, null, null, ct).ConfigureAwait(false);
-        return new DeviceInfo(Text(json, "deviceId"), Required(json, "state"), Text(json, "tenantName"),
+        var (status, _, json) = await SendAsync(HttpMethod.Get, serverUrl, "/device", token, null, null, ct).ConfigureAwait(false);
+        return new DeviceInfo(Text(json, "deviceId"), Required(status, json, "state"), Text(json, "tenantName"),
             json?["rotateToken"]?.GetValueKind() == System.Text.Json.JsonValueKind.True, Number(json, "pollAfterSec", 10));
     }
 
@@ -73,8 +73,8 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
 
     public async Task<string> RotateTokenAsync(string serverUrl, string token, CancellationToken ct)
     {
-        var (_, _, json) = await SendAsync(HttpMethod.Post, serverUrl, "/device/token", token, new JsonObject(), null, ct).ConfigureAwait(false);
-        return Token(json);
+        var (status, _, json) = await SendAsync(HttpMethod.Post, serverUrl, "/device/token", token, new JsonObject(), null, ct).ConfigureAwait(false);
+        return Token(status, json);
     }
 
     public Task LeaveAsync(string serverUrl, string token, CancellationToken ct) =>
@@ -100,13 +100,11 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
         using var timer = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timer.CancelAfter(Timeout);
         HttpResponseMessage response;
-        string text;
+        byte[] reply;
         try
         {
             response = await http.SendAsync(request, timer.Token).ConfigureAwait(false);
-            // Immer UTF-8 (Vertrag §1): ReadAsStringAsync wirft bei einem Zeichensatz im Header, den es nicht kennt.
-            var bytes = await response.Content.ReadAsByteArrayAsync(timer.Token).ConfigureAwait(false);
-            text = Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');
+            reply = await response.Content.ReadAsByteArrayAsync(timer.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -119,7 +117,7 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
         using (response)
         {
             var status = response.StatusCode;
-            var json = ServerReply.Parse(text);
+            var json = ServerReply.Parse(reply);
             if (status == HttpStatusCode.NotModified || ((int)status is >= 200 and <= 299))
             {
                 return (status, response.Headers, json);
@@ -131,15 +129,16 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
     }
 
     /// <summary>Pflichtfeld einer Erfolgsantwort. Fehlt es oder ist der Body unlesbar, gilt das als Serverfehler: nichts übernehmen.</summary>
-    private static string Required(JsonObject? json, string name) =>
-        Text(json, name) is { Length: > 0 } value ? value : throw Unusable(name);
+    private static string Required(HttpStatusCode status, JsonObject? json, string name) =>
+        Text(json, name) is { Length: > 0 } value ? value : throw Unusable(status, name);
 
     /// <summary>Geräte-Token; nur sichtbare ASCII-Zeichen, sonst scheiterte jede weitere Anfrage am Authorization-Header.</summary>
-    private static string Token(JsonObject? json) =>
-        Required(json, "deviceToken") is { Length: <= ServerReply.MaxKeyLength } token && token.All(c => c is > ' ' and <= '~')
-            ? token : throw Unusable("deviceToken");
+    private static string Token(HttpStatusCode status, JsonObject? json) =>
+        Required(status, json, "deviceToken") is { Length: <= ServerReply.MaxKeyLength } token && token.All(c => c is > ' ' and <= '~')
+            ? token : throw Unusable(status, "deviceToken");
 
-    private static ManagementException Unusable(string name) => new(200, "internal_error", $"Antwort ohne brauchbares Feld {name}");
+    private static ManagementException Unusable(HttpStatusCode status, string name) =>
+        new((int)status, "internal_error", $"Antwort ohne brauchbares Feld {name}");
 
     private static string Text(JsonObject? json, string name) =>
         json?[name] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";

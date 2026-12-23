@@ -98,6 +98,30 @@ public sealed class MalformedConfigTest
         Assert.Equal(SyncOutcome.NotModified, await r.Service.SyncAsync(CancellationToken.None));
     }
 
+    /// <summary>Ohne Proxy-Adresse verlöre der Zugang im Proxy-Modus den Eintrag „Firma“ und damit das Geräte-Token.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("""{"baseUrl":null}""")]
+    [InlineData("""{"baseUrl":""}""")]
+    public async Task Proxy_Modus_ohne_Adresse_wird_abgelehnt(string? proxy)
+    {
+        using var r = await JoinedAsync("proxy");
+        r.Server.Settings["refine"] = new JsonObject { ["stage"] = "beautify" };
+        r.Server.Tamper[ConfigPath] = body => Json(proxy is null
+            ? Without(JsonNode.Parse(body)!.AsObject(), "proxy")
+            : With(JsonNode.Parse(body)!.AsObject(), "proxy", proxy));
+        var before = State(r);
+
+        Assert.Equal(SyncOutcome.Failed, await r.Service.SyncAsync(CancellationToken.None));
+        Assert.Equal(before, State(r));
+
+        r.Server.Tamper.Clear();
+        Assert.Equal(SyncOutcome.Synced, await r.Service.SyncAsync(CancellationToken.None));
+        Assert.Equal(Core.Api.CompanyProvider.EntryId, r.Settings.Stt.ProviderId);
+    }
+
     /// <summary>Jede Stelle der Konfiguration einmal mit jedem anderen JSON-Typ: angewandt oder abgelehnt, nie eine Ausnahme.</summary>
     [Theory]
     [InlineData("proxy")]

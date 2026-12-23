@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -23,15 +24,22 @@ internal static class ServerReply
     // Doku: learn.microsoft.com/windows/win32/api/wincred/ns-wincred-credentialw (CredentialBlobSize, abgerufen 2026-12-23)
     public const int MaxKeyLength = 1280;
 
-    /// <summary>Body als JSON-Objekt; null, wenn er leer, kein Objekt oder nicht vollständig lesbar ist.</summary>
-    public static JsonObject? Parse(string text)
+    /// <summary>Kaputte Bytes ablehnen statt durch U+FFFD zu ersetzen: Das stünde sonst in Firmenname und Keys.</summary>
+    private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    /// <summary>
+    /// Body als JSON-Objekt; null, wenn er leer, kein Objekt oder nicht vollständig lesbar ist. Immer UTF-8 (Vertrag §1), der
+    /// Zeichensatz im Header zählt nicht: <c>ReadAsStringAsync</c> wirft bei einem, den es nicht kennt.
+    /// </summary>
+    public static JsonObject? Parse(byte[] body)
     {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return null;
-        }
         try
         {
+            var text = Utf8.GetString(body).TrimStart('\uFEFF');
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return null;
+            }
             if (JsonNode.Parse(text, documentOptions: Strict) is not JsonObject json)
             {
                 return null;
@@ -39,7 +47,7 @@ internal static class ServerReply
             _ = json.ToJsonString(); // halbe Unicode-Zeichen ("\ud800") fallen sonst erst beim Lesen bzw. Speichern auf
             return json;
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException or DecoderFallbackException)
         {
             return null;
         }
@@ -47,23 +55,26 @@ internal static class ServerReply
 
     /// <summary>
     /// Ist es eine vollständige Konfiguration (<c>docs/server-api.md</c> §3.3)? Pflicht sind <c>keyMode</c>, <c>settings</c>,
-    /// <c>policy.levels</c> und im Verteilt-Modus <c>secrets</c>: Fehlten sie, fielen still alle Sperren bzw. Keys der Firma
-    /// weg. Der Rest darf fehlen (oder <c>null</c> sein), aber keinen anderen Typ haben.
+    /// <c>policy.levels</c>, im Proxy-Modus <c>proxy.baseUrl</c> und im Verteilt-Modus <c>secrets</c>: Fehlten sie, fielen still
+    /// Sperren, Zugang bzw. Keys der Firma weg. Der Rest darf fehlen (oder <c>null</c> sein), aber keinen anderen Typ haben.
     /// </summary>
     public static bool IsConfig(JsonObject json)
     {
-        var keyMode = json["keyMode"] is JsonValue k && k.TryGetValue<string>(out var mode) ? mode : "";
+        var keyMode = Text(json["keyMode"]);
+        var proxyUrl = (json["proxy"] as JsonObject)?["baseUrl"];
         return keyMode is "proxy" or "distribute"
             && json["settings"] is JsonObject
             && (json["policy"] as JsonObject)?["levels"] is JsonObject
-            && (json["secrets"] is JsonObject secrets ? secrets.All(s => IsKey(s.Value)) : json["secrets"] is null && keyMode == "proxy")
+            && (keyMode == "proxy" ? Text(proxyUrl) is { Length: > 0 } : json["secrets"] is JsonObject)
+            && (json["secrets"] as JsonObject ?? []).All(s => Text(s.Value) is { Length: <= MaxKeyLength })
+            && Optional(json["secrets"], JsonValueKind.Object)
             && Optional(json["tenantName"], JsonValueKind.String)
             && Optional(json["syncIntervalSec"], JsonValueKind.Number)
             && Optional(json["proxy"], JsonValueKind.Object)
-            && Optional((json["proxy"] as JsonObject)?["baseUrl"], JsonValueKind.String);
+            && Optional(proxyUrl, JsonValueKind.String);
     }
 
-    private static bool IsKey(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var key) && key.Length <= MaxKeyLength;
+    private static string? Text(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var text) ? text : null;
 
     private static bool Optional(JsonNode? node, JsonValueKind kind) => node is null || node.GetValueKind() == kind;
 }

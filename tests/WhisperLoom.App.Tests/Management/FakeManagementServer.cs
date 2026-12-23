@@ -73,8 +73,15 @@ internal sealed class FakeManagementServer : HttpMessageHandler
     /// </summary>
     public Dictionary<string, Func<string, HttpContent>> Tamper { get; } = [];
 
+    /// <summary>Wartungsseite vor dem Server: Status 200 mit diesem HTML, die Anfrage erreicht den Server nicht.</summary>
+    public string? Maintenance { get; set; }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
+        if (Maintenance is not null)
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Maintenance, Encoding.UTF8, "text/html") };
+        }
         var response = await AnswerAsync(request, ct);
         if (Tamper.TryGetValue(request.RequestUri!.AbsolutePath, out var tamper)
             && response.StatusCode is not (HttpStatusCode.NotModified or HttpStatusCode.NoContent))

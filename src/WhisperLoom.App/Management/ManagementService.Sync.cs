@@ -78,8 +78,9 @@ public sealed partial class ManagementService
             catch (ManagementException e)
             {
                 LastError = e.Error;
-                // Unlesbare Erfolgsantwort: Das Gerät ist beim Server schon angelegt, jeder weitere Versuch legte noch eins an.
-                if (e.IsUnusableReply || FinalEnrollErrors.Contains(e.Error))
+                // 201 ohne brauchbaren Inhalt (§3.1): Das Gerät ist beim Server angelegt, jeder weitere Versuch legte noch eins
+                // an. Bei 200 antwortete eine andere Seite (Wartung, Gateway): Der Code bleibt für den nächsten Abgleich.
+                if (e.Status == 201 || FinalEnrollErrors.Contains(e.Error))
                 {
                     await DropCodeAsync().ConfigureAwait(false);
                 }
