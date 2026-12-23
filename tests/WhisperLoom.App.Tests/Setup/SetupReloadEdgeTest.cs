@@ -146,11 +146,11 @@ public sealed class SetupReloadEdgeTest
         using var rig = new SetupReloadRig();
         Choose(rig, "groq");
 
-        await rig.ProvisionAsync("""{"stt":{"model":"gpt-4o-transcribe"},"policy":{"lockSettings":["stt.model"]}}""");
+        await rig.ProvisionAsync("""{"stt":{"model":"gpt-transcribe"},"policy":{"lockSettings":["stt.model"]}}""");
 
         Assert.True(rig.Vm.InputDropped);
         var saved = await rig.FinishAsync();
-        Assert.Equal(("openai", "gpt-4o-transcribe"), (saved.Stt.ProviderId, saved.Stt.Model));
+        Assert.Equal(("openai", "gpt-transcribe"), (saved.Stt.ProviderId, saved.Stt.Model));
     }
 
     [AvaloniaFact]
