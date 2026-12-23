@@ -82,10 +82,60 @@ public sealed class ImportPreviewNamesUiTest
         var padding = new string(' ', 120);
 
         var sync = await Preview(f, JsonSerializer.Serialize(new Dictionary<string, object> { ["desktop"] = new Dictionary<string, object> { ["neu" + padding + "x"] = 1 } }));
-        Assert.Contains(sync.Changes, c => c.Text.StartsWith("desktop.neu x: ", StringComparison.Ordinal));
+        var row = Assert.Single(sync.Changes, c => c.Path.StartsWith("desktop.neu", StringComparison.Ordinal)).Text;
+        Assert.Equal($"\"desktop.neu{string.Concat(Enumerable.Repeat(@"\u0020", padding.Length))}x\": – → 1", row); // sichtbar statt leer
 
         await sync.Preview(JsonSerializer.Serialize(new { secrets = new Dictionary<string, object> { ["a" + padding + FakeLine] = 5 } }));
         Assert.Contains("secrets.a " + FakeLine + " muss", sync.Status, StringComparison.Ordinal);
+    }
+
+    /// <summary>Alt und neu gleich angezeigt hieße: eine Änderung, die man nicht sieht.</summary>
+    [AvaloniaTheory]
+    [InlineData("a  b", "a b")]
+    [InlineData("a   b", "a  b")]
+    [InlineData("a b ", "a b  ")]
+    public async Task A_value_that_differs_only_in_spaces_looks_different_in_the_list(string old, string incoming)
+    {
+        using var f = new ControllerFixture(new WhisperLoomSettings
+        {
+            Refine = new RefineSettings { PromptEnabled = true, CustomModes = [new CustomMode { Id = "shell", Name = "Shell", Instruction = old }] },
+        });
+        var sync = await Preview(f, ModeFile("Shell", incoming));
+
+        var values = Assert.Single(sync.Changes).Text.Split(": ", 2)[1].Split(" → ");
+
+        Assert.Equal(2, values.Length);
+        Assert.NotEqual(values[0], values[1]);
+        Assert.All(values, v => Assert.DoesNotContain("  ", v, StringComparison.Ordinal)); // Leerraum am Stück schöbe Text weiter
+    }
+
+    /// <summary>Ein fremdes Feld, das nur im Leerraum abweicht, sieht nicht aus wie das echte.</summary>
+    [AvaloniaTheory]
+    [InlineData(" language")]
+    [InlineData("language ")]
+    [InlineData("\u3164language")] // Hangul-Füllzeichen
+    [InlineData("\u2800language")] // leeres Braille-Muster
+    [InlineData("lang\u200buage")] // ohne Breite
+    public async Task A_field_name_that_differs_only_in_blank_characters_looks_different_in_the_list(string name)
+    {
+        using var f = new ControllerFixture(new WhisperLoomSettings { Language = "de" });
+        var sync = await Preview(f, JsonSerializer.Serialize(new Dictionary<string, object> { ["language"] = "en", [name] = "fr" }));
+
+        Assert.Equal(["language", name], sync.Changes.Select(c => c.Path).Order(StringComparer.Ordinal).OrderBy(p => p != "language"));
+        Assert.StartsWith("language: \"de\" → \"en\"", Assert.Single(sync.Changes, c => c.Text.StartsWith("language", StringComparison.Ordinal)).Text, StringComparison.Ordinal);
+        Assert.StartsWith("\"", sync.Changes.Single(c => c.Path == name).Text, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task Two_unknown_fields_that_differ_only_in_spaces_look_different_in_the_list()
+    {
+        using var f = new ControllerFixture();
+        var sync = await Preview(f, """{"desktop":{"a b":1,"a  b":1,"\"a  b\"":1,"a\\u0020\\u0020b":1}}""");
+
+        var rows = sync.Changes.Where(c => c.Path.StartsWith("desktop.", StringComparison.Ordinal)).Select(c => c.Text).ToList();
+
+        Assert.Equal(4, rows.Count);
+        Assert.Equal(4, rows.Distinct(StringComparer.Ordinal).Count());
     }
 
     [AvaloniaFact]
@@ -156,7 +206,9 @@ public sealed class ImportPreviewNamesUiTest
         }));
 
         Assert.All(sync.Changes, c => Assert.DoesNotContain(c.Text, ch => Breaks.Contains(ch)));
-        Assert.Contains(sync.Changes, c => c.Text.StartsWith("desktop.x " + fake + " y: ", StringComparison.Ordinal));
+        // Als JSON-Text: weder Umbruch noch Anführungszeichen oder Pfeil aus dem Namen sehen aus wie die der App.
+        var row = Assert.Single(sync.Changes, c => c.Path.StartsWith("desktop.x", StringComparison.Ordinal)).Text;
+        Assert.StartsWith(@"""desktop.x\nlanguage: \u0022de\u0022 \u2192 \u0022de\u0022\u2028y"": ", row, StringComparison.Ordinal);
     }
 
     [AvaloniaTheory]

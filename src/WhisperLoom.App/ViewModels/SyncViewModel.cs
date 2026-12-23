@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.Encodings.Web;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WhisperLoom.App.Localization;
@@ -13,8 +14,19 @@ namespace WhisperLoom.App.ViewModels;
 /// <summary>Eine Zeile der Import-Vorschau.</summary>
 public sealed record ChangeRow(string Path, string Old, string New, bool Locked)
 {
-    /// <summary>Eine Zeile Anzeige; Feldnamen und Werte stammen aus der fremden Datei.</summary>
-    public string Text => VisibleText.OneLine($"{Path}: {Old} → {New}") + (Locked ? "  (" + Loc.Instance["Policy_ByIt"] + ")" : "");
+    /// <summary>
+    /// Eine Zeile Anzeige; Feldnamen und Werte stammen aus der fremden Datei. Was sich unterscheidet, sieht verschieden aus,
+    /// auch wenn es nur Leerraum ist.
+    /// </summary>
+    public string Text => VisibleText.OneLine($"{ShownPath}: {ShowSpaces(Old)} → {ShowSpaces(New)}")
+        + (Locked ? "  (" + Loc.Instance["Policy_ByIt"] + ")" : "");
+
+    /// <summary>Feldname, wie er ist; mit auffälligem Leerraum, verborgenen Zeichen oder Anführungszeichen als JSON-Text (wie die Werte).</summary>
+    private string ShownPath => Path.Contains('"') || VisibleText.OneLine(Path) != Path
+        ? $"\"{ShowSpaces(JavaScriptEncoder.Default.Encode(Path))}\"" : Path;
+
+    /// <summary>Mehrere Leerzeichen am Stück als <c>\u0020</c>; anderen Leerraum schreibt JSON-Text schon so.</summary>
+    private static string ShowSpaces(string json) => json.Replace("  ", @"\u0020\u0020", StringComparison.Ordinal);
 }
 
 /// <summary>

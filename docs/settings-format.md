@@ -33,11 +33,13 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
   den Pfad, z. B. `history.size: eine von 10, 25, 50, 100, 250, 500`.
 - **„Übernehmen“ schreibt nur, was die Vorschau gezeigt hat.** Ergibt der Import inzwischen etwas anderes (Modus aktiviert,
   Key gespeichert, Einstellung oder Richtlinie geändert), erscheint zuerst die neue Vorschau; geschrieben wird erst beim
-  nächsten Klick.
+  nächsten Klick, frühestens nach einer Sekunde. Eine gehaltene Eingabetaste zählt nur einmal.
 - **Text aus der Datei** (Namen, Feldnamen, Anweisungen) erzeugt in Vorschau und Warnungen keine eigene Zeile: Umbrüche und
   verborgene Zeichen fallen weg, Leerraum am Stück wird ein Leerzeichen, jede Meldung der App beginnt mit „•“. Namen von Modi und Profilen sind dort auf 64 Zeichen
   gekürzt, die erste Zeile einer Anweisung auf 200. In der Liste der Änderungen steht ein langer Name ganz, wenn er sich erst
-  hinter der Kürzung vom alten unterscheidet. Gespeichert wird der Name unverändert.
+  hinter der Kürzung vom alten unterscheidet. Mehrere Leerzeichen am Stück stehen in der Liste als `\u0020`, ein Feldname mit
+  auffälligem Leerraum, verborgenen Zeichen oder Anführungszeichen als JSON-Text: Was sich unterscheidet, sieht dort
+  verschieden aus. Gespeichert wird der Name unverändert.
 - **Fremde Dateien lenken keinen Key um.** Ändert ein Import `*.baseUrl`, `*.providerId` oder einen manuellen Proxy
   (`desktop.proxyMode`/`proxyUrl`) so, dass ein gespeicherter Key an ein neues Ziel ginge (anderer Host, auch über
   einen Fallback oder die Textverbesserung, die den Key erben; abgeschaltete Fallbacks zählen mit), zeigt die Vorschau

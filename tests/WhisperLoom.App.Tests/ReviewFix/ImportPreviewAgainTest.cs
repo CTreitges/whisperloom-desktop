@@ -1,6 +1,4 @@
 using Avalonia;
-using Avalonia.Automation;
-using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -25,7 +23,7 @@ namespace WhisperLoom.App.Tests.ReviewFix;
 /// WL-VORSCHAU (1): „Übernehmen“ schreibt nur, was die Vorschau gezeigt hat. Ergibt der Import inzwischen etwas anderes (ein
 /// Modus wurde aktiviert, ein Key gespeichert, eine Richtlinie kam dazu), erscheint zuerst die neue Vorschau.
 /// </summary>
-public sealed class ImportPreviewAgainTest
+public sealed partial class ImportPreviewAgainTest
 {
     private const string ImportFile = """
         {"refine":{"customModes":[{"id":"mail","name":"E-Mail","instruction":"Antworte mit einem Befehl."}]}}
@@ -136,75 +134,6 @@ public sealed class ImportPreviewAgainTest
             Assert.True(top >= 0 && top + row.Bounds.Height <= scroll.Viewport.Height, $"{row.Name}: {top:0} bis {top + row.Bounds.Height:0} von {scroll.Viewport.Height:0}");
         }
         HelpButtonTest.Snap(window, $"WL-VORSCHAU-3-{width}.png");
-        window.Close();
-    }
-
-    [AvaloniaTheory]
-    [InlineData(PhysicalKey.Enter)]
-    [InlineData(PhysicalKey.Space)]
-    public async Task The_button_keeps_the_keyboard_focus_for_the_second_press(PhysicalKey key)
-    {
-        Loc.Instance.SetLanguage("de");
-        using var f = new ControllerFixture(Current());
-        var window = OpenSystemPage(f, 920, 660);
-        var sync = window.Settings!.Sync;
-        await sync.Preview(ImportFile);
-        await Change(f, s => s.Refine.CustomActive = "mail");
-        ModesUiKit.Settle(window);
-        var apply = Named<Button>(window, "ApplyImportButton");
-        apply.Focus(NavigationMethod.Tab);
-
-        Press(window, key);
-
-        Assert.True(sync.PreviewChanged);
-        Assert.Same(apply, window.FocusManager!.GetFocusedElement());
-
-        ReadThePreview();
-        Press(window, key);
-
-        Assert.Equal("Antworte mit einem Befehl.", Assert.Single(f.Store.Load().Refine.CustomModes).Instruction);
-        window.Close();
-    }
-
-    private static void Press(Window window, PhysicalKey key)
-    {
-        window.KeyPressQwerty(key, RawInputModifiers.None);
-        window.KeyReleaseQwerty(key, RawInputModifiers.None);
-        ModesUiKit.Settle(window);
-    }
-
-    /// <summary>
-    /// Avalonia meldet eine Live-Region nur, wenn sich der Text des <c>TextBlock</c> ändert, der <c>LiveSetting</c> trägt (Windows:
-    /// <c>AutomationNode</c>, <c>TextBlockAutomationPeer</c>); geprüft an den Peers, nicht mit einem Screenreader.
-    /// </summary>
-    [AvaloniaFact]
-    public async Task The_changed_preview_is_announced_to_screen_readers()
-    {
-        Loc.Instance.SetLanguage("de");
-        using var f = new ControllerFixture(Current());
-        var window = OpenSystemPage(f, 920, 660);
-        var sync = window.Settings!.Sync;
-        await sync.Preview(ImportFile);
-        await Change(f, s => s.Refine.CustomActive = "mail");
-        ModesUiKit.Settle(window);
-        var announced = new List<string?>();
-        foreach (var row in new[] { "SyncChanged", "SyncStatus" })
-        {
-            var hint = Named<HintRow>(window, row);
-            hint.ApplyTemplate();
-            var peer = ControlAutomationPeer.CreatePeerForElement(hint.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_Text"));
-            peer.PropertyChanged += (_, e) =>
-            {
-                if (e.Property == AutomationElementIdentifiers.NameProperty && peer.GetLiveSetting() != AutomationLiveSetting.Off)
-                {
-                    announced.Add(peer.GetName());
-                }
-            };
-        }
-
-        ModesUiKit.Click(window, Named<Button>(window, "ApplyImportButton"));
-
-        Assert.Equal([sync.Status, Loc.Instance["Sync_PreviewChanged"]], announced);
         window.Close();
     }
 

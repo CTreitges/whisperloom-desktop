@@ -45,8 +45,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - **Import preview**: “Apply changes” writes only what the preview has shown; if the result differs by then (mode activated,
-  key stored, setting or policy changed), the new preview appears first. Names from the file can no longer add lines to the
-  preview and are shortened there; they are stored unchanged.
+  key stored, setting or policy changed), the new preview appears first, and holding Enter does not apply it. Names from
+  the file can no longer add lines to the preview and are shortened there; they are stored unchanged. Differences in spaces
+  only are visible in the list of changes.
 - **Company server over `http://`**: `WhisperLoom join` and `WhisperLoom provision` now print the same warning as the setup
   wizard; both still go through. The example logon script no longer stops at `warn` lines in Windows PowerShell 5.1.
 - **Settings window** (W3-PERF): Tab right after ↑/↓ in the sidebar no longer leaves nothing focused (focus returns to
