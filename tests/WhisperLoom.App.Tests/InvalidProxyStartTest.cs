@@ -23,9 +23,10 @@ public sealed class InvalidProxyStartTest : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    /// <summary>Absolute URIs (<c>/etc/proxy</c>: nur unter Linux), aus denen <c>WebProxy</c> keine Adresse baut, und Schemas, die der Handler nicht kennt.</summary>
+    /// <summary>Absolute URIs (<c>/etc/proxy</c>: nur unter Linux), aus denen <c>WebProxy</c> keine Adresse baut, Schemas, die der Handler nicht kennt, und ein <c>@</c> hinter dem Host.</summary>
     public static TheoryData<string> Broken =>
-        ["C:\\x", "\\\\host\\share", "javascript:alert(1)", "file:///C:/x", "ftp://proxy.example:21", "/etc/proxy", "C:/x"];
+        ["C:\\x", "\\\\host\\share", "javascript:alert(1)", "file:///C:/x", "ftp://proxy.example:21", "/etc/proxy", "C:/x",
+            "http://fremd.example:8080/@proxy.firma.example:3128", "http://nutzer:1234/geheim@proxy.example:3128"];
 
     private static WhisperLoomSettings WithProxy(string mode, string url)
     {

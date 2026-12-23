@@ -34,6 +34,10 @@ funktionierten (`10.0.0.9:3128`, `proxy.firma.local` ohne Port), zählen dabei a
 Nutzer und Passwort in der Adresse (`http://nutzer:passwort@…`) sendet WhisperLoom nicht an den Proxy. Meldungen
 nennen beides nicht; Import-Vorschau und Ausgabe von `import` zeigen dafür `***`.
 
+Ein `@` darf nur zwischen Zugangsdaten und Host stehen. In `http://proxy-a:8080/@proxy-b:3128` hielte man leicht `proxy-b` für
+den Proxy, benutzt würde `proxy-a`; eine solche Adresse gilt als ungültig, und die Vorschau zeigt nur `***`. `@`, `/`, `?` und
+`#` im Passwort gehören kodiert in die Adresse: `%40`, `%2F`, `%3F`, `%23`.
+
 Per IT-Datei lassen sich beide Felder setzen und sperren (`docs/provisioning.md`, Pfade `desktop.proxyMode`,
 `desktop.proxyUrl`).
 
@@ -61,7 +65,8 @@ kein Proxy-Passwort gespeichert, und es gibt keines in den Einstellungen.
 
 Proxys mit **Basic-Anmeldung** (Benutzername/Passwort) unterstützt die Oberfläche bewusst nicht. Notlösung: die
 Umgebungsvariable `HTTPS_PROXY=http://benutzer:passwort@proxy:3128` setzen und den Modus **System** lassen. Das
-Passwort steht dann im Klartext in der Umgebung des Benutzers – nur in Absprache mit der IT.
+Passwort steht dann im Klartext in der Umgebung des Benutzers – nur in Absprache mit der IT. Lehnt der Proxy es ab (HTTP 407),
+nennen Meldung, Verlauf und Log weder Nutzer noch Passwort. Verlaufseinträge aus früheren Versionen können beides noch enthalten.
 
 ### Prüfen
 1. Einstellungen → Erkennung → **Verbindung testen**. „Zugang funktioniert“ heißt: Proxy und Key passen.
@@ -122,9 +127,11 @@ Auswahl in der App passend einschränken.
 - Stored API keys belong to the proxy, not to its spelling: changing `proxy.company.local:3128` to
   `http://proxy.company.local:3128` keeps them; a file or company configuration with another host, port or scheme deletes
   them. User name and password in the address are never sent to the proxy; messages omit them, import previews show `***`.
+  An `@` is only allowed between the credentials and the host; encode `@`, `/`, `?` and `#` in a password (`%40`, `%2F`, `%3F`, `%23`).
 - **Windows, System mode**: environment variables first, otherwise the user's proxy settings, including PAC scripts and
   automatic detection (WPAD). Proxy authentication via **NTLM/Kerberos uses the signed-in Windows account** — no
-  password is stored. Basic auth only through `HTTPS_PROXY=http://user:pass@host:port` (plain text, ask your IT).
+  password is stored. Basic auth only through `HTTPS_PROXY=http://user:pass@host:port` (plain text, ask your IT). If the
+  proxy rejects it (HTTP 407), messages, history and log omit both; history entries from earlier versions may still contain them.
 - **Linux**: only environment variables (`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY`, lower case checked
   first); GNOME/KDE proxy settings and PAC files are not read. Put them in `~/.config/environment.d/*.conf` so autostart
   and desktop shortcuts see them, or use *Manual* mode.

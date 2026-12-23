@@ -46,6 +46,16 @@ public class ProxyAddressTest
         Assert.DoesNotContain("nutzer", text, StringComparison.Ordinal);
     }
 
+    /// <summary>FIX-PROXYCRED B2: Texte, wie .NET sie bei einem abgelehnten Tunnel schreibt, und solche ohne Zugangsdaten.</summary>
+    [Theory]
+    [InlineData("Proxy 'http://nutzer:geheim@proxy.example:3128/' failed with '407'.", "Proxy 'http://***@proxy.example:3128/' failed with '407'.")]
+    [InlineData("Proxy 'http://nutzer:ge@heim /'x@proxy.example/' failed", "Proxy 'http://***@proxy.example/' failed")]
+    [InlineData("https://ziel.example über http://nutzer:geheim@proxy.example", "https://***@proxy.example")]
+    [InlineData("Proxy 'http://proxy.example:3128/' failed with '407'.", "Proxy 'http://proxy.example:3128/' failed with '407'.")]
+    [InlineData("No such host is known. (proxy.example:3128)", "No such host is known. (proxy.example:3128)")]
+    [InlineData("", "")]
+    public void Fremde_Meldungen_verlieren_nur_die_Zugangsdaten(string message, string shown) => Assert.Equal(shown, ProxyAddress.HideCredentials(message));
+
     /// <summary>
     /// P2: Ohne <c>://</c> machte <c>WebProxy</c> aus dem vertippten Schema den Host (<c>http://htp/…</c>). Solche Adressen gelten
     /// jetzt als unbrauchbar: System-Proxy mit Hinweis und Log.

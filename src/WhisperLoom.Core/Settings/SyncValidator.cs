@@ -119,7 +119,7 @@ public static class SyncValidator
         return value is null || JsonNode.DeepEquals(value, ManagedPaths.Find(current, ProxyUrlPath))
             || (value is JsonValue v && v.TryGetValue<string>(out var url) && ProxyAddress.IsValid(url))
             ? null
-            : $"{ProxyUrlPath}: leer oder http(s)-URL mit Host, z. B. http://proxy:3128";
+            : $"{ProxyUrlPath}: leer oder http(s)-URL mit Host, z. B. http://proxy:3128, ohne @ hinter dem Host";
     }
 
     private static void OneOf(List<string> errors, string path, string value, IEnumerable<string> allowed)

@@ -55,6 +55,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Proxy spelling and stored keys** (FIX-PROXY): adding `http://` to an already used address (`proxy:3128` →
   `http://proxy:3128`) keeps the stored API keys; another host, port or scheme still removes them. User name and password in
   `desktop.proxyUrl` no longer appear in messages, import previews or the output of `import`.
+- **Proxy shown and proxy used** (FIX-PROXYCRED): an address with an `@` after the host (`http://other:8080/@proxy:3128`) is
+  invalid now; the import preview showed `proxy` while the app used `other`. If one is already stored, the system proxy
+  applies, with a notice. If the proxy from `HTTPS_PROXY` answers 407, its user name and password no longer appear in the
+  message, the history or the output of `update`; existing history entries are not changed.
 
 ## [1.0.0] – 2026-11-02
 

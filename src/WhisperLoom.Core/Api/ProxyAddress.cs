@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 
 namespace WhisperLoom.Core.Api;
 
@@ -7,7 +8,7 @@ namespace WhisperLoom.Core.Api;
 /// allein reicht nicht: <c>C:\x</c>, <c>\\host\share</c> und <c>javascript:alert(1)</c> sind absolute URIs, aber
 /// <see cref="WebProxy"/> wirft dafür <see cref="UriFormatException"/>.
 /// </summary>
-public static class ProxyAddress
+public static partial class ProxyAddress
 {
     /// <summary>Schemas, die der Handler für Proxys kennt; andere wirft erst der Aufruf ab (<see cref="NotSupportedException"/>).</summary>
     // Doku: github.com/dotnet/runtime v10.0.0, System.Net.Http/src/Resources/Strings.resx, net_http_invalid_proxy_scheme (abgerufen 2026-12-23)
@@ -26,7 +27,9 @@ public static class ProxyAddress
 
     /// <summary>
     /// Adresse, die der Handler anspricht: Aus <c>proxy.firma.local:3128</c> macht <see cref="WebProxy"/>
-    /// <c>http://proxy.firma.local:3128</c>. null = nicht nutzbar.
+    /// <c>http://proxy.firma.local:3128</c>. null = nicht nutzbar. Dazu gehört ein <c>@</c> hinter dem Host: In
+    /// <c>http://nutzer:1234/geheim@proxy:3128</c> liest .NET <c>nutzer</c> als Host, in <c>http://fremd/@proxy.firma:3128</c>
+    /// hält ein Leser den falschen Teil dafür (FIX-PROXYCRED B1, B7).
     /// </summary>
     public static Uri? Target(string? address)
     {
@@ -36,7 +39,7 @@ public static class ProxyAddress
         }
         try
         {
-            return new WebProxy(address).Address is { Host.Length: > 0 } uri && Schemes.Contains(uri.Scheme) ? uri : null;
+            return new WebProxy(address).Address is { Host.Length: > 0 } uri && Schemes.Contains(uri.Scheme) && !HasAtBehindHost(uri) ? uri : null;
         }
         catch (UriFormatException)
         {
@@ -54,9 +57,12 @@ public static class ProxyAddress
         return !address.Contains("://", StringComparison.Ordinal) && colon >= 0 && address[(colon + 1)..] is ['/' or '\\', ..];
     }
 
+    private static bool HasAtBehindHost(Uri uri) => (uri.PathAndQuery + uri.Fragment).Contains('@', StringComparison.Ordinal);
+
     /// <summary>
-    /// Adresse für Meldungen und Änderungslisten: Nutzer und Passwort werden zu <c>***</c>. Arbeitet auf dem Text, weil auch
-    /// Adressen erscheinen, die keine gültige URL sind (Passwort mit <c>/</c> oder <c>@</c>). Im Zweifel fällt mehr weg.
+    /// Adresse für Meldungen und Änderungslisten: Nutzer und Passwort werden zu <c>***</c>. In einer nutzbaren Adresse
+    /// (<see cref="Target"/>) trennt das letzte <c>@</c> die Zugangsdaten vom Host. In jeder anderen ist offen, was davon Host und
+    /// was Passwort ist: Dann bleibt nur <c>***</c>, die App nutzt sie auch nicht.
     /// </summary>
     public static string WithoutCredentials(string address)
     {
@@ -67,6 +73,17 @@ public static class ProxyAddress
         }
         // Nur ein bekanntes Schema bleibt stehen: In „nutzer://geheim@proxy“ ist der Teil davor der Nutzer.
         var scheme = Schemes.FirstOrDefault(s => address.StartsWith(s + "://", StringComparison.OrdinalIgnoreCase)) is { } known ? known.Length + 3 : 0;
-        return $"{address[..scheme]}***{address[at..]}";
+        return $"{address[..scheme]}***{(IsUsable(address) ? address[at..] : "")}";
     }
+
+    /// <summary>
+    /// Fremder Meldungstext ohne Zugangsdaten: .NET nennt bei einem abgelehnten Tunnel (HTTP 407) die ganze Proxy-Adresse, auch die
+    /// aus <c>HTTPS_PROXY</c>. Alles zwischen dem ersten <c>://</c> und dem letzten <c>@</c> fällt weg, denn das Passwort steht dort
+    /// zum Teil entschlüsselt.
+    /// </summary>
+    // Doku: github.com/dotnet/runtime v10.0.0, System.Net.Http/src/Resources/Strings.resx, net_http_proxy_tunnel_returned_failure_status_code (abgerufen 2026-12-23)
+    public static string HideCredentials(string message) => CredentialsInText().Replace(message, "://***@");
+
+    [GeneratedRegex("://.*@", RegexOptions.Singleline)]
+    private static partial Regex CredentialsInText();
 }

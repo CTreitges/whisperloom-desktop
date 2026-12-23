@@ -85,14 +85,14 @@ public class ProxySpellingKeyTest
         Assert.Equal("Proxy http://proxy.example:3128", Assert.Single(preview.DroppedKeys).Target);
     }
 
-    /// <summary>Alte und neue Adresse in der Änderungsliste (CLI <c>import</c>, Vorschau im Fenster): Host ja, Zugangsdaten nie.</summary>
+    /// <summary>Alte und neue Adresse in der Änderungsliste (CLI <c>import</c>, Vorschau im Fenster): Zugangsdaten nie, den Host nur, wenn die App die Adresse nutzt.</summary>
     [Theory]
     [InlineData("http://nutzer:geheim@proxy.example:3128", "http://***@proxy.example:3128")]
     [InlineData("nutzer:geheim@proxy.example:3128", "***@proxy.example:3128")]
     [InlineData("HTTP://nutzer:geheim@proxy.example:3128/", "HTTP://***@proxy.example:3128/")]
-    [InlineData("http://nutzer:abc@geheim@proxy.example:3128", "http://***@proxy.example:3128")]
-    [InlineData("http://nutzer:abc/geheim@proxy.example:3128", "http://***@proxy.example:3128")]
-    [InlineData("nutzer://geheim@proxy.example:3128", "***@proxy.example:3128")]
+    [InlineData("http://nutzer:abc@geheim@proxy.example:3128", "http://***")]
+    [InlineData("http://nutzer:abc/geheim@proxy.example:3128", "http://***")]
+    [InlineData("nutzer://geheim@proxy.example:3128", "***")]
     [InlineData("http://proxy.example:3128", "http://proxy.example:3128")]
     public void Die_Aenderungsliste_nennt_keine_Zugangsdaten(string url, string shown)
     {
