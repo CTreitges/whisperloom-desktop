@@ -45,11 +45,13 @@ public sealed class IpcRunOnceTest
         return (code, output.ToString().Trim(), error.ToString().Trim());
     });
 
-    private static void AssertHonest((int? Code, string Output, string Error) result)
+    private static void AssertHonest(string verb, (int? Code, string Output, string Error) result)
     {
         Assert.Equal(1, result.Code); // nicht null: das hieße „läuft nicht“ bzw. „noch einmal“
         Assert.Equal("", result.Output);
         Assert.Contains("nicht wiederholt", result.Error, StringComparison.Ordinal);
+        // Nach import, provision und join geht noch ein „reload“ hinaus: die Meldung sagt, welcher Befehl gemeint ist.
+        Assert.Contains($"„{verb}“", result.Error, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -99,7 +101,7 @@ public sealed class IpcRunOnceTest
 
         var (code, stdout, stderr) = await RunCliAsync("status", "--json", "--data-dir", endpoint.DataDir);
 
-        AssertHonest((code, stdout.Trim(), stderr));
+        AssertHonest("status", (code, stdout.Trim(), stderr));
     }
 
     [Fact]
@@ -147,7 +149,7 @@ public sealed class IpcRunOnceTest
         var result = await ForwardAsync(endpoint, Request(endpoint, "toggle"), attempts: 5);
 
         Assert.Equal(1, executed);
-        AssertHonest(result);
+        AssertHonest("toggle", result);
     }
 
     [Fact]
@@ -170,7 +172,7 @@ public sealed class IpcRunOnceTest
 
         var result = await ForwardAsync(endpoint, Request(endpoint, "toggle"), attempts: 5);
 
-        AssertHonest(result);
+        AssertHonest("toggle", result);
         Assert.Equal(1, connections);
         await limit.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => listener);
@@ -189,10 +191,10 @@ public sealed class IpcRunOnceTest
         });
         server.Start();
 
-        var result = await ForwardAsync(endpoint, Request(endpoint, "stop"), attempts: 5, answerTimeout: TimeSpan.FromSeconds(1));
+        var result = await ForwardAsync(endpoint, Request(endpoint, "stop"), attempts: 5, answerTimeout: TimeSpan.FromSeconds(3));
 
         Assert.Equal(1, executed);
-        AssertHonest(result);
+        AssertHonest("stop", result);
     }
 
     [Fact]
@@ -211,7 +213,7 @@ public sealed class IpcRunOnceTest
         var result = await ForwardAsync(endpoint, Request(endpoint, "toggle"), attempts: 3);
 
         Assert.Equal(1, executed);
-        AssertHonest(result);
+        AssertHonest("toggle", result);
     }
 
     [Fact]

@@ -125,8 +125,8 @@ internal static class Program
         }
         if (SendAsync(stream, request, answerTimeout ?? TimeSpan.FromMinutes(10)).GetAwaiter().GetResult() is not { } response)
         {
-            error.WriteLine("Die Verbindung zu WhisperLoom stand, aber es kam keine lesbare Antwort. Der Befehl wurde nicht wiederholt; "
-                + "möglicherweise wurde er trotzdem ausgeführt.");
+            error.WriteLine($"Die Verbindung zu WhisperLoom stand, aber auf „{VerbOf(request)}“ kam keine lesbare Antwort. "
+                + "Dieser Befehl wurde nicht wiederholt; möglicherweise wurde er trotzdem ausgeführt.");
             return 1;
         }
         if (request.Json)
@@ -143,6 +143,8 @@ internal static class Program
         }
         return response.Ok ? 0 : 1;
     }
+
+    private static string VerbOf(CliRequest request) => request.Verb ?? "show";
 
     private static Stream? Connect(InstanceEndpoint endpoint, int attempts)
     {
@@ -168,7 +170,7 @@ internal static class Program
             using var cts = new CancellationTokenSource(answerTimeout);
             try
             {
-                await IpcProtocol.WriteAsync(stream, new IpcRequest(request.Verb ?? "show", request.Args), cts.Token);
+                await IpcProtocol.WriteAsync(stream, new IpcRequest(VerbOf(request), request.Args), cts.Token);
                 return await IpcProtocol.ReadAsync<IpcResponse>(stream, cts.Token);
             }
             catch (Exception e) when (e is IOException or OperationCanceledException)

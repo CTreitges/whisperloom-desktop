@@ -23,7 +23,9 @@ internal static class IpcProtocol
     /// <c>history.latest.raw</c> und <c>.text</c>); JSON schreibt Umlaute und andere Nicht-ASCII-Zeichen als \uXXXX, also
     /// bis zu 6 Bytes je Zeichen. Die längste Markierung eines Bereichs (200 000 Zeichen, <c>UiaSelectionSource.MaxChars</c>)
     /// braucht so höchstens 4,8 MB; 16 MiB lassen gut das Dreifache zu und begrenzen trotzdem, was eine fremde
-    /// Gegenstelle dem Client an Speicher abverlangen kann.
+    /// Gegenstelle dem Client an Speicher abverlangen kann. Mehrere Bereiche, der Strg+C-Rückfall und die Primärauswahl
+    /// unter Linux haben keine eigene Grenze: Wird die Antwort dadurch zu lang, meldet die CLI das (siehe
+    /// <c>Program.Forward</c>), statt den Befehl zu wiederholen.
     /// </summary>
     public const int MaxResponseBytes = 16 * 1024 * 1024;
 
