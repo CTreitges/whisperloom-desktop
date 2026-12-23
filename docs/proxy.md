@@ -26,6 +26,14 @@ gesetzt, verweist der Hinweis auf die IT. Im Log steht
 `proxy mode=manual used=system reason=invalid` (ohne Adresse: `reason=empty`, kein Hinweis), nie die Adresse selbst.
 Schon gespeicherte Formen, die funktionieren (`proxy.firma.local:3128`, `socks5://…`), gelten weiter.
 
+Gespeicherte API-Keys hängen am Proxy, nicht an der Schreibweise: Wer `proxy.firma.local:3128` zu
+`http://proxy.firma.local:3128` ergänzt, behält sie. Bringt eine Datei oder die Firma einen anderen Host, Port oder ein anderes
+Schema mit oder schaltet sie von **System** bzw. **Aus** auf **Manuell**, werden sie gelöscht. Adressen, die bisher nicht
+funktionierten (`10.0.0.9:3128`, `proxy.firma.local` ohne Port), zählen dabei als neuer Proxy.
+
+Nutzer und Passwort in der Adresse (`http://nutzer:passwort@…`) sendet WhisperLoom nicht an den Proxy. Meldungen
+nennen beides nicht; Import-Vorschau und Ausgabe von `import` zeigen dafür `***`.
+
 Per IT-Datei lassen sich beide Felder setzen und sperren (`docs/provisioning.md`, Pfade `desktop.proxyMode`,
 `desktop.proxyUrl`).
 
@@ -107,8 +115,13 @@ Auswahl in der App passend einschränken.
 - **Settings → Network → Proxy**: *System* (default), *Off*, or *Manual* (`http://host:port`). Local services
   (whisper-server, Ollama) never use a proxy. Restart the app after changing the proxy so model downloads pick it up.
 - A manual address must be empty or an `http://`/`https://` URL with a host. Imports, provisioning files and company
-  configurations with a new invalid address are rejected, the previous state stays. If an unusable address is already
-  stored, the app starts with the system proxy, shows a notice and logs `proxy … reason=invalid` without the address.
+  configurations with a new invalid address are rejected, the previous state stays. Exception: if the user has replaced the
+  company default with an own address, that address stays and the invalid default is only a warning (`provision` exits
+  with 0). If an unusable address is already stored, the app starts with the system proxy, shows a notice and logs
+  `proxy … reason=invalid` without the address.
+- Stored API keys belong to the proxy, not to its spelling: changing `proxy.company.local:3128` to
+  `http://proxy.company.local:3128` keeps them; a file or company configuration with another host, port or scheme deletes
+  them. User name and password in the address are never sent to the proxy; messages omit them, import previews show `***`.
 - **Windows, System mode**: environment variables first, otherwise the user's proxy settings, including PAC scripts and
   automatic detection (WPAD). Proxy authentication via **NTLM/Kerberos uses the signed-in Windows account** — no
   password is stored. Basic auth only through `HTTPS_PROXY=http://user:pass@host:port` (plain text, ask your IT).

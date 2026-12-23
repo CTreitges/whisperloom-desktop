@@ -52,6 +52,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Invalid proxy address** (WL-PROXY): an unusable `desktop.proxyUrl` (e.g. `C:\x`) no longer keeps the app from
   starting; the system proxy applies, with a notice and a log entry without the address. Import, provisioning and company
   configuration now reject a new invalid address like the settings window does.
+- **Proxy spelling and stored keys** (FIX-PROXY): adding `http://` to an already used address (`proxy:3128` →
+  `http://proxy:3128`) keeps the stored API keys; another host, port or scheme still removes them. User name and password in
+  a proxy address no longer appear in messages, import previews or the output of `import`.
 
 ## [1.0.0] – 2026-11-02
 
