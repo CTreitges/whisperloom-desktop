@@ -15,6 +15,9 @@ public sealed partial class SetupViewModel
 {
     private SavedKey? _savedKey;
 
+    /// <summary>Eine abgelehnte Adresse ist beim Abschließen weggefallen; gilt, bis der Abschluss ihren Key geprüft hat.</summary>
+    private bool _addressDropped;
+
     /// <summary>Im Assistenten gespeicherter Key; nur im Speicher, nie angezeigt oder geloggt.</summary>
     /// <param name="targets">Ziele (Origins), für die der Nutzer ihn eingegeben hat.</param>
     /// <param name="before">Key, der vor dem Assistenten gespeichert war; null = keiner.</param>
@@ -69,7 +72,7 @@ public sealed partial class SetupViewModel
         {
             return true;
         }
-        key.ServerGone |= !now.IsSubsetOf(KeyTargets(shown));
+        key.ServerGone |= _addressDropped || !now.IsSubsetOf(KeyTargets(shown));
         if (!key.ServerGone)
         {
             return true; // der Nutzer hat den Server selbst geändert, nicht der Neuaufbau
@@ -102,16 +105,17 @@ public sealed partial class SetupViewModel
         {
             return;
         }
-        if (_savedKey is { } key)
-        {
-            key.ServerGone = true;
-        }
+        _addressDropped = true;
         OnPropertyChanged(nameof(ServerUrl));
     }
 
     /// <summary>„Fertig“ und „Später fortsetzen“: Hat das Speichern den Server wegen einer neuen Sperre nicht übernommen, geht sein Key mit.</summary>
-    private Task<bool> TakeBackKeyAfterSaveAsync(SettingsViewModel saved) =>
-        TakeBackKeyAsync(saved, KeyRoutes.OriginsOf(saved.Current, SecretNames.Stt));
+    private async Task<bool> TakeBackKeyAfterSaveAsync(SettingsViewModel saved)
+    {
+        var done = await TakeBackKeyAsync(saved, KeyRoutes.OriginsOf(saved.Current, SecretNames.Stt));
+        _addressDropped &= !done;
+        return done;
+    }
 
     /// <summary>Key-Felder der neuen Arbeitskopie füllen, nachdem der Key eines weggefallenen Servers aus der Ablage ist.</summary>
     private async Task LoadKeysAsync(SettingsViewModel old, SettingsViewModel fresh)

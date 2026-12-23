@@ -162,6 +162,11 @@ public sealed partial class SetupViewModel : IDisposable
         StopMic();
         Join?.Deactivate();
         Status = "";
+        if (Steps.Contains(SetupStep.Recognition) && ShowServer && _invalidServerUrl is null && Settings.Errors[UrlPath].Length > 0)
+        {
+            Status = ServerError; // das Speichern lehnte ab und ersetzte den Hinweis am Feld durch einen allgemeinen
+            return;
+        }
         DropHiddenAddress();
         var settings = Settings; // wie in Finish
         await settings.Save();

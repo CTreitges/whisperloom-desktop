@@ -77,6 +77,7 @@ public sealed class SetupReloadKeyTest
         await close.ExecuteAsync(null);
         Assert.NotEqual("", rig.Vm.Status); // nichts gespeichert, der Grund steht da
         Assert.Equal((0, "openai"), (rig.Closed, rig.Store.Load().Stt.ProviderId));
+        Assert.Equal(Loc.Instance["Validation_PublicHttp"], rig.Vm.ServerError); // sagt weiter, was zu ändern ist
 
         rig.Vm.ServerUrl = Private;
         await close.ExecuteAsync(null);
@@ -124,6 +125,30 @@ public sealed class SetupReloadKeyTest
         Assert.Equal((choice == "offline" ? "offline" : "online", ""), (saved.Engine ?? "online", saved.Stt.BaseUrl));
         var (url, key) = await DictationAsync(saved, rig.Secrets);
         Assert.True(url.Length == 0 || key.Length == 0, url); // kein Ziel oder kein Key
+    }
+
+    [AvaloniaFact]
+    public async Task A_corrected_address_keeps_its_key_after_a_finish_that_failed_later_on()
+    {
+        using var rig = new SetupReloadRig();
+        var autostart = new FakeAutostart { FailWrites = true };
+        using var vm = new SetupViewModel(new SettingsViewModel(rig.Host.Controller, rig.Secrets, new FakeAccessChecker()), new WhisperLoom.App.Setup.SetupState(rig.Data),
+            autostart, null, null, true, "whisperloom toggle") { AutostartEnabled = true };
+        vm.Settings.SttProvider = vm.Settings.SttProviders.Single(p => p.Value == ProviderCatalog.CustomId);
+        vm.ServerUrl = Rejected;
+        await SaveKeyAsync(vm, TypedKey);
+        await rig.ProvisionAsync(LockedLanguage);
+        vm.Settings.Local.Engine = vm.Settings.Local.Engines.Single(e => e.Value == "offline");
+        await vm.FinishCommand.ExecuteAsync(null);
+        Assert.Equal(Loc.Instance["Setup_AutostartError"], vm.Status); // gespeichert, aber noch offen
+
+        autostart.FailWrites = false;
+        vm.Settings.Local.Engine = vm.Settings.Local.Engines.Single(e => e.Value == "online");
+        vm.ServerUrl = Private;
+        await vm.FinishCommand.ExecuteAsync(null);
+
+        Assert.Equal("", vm.Status);
+        Assert.Equal((Private, TypedKey), await DictationAsync(rig.Store.Load(), rig.Secrets));
     }
 
     [AvaloniaFact]
