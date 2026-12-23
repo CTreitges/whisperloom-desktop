@@ -264,3 +264,13 @@ Kein neuer Typ im Core: Der Stand steht im App-Abschnitt `desktop`, den der Core
 |---|---|
 | App-Abschnitt `desktop.tourSeenVersion` (`DesktopSettings.TourSeenVersion`, Zahl) | zuletzt gesehene Tour-Version (`TourCatalog.Version`, derzeit 1); fehlt das Feld oder ist es 0, gilt die Tour als nie gesehen. Gerätelokal (`DeviceLocal`): Export, Sync und Provisioning lassen es weg, ein Import überschreibt es nicht. Format in `docs/settings-format.md` |
 
+
+### WL-IPC: Befehle an die laufende Instanz (additiv)
+
+Kein Feld ändert sich: Jede Antwort trägt weiter den vollen Status (`status --json`) mit `lastRaw`, `lastResult` und `history.latest`.
+
+| Typ / Member | Inhalt |
+|---|---|
+| App: `IpcProtocol.MaxRequestBytes` (64 KiB), `MaxResponseBytes` (16 MiB) | Obergrenzen je Richtung, ersetzen `MaxLineChars`; was länger ist, gilt als nicht lesbar |
+| App: `Program.Forward` | wiederholt nur das Verbinden; steht die Verbindung, geht der Befehl genau einmal hinaus |
+| Exit-Code weitergereichter Befehle | 0 = ok, 1 = abgelehnt oder keine lesbare Antwort (Meldung auf stderr, stdout leer), 3 = App läuft nicht (`status --json`: `{"running":false}`) |

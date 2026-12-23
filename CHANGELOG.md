@@ -49,6 +49,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   data for a moment; the Providers page reads its keys once instead of on every visit.
 - **Command line** (W3-FUND): redirected output (scripts, pipes) is now UTF-8 on Windows too; umlauts in `warn`/`error`
   lines no longer arrive as replacement characters.
+- **Command line**: a command runs exactly once even if the last text was very long. Before, the answer became
+  unreadable from roughly 15,000 characters on, `toggle`, `start` and `process-selection` were sent up to 50 times (each
+  a paid model call), and `status --json` reported the running app as `{"running":false}`. If the connection breaks after
+  sending, the CLI now says so (exit 1) instead of repeating the command.
 
 ## [1.0.0] – 2026-11-02
 
