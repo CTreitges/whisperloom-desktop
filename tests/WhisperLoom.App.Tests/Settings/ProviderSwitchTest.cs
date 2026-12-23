@@ -12,18 +12,6 @@ using WhisperLoom.Core.Settings;
 
 namespace WhisperLoom.App.Tests.Settings;
 
-/// <summary>Merkt sich, welcher Key bei „Verbindung testen“ an welches Ziel ging.</summary>
-internal sealed class KeyRecordingChecker : IAccessChecker
-{
-    public (string ProviderId, string BaseUrl, string? Key)? Last { get; private set; }
-
-    public Task<AccessResult> CheckAsync(string providerId, string baseUrl, string? key, CancellationToken ct)
-    {
-        Last = (providerId, baseUrl, key);
-        return Task.FromResult(new AccessResult(true, "Access_Ok", 200));
-    }
-}
-
 /// <summary>
 /// WL-SCHLUESSELZIEL, Einstellungsfenster (Sofort-Speichern): Adresse und Key eines Zugangs gehören zu dem Anbieter, für den sie
 /// eingegeben wurden. Nach einem Wechsel gehen Diktate und Key nur an den gewählten Anbieter, für alle vier Zugänge.
@@ -34,82 +22,6 @@ public sealed class ProviderSwitchTest
     private const string CloudKey = "test-key-not-real-202";
     private const string Server = "https://stt.example.test/v1";
     private const string OpenAi = "https://api.openai.com/v1";
-
-    /// <summary>Ein Zugang mit seinen Feldern: Name des Keys, Auswahl, Adresse, Key-Feld und Auflösung wie beim Diktat.</summary>
-    public sealed class Slot(string key)
-    {
-        public string Key { get; } = key;
-
-        public void Choose(SettingsViewModel vm, string providerId)
-        {
-            switch (Key)
-            {
-                case SecretNames.Stt: vm.SttProvider = vm.SttProviders.Single(c => c.Value == providerId); break;
-                case SecretNames.SttFallback: vm.SttFallbackProvider = vm.SttProviders.Single(c => c.Value == providerId); break;
-                case SecretNames.Llm: vm.LlmProvider = vm.LlmProviders.Single(c => c.Value == providerId); break;
-                default: vm.LlmFallbackProvider = vm.LlmFallbackProviders.Single(c => c.Value == providerId); break;
-            }
-        }
-
-        public void TypeAddress(SettingsViewModel vm, string url)
-        {
-            switch (Key)
-            {
-                case SecretNames.Stt: vm.SttBaseUrl = url; break;
-                case SecretNames.SttFallback: vm.SttFallbackBaseUrl = url; break;
-                case SecretNames.Llm: vm.LlmBaseUrl = url; break;
-                default: vm.LlmFallbackBaseUrl = url; break;
-            }
-        }
-
-        public string Address(SettingsViewModel vm) => Key switch
-        {
-            SecretNames.Stt => vm.SttBaseUrl,
-            SecretNames.SttFallback => vm.SttFallbackBaseUrl,
-            SecretNames.Llm => vm.LlmBaseUrl,
-            _ => vm.LlmFallbackBaseUrl,
-        };
-
-        public KeyFieldViewModel Field(SettingsViewModel vm) => Key switch
-        {
-            SecretNames.Stt => vm.SttKey,
-            SecretNames.SttFallback => vm.SttFallbackKey,
-            SecretNames.Llm => vm.LlmKey,
-            _ => vm.LlmFallbackKey,
-        };
-
-        /// <summary>Anderer Anbieter bei den übrigen Zugängen, damit nichts geerbt wird.</summary>
-        public WhisperLoomSettings Saved(string providerId, string url)
-        {
-            var s = new WhisperLoomSettings();
-            s.Stt.ProviderId = "groq";
-            s.SttFallback = new() { Enabled = true, ProviderId = "groq" };
-            s.Llm.ProviderId = "groq";
-            s.LlmFallback = new() { Enabled = true, ProviderId = "groq" };
-            switch (Key)
-            {
-                case SecretNames.Stt: (s.Stt.ProviderId, s.Stt.BaseUrl) = (providerId, url); break;
-                case SecretNames.SttFallback: (s.SttFallback.ProviderId, s.SttFallback.BaseUrl) = (providerId, url); break;
-                case SecretNames.Llm: (s.Llm.ProviderId, s.Llm.BaseUrl) = (providerId, url); break;
-                default: (s.LlmFallback.ProviderId, s.LlmFallback.BaseUrl) = (providerId, url); break;
-            }
-            return s;
-        }
-
-        /// <summary>Wohin geht der Zugang mit dem gespeicherten Stand, und mit welchem Key?</summary>
-        public async Task<(string Url, string Key)> TargetAsync(WhisperLoomSettings saved, ISecretStore secrets)
-        {
-            var keys = await SettingsAccess.KeysAsync(secrets, CancellationToken.None, saved);
-            var access = Key switch
-            {
-                SecretNames.Stt => SettingsAccess.Stt(saved, keys),
-                SecretNames.SttFallback => SettingsAccess.SttFallback(saved, keys)!,
-                SecretNames.Llm => SettingsAccess.Llm(saved, keys),
-                _ => SettingsAccess.LlmFallback(saved, keys)!,
-            };
-            return (access.BaseUrl, access.ApiKey);
-        }
-    }
 
     private sealed class Window : IDisposable
     {
@@ -151,7 +63,7 @@ public sealed class ProviderSwitchTest
     [MemberData(nameof(Slots))]
     public async Task Switching_from_the_own_server_sends_dictations_and_key_only_to_the_new_provider(string name)
     {
-        var slot = new Slot(name);
+        var slot = new AccessSlot(name);
         using var w = new Window(slot.Saved("custom", Server));
         w.Memory.Values[name] = ServerKey;
         await w.Vm.LoadKeysAsync();
@@ -171,7 +83,7 @@ public sealed class ProviderSwitchTest
     [MemberData(nameof(Slots))]
     public async Task Switching_to_the_own_server_never_sends_it_the_key_of_the_old_provider(string name)
     {
-        var slot = new Slot(name);
+        var slot = new AccessSlot(name);
         using var w = new Window(slot.Saved("openai", ""));
         w.Memory.Values[name] = CloudKey;
         await w.Vm.LoadKeysAsync();
@@ -191,7 +103,7 @@ public sealed class ProviderSwitchTest
     [MemberData(nameof(Slots))]
     public async Task Switching_back_restores_address_and_key_together_while_the_window_is_open(string name)
     {
-        var slot = new Slot(name);
+        var slot = new AccessSlot(name);
         using var w = new Window(slot.Saved("custom", Server));
         w.Memory.Values[name] = ServerKey;
         await w.Vm.LoadKeysAsync();
@@ -214,7 +126,7 @@ public sealed class ProviderSwitchTest
     [MemberData(nameof(Slots))]
     public async Task After_closing_the_window_switching_back_starts_empty(string name)
     {
-        var slot = new Slot(name);
+        var slot = new AccessSlot(name);
         using var w = new Window(slot.Saved("custom", Server));
         w.Memory.Values[name] = ServerKey;
         slot.Choose(w.Vm, "openai");
@@ -235,7 +147,7 @@ public sealed class ProviderSwitchTest
     public async Task An_own_address_for_a_fixed_provider_keeps_working(string name)
     {
         const string proxy = "https://ki-proxy.example.test/v1";
-        var slot = new Slot(name);
+        var slot = new AccessSlot(name);
         using var w = new Window(slot.Saved("openai", ""));
         w.Memory.Values[name] = CloudKey;
         await w.Vm.LoadKeysAsync();
@@ -253,7 +165,7 @@ public sealed class ProviderSwitchTest
     [MemberData(nameof(Slots))]
     public async Task A_saved_address_of_a_fixed_provider_is_shown_and_not_rewritten(string name)
     {
-        var slot = new Slot(name);
+        var slot = new AccessSlot(name);
         using var w = new Window(slot.Saved("openai", Server));
         w.Memory.Values[name] = CloudKey;
         var recognition = new RecognitionPageViewModel(w.Vm);
@@ -311,7 +223,7 @@ public sealed class ProviderSwitchTest
     [AvaloniaFact]
     public async Task Undo_and_a_half_typed_key_end_with_the_switch()
     {
-        var slot = new Slot(SecretNames.Stt);
+        var slot = new AccessSlot(SecretNames.Stt);
         using var w = new Window(slot.Saved("custom", Server));
         w.Memory.Values[slot.Key] = ServerKey;
         await w.Vm.LoadKeysAsync();
@@ -342,7 +254,7 @@ public sealed class ProviderSwitchTest
             seen.Add(r.Latin1);
             return new WhisperLoom.Core.Tests.Support.FakeResponse(200, """{"data":[{"id":"m1"}]}""");
         });
-        var slot = new Slot(SecretNames.Stt);
+        var slot = new AccessSlot(SecretNames.Stt);
         using var w = new Window(slot.Saved("openai", ""));
         w.Memory.Values[slot.Key] = CloudKey;
         await w.Vm.LoadKeysAsync();
@@ -355,13 +267,85 @@ public sealed class ProviderSwitchTest
         Assert.DoesNotContain(CloudKey, Assert.Single(seen), StringComparison.Ordinal);
     }
 
+    /// <summary>Bei einem Eintrag ist das Key-Feld zu: Die Zeile darunter sagt, dass der bisherige Key nicht mitkommt.</summary>
+    [AvaloniaFact]
+    public async Task Switching_to_an_entry_says_that_the_key_stays_behind()
+    {
+        var slot = new AccessSlot(SecretNames.Stt);
+        var s = slot.Saved("openai", "");
+        s.Providers.Custom.Add(new CustomProvider { Id = "labor", Name = "Labor", BaseUrl = Server, KeyOptional = true });
+        using var w = new Window(s);
+        w.Memory.Values[slot.Key] = CloudKey;
+        await w.Vm.LoadKeysAsync();
+
+        slot.Choose(w.Vm, "custom:labor");
+        await w.Vm.Pending;
+        Assert.Equal("Key_OtherProviderEntry", w.Vm.SttKeyHint);
+        Assert.Equal((Server, ""), await slot.TargetAsync(w.Saved, w.Secrets));
+        Assert.Empty(w.Memory.Values);
+
+        slot.Choose(w.Vm, "openai");
+        await w.Vm.Pending;
+        Assert.Equal((OpenAi, CloudKey), await slot.TargetAsync(w.Saved, w.Secrets));
+        slot.Field(w.Vm).DeleteCommand.Execute(null);
+        slot.Choose(w.Vm, "custom:labor");
+        Assert.Equal("Key_AtEntry", w.Vm.SttKeyHint); // kein Key, nichts zu melden
+    }
+
+    /// <summary>
+    /// Unter Firmen-Verwaltung gibt die Ablage einen eigenen Key frei, sobald der Nutzer Anbieter und Adresse selbst gewählt hat.
+    /// Der Wechsel zählt als solche Wahl und darf den Key des alten Anbieters trotzdem nicht freigeben.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Under_company_management_the_own_key_does_not_follow_the_switch()
+    {
+        var slot = new AccessSlot(SecretNames.Stt);
+        var s = slot.Saved("openai", "");
+        s.Management.ServerUrl = "https://wl.example.com";
+        s.Management.State = "approved";
+        var policy = new PolicySettings
+        {
+            Defaults = new Dictionary<string, System.Text.Json.JsonElement>
+            {
+                ["stt.providerId"] = System.Text.Json.JsonSerializer.SerializeToElement("custom"),
+                ["stt.baseUrl"] = System.Text.Json.JsonSerializer.SerializeToElement(Server),
+            },
+        };
+        var dir = Directory.CreateTempSubdirectory("wl-switch-").FullName;
+        try
+        {
+            var user = new MemorySecretStore();
+            ControllerFixture? f = null;
+            var store = new WhisperLoom.App.Management.CompanySecretStore(user, new MemorySecretStore(), () => f?.Controller.Settings ?? s, () => policy,
+                () => new Dictionary<string, WhisperLoom.App.Management.KeyTarget>(), new WhisperLoom.App.Management.OwnKeyTargets(dir));
+            using var w = new Window(s, store, policy);
+            f = w.F;
+            await TypeKey(slot.Field(w.Vm), CloudKey);
+            Assert.Equal((OpenAi, CloudKey), await slot.TargetAsync(w.Saved, store));
+
+            slot.Choose(w.Vm, "groq");
+            await w.Vm.Pending;
+
+            Assert.True(WhisperLoom.App.Management.CompanySecretStore.UserChoseTarget(w.Saved, SecretNames.Stt));
+            Assert.Equal(("https://api.groq.com/openai/v1", ""), await slot.TargetAsync(w.Saved, store));
+
+            slot.Choose(w.Vm, "openai");
+            await w.Vm.Pending;
+            Assert.Equal((OpenAi, CloudKey), await slot.TargetAsync(w.Saved, store));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     /// <summary>„Auf Firmenvorgabe zurücksetzen“ beim Anbieter ist auch ein Wechsel: die eigene Adresse geht mit.</summary>
     [AvaloniaTheory]
     [InlineData(null, OpenAi)]
     [InlineData("https://ki-proxy.example.test/v1", "https://ki-proxy.example.test/v1")]
     public async Task Resetting_the_provider_to_the_company_default_drops_the_own_address(string? companyUrl, string expected)
     {
-        var slot = new Slot(SecretNames.Stt);
+        var slot = new AccessSlot(SecretNames.Stt);
         var defaults = new Dictionary<string, System.Text.Json.JsonElement>
         {
             ["stt.providerId"] = System.Text.Json.JsonSerializer.SerializeToElement("openai"),
