@@ -61,10 +61,15 @@ public static partial class ProxyAddress
     /// <summary>
     /// Ein <c>@</c>, das nicht Zugangsdaten und Host trennt. Gezählt wird im Text, denn die Teile der <see cref="Uri"/> sind nicht
     /// vollständig: Aus <c>http://x@[::1%25@proxy.firma]:3128</c> lässt <see cref="Uri.Host"/> die Zone weg, aus
-    /// <c>http://x@[::1/64%25@proxy.firma]:3128</c> auch <see cref="Uri.IdnHost"/> (FIX-PROXYZONE).
+    /// <c>http://x@[::1/64%25@proxy.firma]:3128</c> auch <see cref="Uri.IdnHost"/> (FIX-PROXYZONE). Leere Zugangsdaten
+    /// (<c>http://@proxy:3128</c>) stehen nicht in <see cref="Uri.UserInfo"/>, ihr <c>@</c> folgt direkt auf das Schema.
     /// </summary>
     // Doku: https://learn.microsoft.com/dotnet/api/system.uri.host und …/system.uri.idnhost (abgerufen 2026-12-23)
-    private static bool HasAtBehindCredentials(string address, Uri uri) => address.Count(c => c == '@') > (uri.UserInfo.Length > 0 ? 1 : 0);
+    private static bool HasAtBehindCredentials(string address, Uri uri)
+    {
+        var credentials = uri.UserInfo.Length > 0 || address.Split("://", 2)[^1] is ['@', ..];
+        return address.Count(c => c == '@') > (credentials ? 1 : 0);
+    }
 
     /// <summary>
     /// Adresse für Meldungen und Änderungslisten: Nutzer und Passwort werden zu <c>***</c>. In einer nutzbaren Adresse

@@ -33,6 +33,7 @@ public class ProxyShownHostTest
         "http://[fe80::1%25eth0]:3128",
         "http://nutzer:geheim@[fe80::1%25eth0]:3128",
         "http://m\u00FCller.example:3128",
+        "http://@proxy.firma.example:3128",
         "http://proxy.firma.example:3128",
     ];
 
@@ -57,6 +58,8 @@ public class ProxyShownHostTest
         "http://x@[2001:db8::1/64%25@proxy.firma.example]:3128",
         "http://x@[2001:db8::1/64%25@[2001:db8::2]:3128",
         "http://[2001:db8::1/64%25@proxy.firma.example#]:3128",
+        "http://[2001:db8::1/64%25://@proxy.firma.example#]:3128",
+        "http://@[2001:db8::1/64%25@proxy.firma.example]:3128",
         "http://fremd.example\uFF0Fproxy.firma.example:3128",
         "http://nutzer:1234/geheim@proxy.firma.example:3128",
         "http://nutzer:1234?geheim@proxy.firma.example:3128",
