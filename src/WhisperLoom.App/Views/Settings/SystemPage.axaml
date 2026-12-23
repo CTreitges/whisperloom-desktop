@@ -83,7 +83,7 @@
             </ListBox>
           </ds:SettingRow>
           <!-- WL-VORSCHAU: Hinweis und Warnungen stehen vor dem Knopf, nicht darunter: Wer klickt, ist an ihnen vorbeigekommen. -->
-          <ds:HintRow x:Name="SyncChanged" Kind="Warning" TextKey="Sync_PreviewChanged" IsVisible="{Binding PreviewChanged}" Margin="16,0,16,8"
+          <ds:HintRow x:Name="SyncChanged" Kind="Warning" Text="{Binding ChangedHint}" IsVisible="{Binding PreviewChanged}" Margin="16,0,16,8"
                       AutomationProperties.LiveSetting="Assertive" />
           <ds:HintRow x:Name="SyncStatus" Text="{Binding Status}" IsVisible="{Binding Status.Length}" Margin="16,0,16,12"
                       AutomationProperties.LiveSetting="Polite" />

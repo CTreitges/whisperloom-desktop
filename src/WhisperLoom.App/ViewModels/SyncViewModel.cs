@@ -13,8 +13,8 @@ namespace WhisperLoom.App.ViewModels;
 /// <summary>Eine Zeile der Import-Vorschau.</summary>
 public sealed record ChangeRow(string Path, string Old, string New, bool Locked)
 {
-    /// <summary>Eine Zeile Anzeige: Feldnamen einer fremden Datei können Umbrüche enthalten, die Werte sind JSON-Text.</summary>
-    public string Text => VisibleText.Clean($"{Path}: {Old} → {New}") + (Locked ? "  (" + Loc.Instance["Policy_ByIt"] + ")" : "");
+    /// <summary>Eine Zeile Anzeige; Feldnamen und Werte stammen aus der fremden Datei.</summary>
+    public string Text => VisibleText.OneLine($"{Path}: {Old} → {New}") + (Locked ? "  (" + Loc.Instance["Policy_ByIt"] + ")" : "");
 }
 
 /// <summary>
@@ -51,7 +51,12 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
     private bool _canApply;
 
     /// <summary>„Übernehmen“ hat nichts geschrieben, weil der Import nicht mehr der gezeigten Vorschau entsprach; die neue steht da.</summary>
-    [ObservableProperty] private bool _previewChanged;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChangedHint))]
+    private bool _previewChanged;
+
+    /// <summary>Hinweis zu <see cref="PreviewChanged"/>, sonst leer: Screenreader sagen einen Text an, wenn er sich ändert.</summary>
+    public string ChangedHint => PreviewChanged ? Loc.Instance["Sync_PreviewChanged"] : "";
 
     /// <summary>Nach dem Übernehmen: das Einstellungsfenster muss neu laden (seine Kopie ist veraltet).</summary>
     public event Action? Applied;
@@ -80,7 +85,7 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
         }
         catch (Exception e) when (e is SyncFormatException or NotSupportedException)
         {
-            Status = Loc.Instance["Sync_Invalid"] + " " + VisibleText.Clean(e.Message);
+            Status = Loc.Instance["Sync_Invalid"] + " " + VisibleText.OneLine(e.Message);
         }
     }
 
@@ -148,7 +153,7 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
             : Loc.Instance.Format("Sync_KeyDropWarning", d.Name, d.Target)));
         lines.AddRange(preview.EnterDisabled.Select(p => Loc.Instance.Format("Sync_EnterDisabled", p)));
         lines.AddRange(preview.DictationTargets.Select(t => Loc.Instance.Format("Sync_DictationTarget", t)));
-        return string.Join("\n", [title, .. lines.Select(l => "• " + VisibleText.Clean(l).Replace('•', '·'))]);
+        return string.Join("\n", [title, .. lines.Select(l => "• " + VisibleText.OneLine(l).Replace('•', '·'))]);
     }
 
     /// <summary>

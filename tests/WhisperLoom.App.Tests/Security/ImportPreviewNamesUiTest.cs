@@ -64,6 +64,8 @@ public sealed class ImportPreviewNamesUiTest
     [InlineData(' ')]
     [InlineData('\u00a0')]
     [InlineData('\u2003')] // breites Leerzeichen
+    [InlineData('\u2800')] // leeres Braille-Muster
+    [InlineData('\u3164')] // Hangul-Füllzeichen
     public async Task Padding_does_not_push_text_to_the_start_of_the_next_wrapped_line(char space)
     {
         using var f = new ControllerFixture();
@@ -71,6 +73,19 @@ public sealed class ImportPreviewNamesUiTest
         var sync = await Preview(f, ModeFile("Shell" + padding + "x", "Kürze." + padding + FakeLine));
 
         Assert.Contains("• Neuer eigener Modus „Shell x“: Kürze. " + FakeLine, sync.Status, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task Padding_in_field_names_makes_no_extra_line_either()
+    {
+        using var f = new ControllerFixture();
+        var padding = new string(' ', 120);
+
+        var sync = await Preview(f, JsonSerializer.Serialize(new Dictionary<string, object> { ["desktop"] = new Dictionary<string, object> { ["neu" + padding + "x"] = 1 } }));
+        Assert.Contains(sync.Changes, c => c.Text.StartsWith("desktop.neu x: ", StringComparison.Ordinal));
+
+        await sync.Preview(JsonSerializer.Serialize(new { secrets = new Dictionary<string, object> { ["a" + padding + FakeLine] = 5 } }));
+        Assert.Contains("secrets.a " + FakeLine + " muss", sync.Status, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

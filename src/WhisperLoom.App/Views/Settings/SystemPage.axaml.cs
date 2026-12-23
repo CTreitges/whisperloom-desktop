@@ -24,6 +24,11 @@ public partial class SystemPage : UserControl
                 // Nach dem Layout; zuerst die Warnungen, dann der Hinweis darüber, damit beides im Bild ist, wenn es passt.
                 Dispatcher.UIThread.Post(() =>
                 {
+                    // Der Knopf war beim Rechnen kurz gesperrt und hat dabei den Fokus verloren; er wird gleich wieder gebraucht.
+                    if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null)
+                    {
+                        ApplyImportButton.Focus();
+                    }
                     SyncStatus.BringIntoView();
                     SyncChanged.BringIntoView();
                 }, DispatcherPriority.Background);

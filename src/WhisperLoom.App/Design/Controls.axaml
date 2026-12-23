@@ -180,8 +180,10 @@
           <Grid ColumnDefinitions="Auto,*,Auto">
             <ds:LoomIcon Name="PART_Icon" Width="20" Height="20" Margin="0,0,10,0" VerticalAlignment="Top"
                       Data="{DynamicResource Loom.Icon.Info}" Foreground="{DynamicResource Loom.TextSecondary}" />
+            <!-- Avalonia meldet Screenreadern nur die Textänderung des TextBlock selbst, nicht der Zeile: LiveSetting durchreichen. -->
             <TextBlock Name="PART_Text" Grid.Column="1" Text="{TemplateBinding ShownText}" TextWrapping="Wrap" VerticalAlignment="Center"
-                       FontSize="{DynamicResource Loom.Font.Body}" Foreground="{DynamicResource Loom.Text}" />
+                       FontSize="{DynamicResource Loom.Font.Body}" Foreground="{DynamicResource Loom.Text}"
+                       AutomationProperties.LiveSetting="{TemplateBinding AutomationProperties.LiveSetting}" />
             <Button Name="PART_Action" Grid.Column="2" Classes="text" IsVisible="False" Margin="12,0,0,0" VerticalAlignment="Center"
                     Command="{TemplateBinding ActionCommand}" CommandParameter="{TemplateBinding ActionParameter}"
                     AutomationProperties.Name="{TemplateBinding ActionText}">

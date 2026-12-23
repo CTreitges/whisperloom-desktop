@@ -278,12 +278,10 @@ public static class SyncImport
     internal const int ShownIdMax = 64;
 
     /// <summary>
-    /// Die ID stammt aus der fremden Datei: ohne Steuer- und Formatzeichen (<see cref="Text.VisibleText"/>) und höchstens
-    /// <paramref name="max"/> Zeichen, danach „…“ — so bringt eine Datei keinen beliebig langen Text in die Vorschau. Leerraum
-    /// am Stück wird ein Leerzeichen, sonst schiebt eine Datei Text an den Anfang der nächsten umbrochenen Zeile.
+    /// Die ID stammt aus der fremden Datei: ohne Steuer- und Formatzeichen (<see cref="Text.VisibleText.OneLine"/>) und höchstens
+    /// <paramref name="max"/> Zeichen, danach „…“ — so bringt eine Datei keinen beliebig langen Text in die Vorschau.
     /// </summary>
-    internal static string ShownId(string id, int max = ShownIdMax) =>
-        Shorten(string.Join(' ', Text.VisibleText.Clean(id).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), max);
+    internal static string ShownId(string id, int max = ShownIdMax) => Shorten(Text.VisibleText.OneLine(id), max);
 
     /// <summary>Höchstens <paramref name="max"/> Zeichen, danach „…“; trennt kein Surrogat-Paar.</summary>
     internal static string Shorten(string text, int max)

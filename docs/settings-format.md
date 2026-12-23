@@ -35,7 +35,7 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
   Key gespeichert, Einstellung oder Richtlinie geändert), erscheint zuerst die neue Vorschau; geschrieben wird erst beim
   nächsten Klick.
 - **Text aus der Datei** (Namen, Feldnamen, Anweisungen) erzeugt in Vorschau und Warnungen keine eigene Zeile: Umbrüche und
-  verborgene Zeichen fallen weg, jede Meldung der App beginnt mit „•“. Namen von Modi und Profilen sind dort auf 64 Zeichen
+  verborgene Zeichen fallen weg, Leerraum am Stück wird ein Leerzeichen, jede Meldung der App beginnt mit „•“. Namen von Modi und Profilen sind dort auf 64 Zeichen
   gekürzt, die erste Zeile einer Anweisung auf 200. In der Liste der Änderungen steht ein langer Name ganz, wenn er sich erst
   hinter der Kürzung vom alten unterscheidet. Gespeichert wird der Name unverändert.
 - **Fremde Dateien lenken keinen Key um.** Ändert ein Import `*.baseUrl`, `*.providerId` oder einen manuellen Proxy
