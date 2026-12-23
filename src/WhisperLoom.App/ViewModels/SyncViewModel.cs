@@ -6,13 +6,15 @@ using WhisperLoom.App.Cli;
 using WhisperLoom.App.Services;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Settings;
+using WhisperLoom.Core.Text;
 
 namespace WhisperLoom.App.ViewModels;
 
 /// <summary>Eine Zeile der Import-Vorschau.</summary>
 public sealed record ChangeRow(string Path, string Old, string New, bool Locked)
 {
-    public string Text => $"{Path}: {Old} → {New}" + (Locked ? "  (" + Loc.Instance["Policy_ByIt"] + ")" : "");
+    /// <summary>Eine Zeile Anzeige: Feldnamen einer fremden Datei können Umbrüche enthalten, die Werte sind JSON-Text.</summary>
+    public string Text => VisibleText.Clean($"{Path}: {Old} → {New}") + (Locked ? "  (" + Loc.Instance["Policy_ByIt"] + ")" : "");
 }
 
 /// <summary>
@@ -25,8 +27,11 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
 {
     public const string SuggestedFileName = "whisperloom-settings.json";
 
-    private ImportPreview? _preview;
+    /// <summary>Datei der gezeigten Vorschau; null = keine.</summary>
     private string? _json;
+
+    /// <summary>Meldungstext der gezeigten Vorschau (<see cref="Status"/> kann inzwischen etwas anderes sagen).</summary>
+    private string _shownText = "";
 
     public ObservableCollection<ChangeRow> Changes { get; } = [];
 
@@ -47,35 +52,59 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
     public async Task Preview(string json)
     {
         Changes.Clear();
-        _preview = null;
+        _json = null;
         CanApply = false;
-        ImportPreview preview;
         try
         {
-            var file = SyncDocument.Parse(json);
-            var stored = await SyncCommands.StoredKeysAsync(secrets, CancellationToken.None, controller.Settings, SyncImport.ProviderKeyNames(file));
-            preview = SyncImport.Preview(controller.Settings, file, controller.Policy, stored);
+            var preview = await ComputeAsync(json);
+            Show(json, preview, Rows(preview), Text(preview));
         }
         catch (SyncFormatException e) when (SyncCommands.RejectionText(e.Code) is { } text)
         {
             // FIX-CASE-KEYS: Köder-Name (Schreibweise, Punkt); Erkennung nur mit Metadaten.
             controller.Log.Event("import.rejected", ("reason", e.Code), ("verb", "preview"));
             Status = Loc.Instance["Sync_Invalid"] + " " + text;
-            return;
         }
         catch (Exception e) when (e is SyncFormatException or NotSupportedException)
         {
-            Status = Loc.Instance["Sync_Invalid"] + " " + e.Message;
-            return;
+            Status = Loc.Instance["Sync_Invalid"] + " " + VisibleText.Clean(e.Message);
         }
-        foreach (var c in preview.Changes)
+    }
+
+    /// <summary>Was der Import beim aktuellen Stand der App ergäbe (Einstellungen, Richtlinie, gespeicherte Keys).</summary>
+    private async Task<ImportPreview> ComputeAsync(string json)
+    {
+        var file = SyncDocument.Parse(json);
+        var stored = await SyncCommands.StoredKeysAsync(secrets, CancellationToken.None, controller.Settings, SyncImport.ProviderKeyNames(file));
+        return SyncImport.Preview(controller.Settings, file, controller.Policy, stored);
+    }
+
+    private void Show(string json, ImportPreview preview, List<ChangeRow> rows, string text, string hint = "")
+    {
+        Changes.Clear();
+        foreach (var row in rows)
         {
-            Changes.Add(new ChangeRow(c.Path, c.Old ?? "–", c.New ?? "–", c.Locked));
+            Changes.Add(row);
         }
-        foreach (var d in preview.DroppedKeys)
-        {
-            Changes.Add(new ChangeRow("secrets." + d.Name, Loc.Instance["Sync_KeyStored"], Loc.Instance.Format("Sync_KeyDeleted", d.Target), false));
-        }
+        Status = hint + text;
+        _shownText = text;
+        _json = json;
+        CanApply = preview.CanApply && preview.Changes.Any(c => !c.Locked);
+    }
+
+    private static List<ChangeRow> Rows(ImportPreview preview) =>
+    [
+        .. preview.Changes.Select(c => new ChangeRow(c.Path, c.Old ?? "–", c.New ?? "–", c.Locked)),
+        .. preview.DroppedKeys.Select(d =>
+            new ChangeRow("secrets." + d.Name, Loc.Instance["Sync_KeyStored"], Loc.Instance.Format("Sync_KeyDeleted", d.Target), false)),
+    ];
+
+    /// <summary>
+    /// Zahl der Änderungen bzw. Fehler, dann jede Warnung auf ihrer Zeile. Namen aus der Datei bringen keine eigenen Zeilen mit
+    /// (WL-VORSCHAU): Umbrüche und verborgene Zeichen fallen je Zeile weg.
+    /// </summary>
+    private static string Text(ImportPreview preview)
+    {
         var lines = new List<string>();
         if (preview.Errors.Count > 0)
         {
@@ -112,30 +141,29 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
             : Loc.Instance.Format("Sync_KeyDropWarning", d.Name, d.Target)));
         lines.AddRange(preview.EnterDisabled.Select(p => Loc.Instance.Format("Sync_EnterDisabled", p)));
         lines.AddRange(preview.DictationTargets.Select(t => Loc.Instance.Format("Sync_DictationTarget", t)));
-        Status = string.Join("\n", lines);
-        _preview = preview;
-        _json = json;
-        CanApply = preview.CanApply && preview.Changes.Any(c => !c.Locked);
+        return string.Join("\n", lines.Select(VisibleText.Clean));
     }
 
+    /// <summary>
+    /// Schreibt genau das, was die Vorschau gezeigt hat. Ergibt der Import inzwischen etwas anderes (Modus aktiviert, Key
+    /// gespeichert, Einstellung oder Richtlinie geändert), zeigt der erste Klick die neue Vorschau und schreibt nichts.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanApply))]
     public async Task Apply()
     {
-        if (_preview is null || _json is null)
+        if (_json is not { } json)
         {
             return;
         }
         CanApply = false;
-        _preview = null;
+        _json = null;
         try
         {
-            // Neu berechnen: Seit der Vorschau kann ein Key gespeichert worden sein, den der Import umlenkt.
-            var file = SyncDocument.Parse(_json);
-            var stored = await SyncCommands.StoredKeysAsync(secrets, CancellationToken.None, controller.Settings, SyncImport.ProviderKeyNames(file));
-            var preview = SyncImport.Preview(controller.Settings, file, controller.Policy, stored);
-            if (preview.Settings is not { } settings)
+            var preview = await ComputeAsync(json);
+            var (rows, text) = (Rows(preview), Text(preview));
+            if (preview.Settings is not { } settings || text != _shownText || !rows.SequenceEqual(Changes))
             {
-                Status = string.Join("\n", [Loc.Instance["Sync_Invalid"], .. preview.Errors]);
+                Show(json, preview, rows, text, Loc.Instance["Sync_PreviewChanged"] + "\n");
                 return;
             }
             // Erst die Keys: scheitert das Löschen, bleiben die Einstellungen wie vorher.

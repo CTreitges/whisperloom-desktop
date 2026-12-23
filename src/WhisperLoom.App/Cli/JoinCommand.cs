@@ -27,6 +27,11 @@ internal static class JoinCommand
         }
         var service = new ManagementService(target, user, company, ManagementFactory.Api(http), new ManagementCache(dataDir).Load(),
             new AppLog(dataDir));
+        // Wie im Beitreten-Dialog, bevor der Code über das Netz geht; nur Hinweis. Eine abgelehnte Adresse meldet JoinAsync als Fehler.
+        if (EnrollInput.NormalizeServer(server).Url is { } url && EnrollInput.IsUnencrypted(url))
+        {
+            errors.WriteLine($"warn {Localization.Loc.Instance["Folge_Company_HttpWarning"]}");
+        }
         SyncOutcome outcome;
         try
         {

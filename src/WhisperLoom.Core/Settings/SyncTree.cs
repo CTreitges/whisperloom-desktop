@@ -63,6 +63,24 @@ internal static class SyncTree
         }
     }
 
-    /// <summary>Kurze Anzeige eines Blattwerts für die Vorschau.</summary>
-    public static string? Show(JsonNode? node) => node?.ToJsonString();
+    /// <summary>
+    /// Anzeige eines Blattwerts für die Vorschau als JSON-Text. Namen in Listen (eigene Modi, Profile, Anbieter) sind gekürzt,
+    /// damit einer nicht die übrigen Zeilen verdrängt; alles andere bleibt ganz, sonst versteckte die Vorschau, was sie zeigen soll.
+    /// </summary>
+    public static string? Show(JsonNode? node)
+    {
+        if (node is not JsonArray list)
+        {
+            return node?.ToJsonString();
+        }
+        var shown = (JsonArray)list.DeepClone();
+        foreach (var entry in shown.OfType<JsonObject>())
+        {
+            if (entry["name"] is JsonValue value && value.TryGetValue<string>(out var name))
+            {
+                entry["name"] = SyncImport.Shorten(name, SyncImport.ShownIdMax);
+            }
+        }
+        return shown.ToJsonString();
+    }
 }

@@ -280,18 +280,26 @@ public static class SyncImport
 
     /// <summary>
     /// Die ID stammt aus der fremden Datei: ohne Steuer- und Formatzeichen (<see cref="Text.VisibleText"/>) und höchstens
-    /// <see cref="ShownIdMax"/> Zeichen, danach „…“ — so bringt eine Datei keinen beliebig langen Text in die Vorschau.
+    /// <paramref name="max"/> Zeichen, danach „…“ — so bringt eine Datei keinen beliebig langen Text in die Vorschau.
     /// </summary>
-    internal static string ShownId(string id)
+    internal static string ShownId(string id, int max = ShownIdMax) => Shorten(Text.VisibleText.Clean(id).Trim(), max);
+
+    /// <summary>Höchstens <paramref name="max"/> Zeichen, danach „…“; trennt kein Surrogat-Paar.</summary>
+    internal static string Shorten(string text, int max)
     {
-        var clean = Text.VisibleText.Clean(id).Trim();
-        if (clean.Length <= ShownIdMax)
+        if (text.Length <= max)
         {
-            return clean;
+            return text;
         }
-        var cut = char.IsHighSurrogate(clean[ShownIdMax - 1]) ? ShownIdMax - 1 : ShownIdMax;
-        return clean[..cut] + "…";
+        var cut = char.IsHighSurrogate(text[max - 1]) ? max - 1 : max;
+        return text[..cut] + "…";
     }
+
+    /// <summary>
+    /// Name aus einer fremden Datei für die Anzeige (<see cref="ShownId"/>); bleibt davon nichts übrig, <paramref name="fallback"/>
+    /// (ID des Modus, Prozess des Profils).
+    /// </summary>
+    internal static string ShownName(string name, string fallback) => ShownId(name) is { Length: > 0 } shown ? shown : ShownId(fallback);
 
     /// <summary>Geänderte Blätter (ohne den Abschnitt <c>android</c>), sortiert nach Pfad.</summary>
     internal static List<SettingsChange> Diff(JsonObject before, JsonObject after)

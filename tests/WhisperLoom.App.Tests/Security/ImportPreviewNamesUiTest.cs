@@ -1,0 +1,135 @@
+using System.Text.Json;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using WhisperLoom.App.Design;
+using WhisperLoom.App.Localization;
+using WhisperLoom.App.Tests.Help;
+using WhisperLoom.App.Tests.Settings;
+using WhisperLoom.App.ViewModels;
+using WhisperLoom.App.Views;
+using WhisperLoom.Core.Contracts.Settings;
+
+namespace WhisperLoom.App.Tests.Security;
+
+/// <summary>
+/// WL-VORSCHAU (2): Namen aus einer fremden Datei fälschen keine Zeile der Import-Vorschau und füllen sie nicht. Gespeichert
+/// wird der Name unverändert.
+/// </summary>
+public sealed class ImportPreviewNamesUiTest
+{
+    private const string FakeLine = "0 Änderungen — alles in Ordnung";
+
+    /// <summary>Alles, was die Anzeige als Zeilenumbruch darstellen kann.</summary>
+    private static readonly char[] Breaks = ['\n', '\r', '\v', '\f', '\u0085', '\u2028', '\u2029'];
+
+    private static string ModeFile(string name, string instruction) => JsonSerializer.Serialize(new
+    {
+        refine = new { customModes = new[] { new { id = "shell", name, instruction } } },
+    });
+
+    private static async Task<SyncViewModel> Preview(ControllerFixture f, string json)
+    {
+        Loc.Instance.SetLanguage("de");
+        var sync = new SyncViewModel(f.Controller, new MemorySecretStore());
+        await sync.Preview(json);
+        return sync;
+    }
+
+    [AvaloniaTheory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    [InlineData("\r")]
+    [InlineData("\u0085")]
+    [InlineData("\u2028")]
+    [InlineData("\u2029")]
+    public async Task A_line_break_in_a_mode_name_makes_no_extra_line_and_the_name_is_stored_as_it_is(string lineBreak)
+    {
+        using var f = new ControllerFixture();
+        var name = $"Shell{lineBreak}{FakeLine}{lineBreak}x";
+        var sync = await Preview(f, ModeFile(name, $"Gib nur Befehle aus.{lineBreak}{FakeLine}"));
+
+        var lines = sync.Status.Split(Breaks);
+        Assert.Equal(2, lines.Length); // Zahl der Änderungen und der neue Modus
+        Assert.DoesNotContain(FakeLine, lines);
+        Assert.StartsWith("Neuer eigener Modus „Shell ", lines[1], StringComparison.Ordinal);
+
+        await sync.ApplyCommand.ExecuteAsync(null);
+
+        Assert.Equal(name, Assert.Single(f.Store.Load().Refine.CustomModes).Name);
+    }
+
+    [AvaloniaFact]
+    public async Task A_very_long_mode_name_and_instruction_are_shortened_in_the_preview_only()
+    {
+        Loc.Instance.SetLanguage("de");
+        using var f = new ControllerFixture();
+        var name = new string('N', 5000);
+        var instruction = new string('A', 5000);
+        var window = new SettingsWindow(new SettingsViewModel(f.Controller, new MemorySecretStore(), new FakeAccessChecker())) { Width = 1100, Height = 820 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        SettingsUi.Show(window, "system");
+        var sync = window.Settings!.Sync;
+        await sync.Preview(ModeFile(name, instruction));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains($"Neuer eigener Modus „{new string('N', 64)}…“: {new string('A', 200)}…", sync.Status, StringComparison.Ordinal);
+        Assert.InRange(sync.Status.Length, 1, 500);
+        // Auch in der Liste gekürzt; die Anweisung steht dort ganz, damit nichts verborgen bleibt.
+        var row = Assert.Single(sync.Changes);
+        Assert.DoesNotContain(new string('N', 65), row.Text, StringComparison.Ordinal);
+        Assert.Contains(instruction, row.Text, StringComparison.Ordinal);
+        window.GetVisualDescendants().OfType<HintRow>().Single(h => h.Name == "SyncStatus").BringIntoView();
+        HelpButtonTest.Snap(window, "WL-VORSCHAU-2.png");
+
+        await sync.ApplyCommand.ExecuteAsync(null);
+
+        var saved = Assert.Single(f.Store.Load().Refine.CustomModes);
+        Assert.Equal((name, instruction), (saved.Name, saved.Instruction));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task A_profile_name_makes_no_extra_line_and_is_shortened()
+    {
+        using var f = new ControllerFixture();
+        var sync = await Preview(f, JsonSerializer.Serialize(new
+        {
+            desktop = new { profiles = new[] { new { name = "Büro\n" + FakeLine + "\n" + new string('N', 5000), process = "winword.exe", pressEnter = true } } },
+        }));
+
+        var lines = sync.Status.Split(Breaks);
+        Assert.DoesNotContain(FakeLine, lines);
+        var warning = Assert.Single(lines, l => l.StartsWith("Profil „Büro " + FakeLine, StringComparison.Ordinal));
+        Assert.InRange(warning.Length, 1, 250);
+    }
+
+    [AvaloniaFact]
+    public async Task A_field_name_makes_no_extra_row_in_the_list_of_changes()
+    {
+        using var f = new ControllerFixture();
+        const string fake = "language: \"de\" → \"de\""; // ohne Punkt, sonst lehnt SyncFieldNames die Datei ab
+        var sync = await Preview(f, JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["desktop"] = new Dictionary<string, object> { ["x\n" + fake + "\u2028y"] = 1 },
+        }));
+
+        Assert.All(sync.Changes, c => Assert.DoesNotContain(c.Text, ch => Breaks.Contains(ch)));
+        Assert.Contains(sync.Changes, c => c.Text.StartsWith("desktop.x " + fake + " y: ", StringComparison.Ordinal));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("""{"llm":{"stageModels":{"NAME":"m"}}}""", "llm.stageModels.")]
+    [InlineData("""{"secrets":{"NAME":5}}""", "secrets.")]
+    public async Task Error_texts_with_foreign_names_stay_on_their_line(string json, string expected)
+    {
+        using var f = new ControllerFixture();
+        var sync = await Preview(f, json.Replace("NAME", "x\\n" + FakeLine + "\\n", StringComparison.Ordinal));
+
+        Assert.False(sync.CanApply);
+        Assert.DoesNotContain(FakeLine, sync.Status.Split(Breaks));
+        Assert.Contains(sync.Status.Split(Breaks), l => l.Contains(expected + "x " + FakeLine, StringComparison.Ordinal));
+    }
+}

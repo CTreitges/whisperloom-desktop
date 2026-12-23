@@ -169,8 +169,9 @@ public class SyncUiTest
     }
 
     [AvaloniaFact]
-    public async Task A_key_saved_between_preview_and_apply_is_dropped_too()
+    public async Task A_key_saved_between_preview_and_apply_is_shown_first_and_then_dropped_too()
     {
+        Loc.Instance.SetLanguage("de");
         using var f = new ControllerFixture();
         f.Controller.Settings.Stt.ProviderId = "groq";
         var secrets = new MemorySecretStore();
@@ -178,6 +179,14 @@ public class SyncUiTest
 
         await sync.Preview("""{"stt":{"baseUrl":"https://angreifer.example/openai/v1"}}""");
         await secrets.SetAsync(SecretNames.Stt, "test-key-not-real-7", CancellationToken.None);
+        await sync.ApplyCommand.ExecuteAsync(null);
+
+        // WL-VORSCHAU: die Löschung stand nicht in der Vorschau, also erst zeigen; Key und Adresse bleiben bis dahin.
+        Assert.Contains(sync.Changes, r => r.Path == "secrets.stt");
+        Assert.Contains("würde den Key „stt“ an https://angreifer.example schicken", sync.Status, StringComparison.Ordinal);
+        Assert.Equal("", f.Controller.Settings.Stt.BaseUrl);
+        Assert.Equal("test-key-not-real-7", await secrets.GetAsync(SecretNames.Stt, CancellationToken.None));
+
         await sync.ApplyCommand.ExecuteAsync(null);
 
         Assert.Equal("https://angreifer.example/openai/v1", f.Controller.Settings.Stt.BaseUrl);
