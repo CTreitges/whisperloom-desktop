@@ -170,8 +170,8 @@ public sealed class InvalidProxyStartTest : IDisposable
     }
 
     [AvaloniaTheory]
-    [InlineData("Proxy_Invalid", "Proxy-Adresse ungültig", "Proxy address is invalid")]
-    [InlineData("Proxy_InvalidManaged", "Proxy-Adresse der Firma ungültig", "The company proxy address is invalid")]
+    [InlineData("Proxy_Invalid", "Es gilt der System-Proxy: Die eigene", "Using the system proxy: your proxy address")]
+    [InlineData("Proxy_InvalidManaged", "Es gilt der System-Proxy: Die Proxy-Adresse der Firma", "Using the system proxy: the company proxy address")]
     public void Hinweis_ist_eine_Warnung_und_in_beiden_Sprachen_da(string key, string de, string en)
     {
         Assert.Equal(HintTone.Warning, InputFlow.ToneOf(key));
