@@ -105,7 +105,7 @@ public static class ConfigApply
         var allowed = plan.Policy.AllowedProviders;
         if (keyMode == "proxy")
         {
-            var proxy = config["proxy"]?["baseUrl"] is JsonValue u && u.TryGetValue<string>(out var url) ? url : "";
+            var proxy = (config["proxy"] as JsonObject)?["baseUrl"] is JsonValue u && u.TryGetValue<string>(out var url) ? url : "";
             if (CompanyProvider.Targets(CompanyProvider.ProxyBaseUrl(m.ServerUrl), proxy))
             {
                 Attach(settings, proxy);

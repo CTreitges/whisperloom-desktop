@@ -115,7 +115,7 @@ public sealed partial class ManagementService
     {
         var response = await api.ConfigAsync(serverUrl, token, cache.ETag, ct).ConfigureAwait(false);
         var settings = Copy(target.Settings);
-        if (response.NotModified || response.Body is null)
+        if (response.NotModified)
         {
             settings.Management.State = "approved";
             settings.Management.LastSync = _now().ToUnixTimeMilliseconds();
@@ -124,9 +124,17 @@ public sealed partial class ManagementService
             LastError = null;
             return SyncOutcome.NotModified;
         }
+        if (response.Body is not { } config)
+        {
+            // WL-DUPFIELD: 200 ohne lesbare Konfiguration ist kein „unverändert“ (das ist 304). Nichts schreiben, auch nicht
+            // LastSync; der alte ETag bleibt, der nächste Abgleich holt die Konfiguration neu.
+            LastError = "config_invalid";
+            log?.Event("management.config", ("status", "unreadable"));
+            return SyncOutcome.Failed;
+        }
         // W2-FIX K-1/V-1: welche eigenen Keys wirklich gespeichert sind, steht nur im rohen Nutzer-Store.
-        var stored = await StoredAsync(ConfigApply.StoredKeyCandidates(settings, response.Body), ct).ConfigureAwait(false);
-        var plan = ConfigApply.Plan(settings, response.Body, _now().ToUnixTimeMilliseconds(), stored);
+        var stored = await StoredAsync(ConfigApply.StoredKeyCandidates(settings, config), ct).ConfigureAwait(false);
+        var plan = ConfigApply.Plan(settings, config, _now().ToUnixTimeMilliseconds(), stored);
         if (!plan.CanApply)
         {
             LastError = "config_invalid";
@@ -162,9 +170,9 @@ public sealed partial class ManagementService
         }
         // Key-Ziele und Proxy schon vor dem Anwenden (der Secret-Store liest sie), den ETag erst nach erfolgreichem Schreiben:
         // scheitert es, holt der nächste Abgleich die volle Konfiguration statt 304 (Todo 27).
-        cache.Save(null, response.Body, plan.KeyTargets);
+        cache.Save(null, config, plan.KeyTargets);
         await target.SaveAsync(plan.Settings!, plan.Policy).ConfigureAwait(false);
-        cache.Save(response.ETag, response.Body, plan.KeyTargets);
+        cache.Save(response.ETag, config, plan.KeyTargets);
         LastError = null;
         // F3: verworfene Felder nur als Zahl (die Namen stammen vom Server); unlock = der Server hat „Nach Anweisung“ freigeschaltet.
         log?.Event("management.config", ("status", "applied"), ("keyMode", plan.KeyMode), ("keys", plan.CompanyKeys.Count),

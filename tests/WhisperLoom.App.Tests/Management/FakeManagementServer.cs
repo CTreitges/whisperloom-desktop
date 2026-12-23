@@ -67,7 +67,24 @@ internal sealed class FakeManagementServer : HttpMessageHandler
 
     public ManagementApi Api() => new(Client(), "windows", "1.0.0");
 
+    /// <summary>
+    /// Fehlerhafte Antworten: Pfad → neuer Body aus dem echten Body-Text; Status und ETag bleiben. 304 und 204 haben keinen
+    /// Body und bleiben unverändert.
+    /// </summary>
+    public Dictionary<string, Func<string, HttpContent>> Tamper { get; } = [];
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        var response = await AnswerAsync(request, ct);
+        if (Tamper.TryGetValue(request.RequestUri!.AbsolutePath, out var tamper)
+            && response.StatusCode is not (HttpStatusCode.NotModified or HttpStatusCode.NoContent))
+        {
+            response.Content = tamper(await response.Content.ReadAsStringAsync(ct));
+        }
+        return response;
+    }
+
+    private async Task<HttpResponseMessage> AnswerAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var path = request.RequestUri!.AbsolutePath;
         var auth = request.Headers.Authorization?.Parameter;

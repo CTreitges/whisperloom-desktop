@@ -25,6 +25,9 @@ public sealed class ManagementCache(string dataDir)
 {
     public const int DefaultSyncIntervalSec = 900;
 
+    /// <summary>Obergrenze (7 Tage): <c>Task.Delay</c> wirft ab rund 49 Tagen, die Abgleich-Schleife endete daran.</summary>
+    public const int MaxSyncIntervalSec = 7 * 24 * 3600;
+
     public string FilePath { get; } = Path.Combine(dataDir, "management-cache.json");
 
     public string? ETag { get; private set; }
@@ -45,7 +48,7 @@ public sealed class ManagementCache(string dataDir)
             {
                 ETag = o["etag"]?.GetValue<string>();
                 ProxyBaseUrl = o["proxyBaseUrl"]?.GetValue<string>();
-                SyncIntervalSec = o["syncIntervalSec"]?.GetValue<int>() is int n and >= 60 ? n : DefaultSyncIntervalSec;
+                SyncIntervalSec = Interval(o["syncIntervalSec"]);
                 KeyTargets = ReadTargets(o["keyTargets"] as JsonObject);
             }
         }
@@ -63,8 +66,8 @@ public sealed class ManagementCache(string dataDir)
         var copy = (JsonObject)config.DeepClone();
         copy.Remove("secrets");
         ETag = etag;
-        ProxyBaseUrl = copy["proxy"]?["baseUrl"] is JsonValue v && v.TryGetValue<string>(out var url) ? url : null;
-        SyncIntervalSec = copy["syncIntervalSec"] is JsonValue i && i.TryGetValue<int>(out var sec) && sec >= 60 ? sec : DefaultSyncIntervalSec;
+        ProxyBaseUrl = (copy["proxy"] as JsonObject)?["baseUrl"] is JsonValue v && v.TryGetValue<string>(out var url) ? url : null;
+        SyncIntervalSec = Interval(copy["syncIntervalSec"]);
         KeyTargets = keyTargets ?? new Dictionary<string, KeyTarget>();
         var targets = new JsonObject();
         foreach (var (name, t) in KeyTargets)
@@ -119,6 +122,10 @@ public sealed class ManagementCache(string dataDir)
         SyncIntervalSec = DefaultSyncIntervalSec;
         KeyTargets = new Dictionary<string, KeyTarget>();
     }
+
+    /// <summary>Intervall in Sekunden: unter 60 oder keine ganze Zahl → Standard, sonst höchstens <see cref="MaxSyncIntervalSec"/>.</summary>
+    private static int Interval(JsonNode? node) =>
+        node is JsonValue v && v.TryGetValue<int>(out var sec) && sec >= 60 ? Math.Min(sec, MaxSyncIntervalSec) : DefaultSyncIntervalSec;
 
     private static Dictionary<string, KeyTarget> ReadTargets(JsonObject? o)
     {
