@@ -172,6 +172,26 @@ public sealed class ProviderSwitchErrorTest
         Assert.Empty(store.Values);
     }
 
+    /// <summary>Speichern und Key-Zugriffe laufen in einer Reihe: Ein unerwarteter Fehler darf die späteren nicht mitreißen.</summary>
+    [AvaloniaFact]
+    public async Task An_unexpected_error_does_not_stop_later_saves()
+    {
+        using var f = new ControllerFixture();
+        var fail = true;
+        var controller = new DictationController(f.Recorder, f.Pipeline, f.Sink, f.History, f.Log, OwnServer(),
+            _ => { if (fail) throw new InvalidOperationException("Test: unerwartet"); }, () => f.Now);
+        var (vm, store) = await Open(controller);
+        vm.Language = vm.Languages.Single(c => c.Value == "en");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => vm.Pending);
+
+        fail = false;
+        await TypeKey(vm, CloudKey);
+        Assert.Equal(CloudKey, store.Values[SecretNames.Stt]);
+        vm.PromptEnabled = !vm.PromptEnabled;
+        await vm.Pending;
+        Assert.Equal("en", controller.Settings.Language);
+    }
+
     [AvaloniaFact]
     public async Task A_store_error_in_the_key_field_does_not_stop_later_saves()
     {
