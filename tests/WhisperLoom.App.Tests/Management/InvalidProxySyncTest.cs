@@ -34,6 +34,31 @@ public sealed class InvalidProxySyncTest
         Assert.False(r.Policy.IsActive);
     }
 
+    /// <summary>
+    /// Der Nutzer hat eine eigene Adresse, die Firma setzt eine kaputte Vorgabe: Der Abgleich gelingt. Das Log zählt die Warnung,
+    /// sonst fiele die Vorgabe erst beim Zurücksetzen auf (FIX-PROXY P4).
+    /// </summary>
+    [Theory]
+    [InlineData("C:\\x", "warnings=1")]
+    [InlineData("http://neu.example:8080", "warnings=0")]
+    public async Task Warnungen_des_Abgleichs_stehen_als_Zahl_im_Log(string url, string expected)
+    {
+        var settings = WithProxy();
+        settings.Management.Overrides = ["desktop.proxyUrl"];
+        using var r = new ManagementRig(settings);
+        r.Server.AutoApprove = true;
+        r.Server.KeyMode = "distribute";
+        r.Server.Secrets = [];
+        r.Server.Settings["desktop"] = new JsonObject { ["proxyUrl"] = url };
+        r.Server.Levels["desktop.proxyUrl"] = "default";
+
+        Assert.Equal(SyncOutcome.Synced, await r.JoinAsync());
+
+        Assert.Equal(Before, SettingsStore.Desktop(r.Settings).ProxyUrl);
+        Assert.Contains("management.config status=applied", r.F.LogText, StringComparison.Ordinal);
+        Assert.Contains(expected, r.F.LogText, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Nach_der_Korrektur_auf_dem_Server_gilt_die_neue_Adresse()
     {

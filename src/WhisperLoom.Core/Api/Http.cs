@@ -47,8 +47,9 @@ public sealed record HttpProxyOptions(
     string UserName = "",
     string Password = "")
 {
-    /// <summary>Ohne Passwort.</summary>
-    public override string ToString() => $"HttpProxyOptions(mode={Mode}, address={Address}, defaultCredentials={UseDefaultCredentials})";
+    /// <summary>Ohne Passwort, auch nicht das aus der Adresse.</summary>
+    public override string ToString() =>
+        $"HttpProxyOptions(mode={Mode}, address={ProxyAddress.WithoutCredentials(Address)}, defaultCredentials={UseDefaultCredentials})";
 }
 
 /// <summary>
@@ -86,10 +87,16 @@ public static class Http
         {
             // Die Windows-Anmeldung (NTLM/Kerberos) nie an eine eingetragene Adresse: sie kann aus einer fremden
             // Einstellungsdatei stammen (Security-Review R2). Name/Passwort nur, wenn ausdrücklich gesetzt.
-            handler.Proxy = new WebProxy(proxy.Address)
+            var manual = new WebProxy(proxy.Address)
             {
                 Credentials = proxy.UserName.Length > 0 ? new NetworkCredential(proxy.UserName, proxy.Password) : null,
             };
+            if (manual.Address is { UserInfo.Length: > 0 } address)
+            {
+                // Nutzer und Passwort in der Adresse sendet der Handler nicht, nennt sie aber in seiner Meldung zu HTTP 407.
+                manual.Address = new UriBuilder(address) { UserName = "", Password = "" }.Uri;
+            }
+            handler.Proxy = manual;
         }
         else if (proxy.Mode == ProxyMode.System)
         {

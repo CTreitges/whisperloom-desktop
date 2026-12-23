@@ -46,7 +46,33 @@ public sealed class OwnKeyTargets(string dataDir)
     public bool Allows(WhisperLoomSettings settings, string name)
     {
         var origins = KeyRoutes.OriginsOf(settings, name);
-        return origins.Count == 0 || (Load().TryGetValue(name, out var recorded) && origins.All(recorded.Contains));
+        return origins.Count == 0 || (Renamed(Load(), settings).TryGetValue(name, out var recorded) && origins.All(recorded.Contains));
+    }
+
+    /// <summary>
+    /// Ziele aus früheren Versionen auf die heutige Schreibweise bringen (FIX-PROXY, <see cref="KeyRoutes.RenamedProxy"/>). Den Port
+    /// kennt nur die noch eingestellte Adresse, die alte Schreibweise nannte ihn nicht. Deshalb vor jeder Änderung der
+    /// Einstellungen aufrufen, mit dem bisherigen Stand <paramref name="settings"/>: Danach gilt der Key für genau diesen Proxy.
+    /// </summary>
+    public void Upgrade(WhisperLoomSettings settings)
+    {
+        var stored = Load();
+        var renamed = Renamed(stored, settings);
+        if (!ReferenceEquals(stored, renamed))
+        {
+            Write(renamed);
+        }
+    }
+
+    private static IReadOnlyDictionary<string, IReadOnlySet<string>> Renamed(
+        IReadOnlyDictionary<string, IReadOnlySet<string>> stored, WhisperLoomSettings settings)
+    {
+        if (KeyRoutes.RenamedProxy(settings) is not { } proxy || !stored.Values.Any(targets => targets.Contains(proxy.Old)))
+        {
+            return stored;
+        }
+        return stored.ToDictionary(e => e.Key,
+            e => (IReadOnlySet<string>)e.Value.Select(t => t == proxy.Old ? proxy.New : t).ToHashSet(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     /// <summary>

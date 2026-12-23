@@ -227,14 +227,17 @@ public sealed class InvalidProxyStartTest : IDisposable
         Assert.Equal(new HttpProxyOptions(ProxyMode.System), HttpClients.Proxy(desktop));
     }
 
-    /// <summary>Was bisher als eigener Proxy lief, läuft weiter — auch Formen, die das Fenster für neue Eingaben ablehnt.</summary>
+    /// <summary>
+    /// Was bisher als eigener Proxy lief, läuft weiter — auch Formen, die das Fenster für neue Eingaben ablehnt. Nutzer und
+    /// Passwort in der Adresse sendet .NET nicht; der Handler bekommt sie nicht, weil er sie in Meldungen nennt (FIX-PROXY).
+    /// </summary>
     [Theory]
     [InlineData("http://proxy.example:3128", "http://proxy.example:3128/")]
     [InlineData("https://proxy.example", "https://proxy.example/")]
     [InlineData("http://[::1]:3128", "http://[::1]:3128/")]
     [InlineData("proxy.example:3128", "http://proxy.example:3128/")]
     [InlineData("proxy.example:3128/proxy.pac", "http://proxy.example:3128/proxy.pac")]
-    [InlineData("nutzer:geheim@proxy.example", "http://nutzer:geheim@proxy.example/")]
+    [InlineData("nutzer:geheim@proxy.example", "http://proxy.example/")]
     [InlineData("socks5://proxy.example:1080", "socks5://proxy.example:1080/")]
     public void Nutzbare_Adresse_bleibt_der_eigene_Proxy(string url, string expected)
     {

@@ -22,20 +22,51 @@ public static class ProxyAddress
     /// Kann der Handler die gespeicherte Adresse nutzen? Weiter als <see cref="IsValid"/>, damit schon laufende Formen
     /// (<c>proxy.firma.local:3128</c>, <c>socks5://…</c>) nach einem Update nicht still auf den System-Proxy wechseln.
     /// </summary>
-    public static bool IsUsable(string? address)
+    public static bool IsUsable(string? address) => Target(address) is not null;
+
+    /// <summary>
+    /// Adresse, die der Handler anspricht: Aus <c>proxy.firma.local:3128</c> macht <see cref="WebProxy"/>
+    /// <c>http://proxy.firma.local:3128</c>. null = nicht nutzbar.
+    /// </summary>
+    public static Uri? Target(string? address)
     {
-        // Ohne "://" stellt WebProxy selbst http:// voran: Aus dem Windows-Pfad C:/x würde sonst der Proxy http://c/x.
-        if (!Uri.TryCreate(address, UriKind.Absolute, out _) || address.TrimStart() is [_, ':', '/' or '\\', ..])
+        if (!Uri.TryCreate(address, UriKind.Absolute, out _) || IsPathOrTypo(address))
         {
-            return false;
+            return null;
         }
         try
         {
-            return new WebProxy(address).Address is { Host.Length: > 0 } uri && Schemes.Contains(uri.Scheme);
+            return new WebProxy(address).Address is { Host.Length: > 0 } uri && Schemes.Contains(uri.Scheme) ? uri : null;
         }
         catch (UriFormatException)
         {
-            return false;
+            return null;
         }
+    }
+
+    /// <summary>
+    /// Ohne <c>://</c> stellt <see cref="WebProxy"/> selbst <c>http://</c> voran: Aus dem Windows-Pfad <c>C:/x</c> würde der Proxy
+    /// <c>http://c/x</c>, aus dem Tippfehler <c>htp:/proxy:3128</c> der Host <c>htp</c>.
+    /// </summary>
+    private static bool IsPathOrTypo(string address)
+    {
+        var colon = address.IndexOf(':', StringComparison.Ordinal);
+        return !address.Contains("://", StringComparison.Ordinal) && colon >= 0 && address[(colon + 1)..] is ['/' or '\\', ..];
+    }
+
+    /// <summary>
+    /// Adresse für Meldungen und Änderungslisten: Nutzer und Passwort werden zu <c>***</c>. Arbeitet auf dem Text, weil auch
+    /// Adressen erscheinen, die keine gültige URL sind (Passwort mit <c>/</c> oder <c>@</c>). Im Zweifel fällt mehr weg.
+    /// </summary>
+    public static string WithoutCredentials(string address)
+    {
+        var at = address.LastIndexOf('@');
+        if (at < 0)
+        {
+            return address;
+        }
+        // Nur ein bekanntes Schema bleibt stehen: In „nutzer://geheim@proxy“ ist der Teil davor der Nutzer.
+        var scheme = Schemes.FirstOrDefault(s => address.StartsWith(s + "://", StringComparison.OrdinalIgnoreCase)) is { } known ? known.Length + 3 : 0;
+        return $"{address[..scheme]}***{address[at..]}";
     }
 }

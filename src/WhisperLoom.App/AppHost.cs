@@ -266,10 +266,11 @@ public sealed partial class AppHost
         var companySecrets = await ManagementFactory.CompanyStoreAsync(options.DataDir, options.SecretPrefix, ct).ConfigureAwait(false);
         ManagementService? management = null;
         AppHost? host = null;
+        var ownTargets = new OwnKeyTargets(options.DataDir);
         // Firmen-Zugänge (W2-ENR): Geräte-Token für den Proxy bzw. verteilte Keys statt eigener Keys, wo die Firma das Ziel festlegt.
         ISecretStore secrets = new CompanySecretStore(userSecrets, companySecrets,
             () => host?.Controller.Settings ?? new WhisperLoomSettings(), () => host?.Controller.Policy ?? PolicySettings.None,
-            () => management?.KeyTargets ?? new Dictionary<string, KeyTarget>(), new OwnKeyTargets(options.DataDir));
+            () => management?.KeyTargets ?? new Dictionary<string, KeyTarget>(), ownTargets);
         IAudioRecorder recorder = options.TestAudio is null ? new PortAudioRecorder() : new WavFileRecorder(options.TestAudio);
         IOutputSink clipboard = options.OutputFile is null ? new ClipboardOutputSink(ProcessRunner.Instance) : new FileOutputSink(options.OutputFile);
         // Ohne Einfügen (Linux, Tray/CLI): Zwischenablage + Hinweis „Kopiert – Strg+V“ (W2-OUT, OutputDecision).
@@ -289,6 +290,7 @@ public sealed partial class AppHost
             local = new LocalParts(options, settings, SettingsStore.Desktop(settings()));
             return pipeline = new AppPipeline(settings, secrets, cache, local.Stt, local.Text);
         }, recorder, output);
+        host.UpgradeKeyTargets(ownTargets);
         host.Clipboard = clipboard;
         host.Local = local;
         if (local is not null)

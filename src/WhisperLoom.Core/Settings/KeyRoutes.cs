@@ -18,6 +18,8 @@ public static class KeyRoutes
     /// <summary>Ziel eines Drops, wenn es den eigenen Anbieter danach nicht mehr gibt (Prüfrunde 1 K-1).</summary>
     public const string RemovedEntry = KeyDrop.EntryRemovedTarget;
 
+    private const string ProxyPrefix = "Proxy ";
+
     /// <summary>
     /// Gespeicherte Keys, die <paramref name="after"/> an ein Ziel schickt, das sie in <paramref name="before"/> nicht
     /// erreichten, oder die neu über einen manuellen Proxy gehen.
@@ -39,7 +41,7 @@ public static class KeyRoutes
             }
             else if (proxyChanged && neu[name].Count > 0)
             {
-                drops.Add(new KeyDrop(name, "Proxy " + proxy));
+                drops.Add(new KeyDrop(name, ProxyPrefix + proxy));
             }
             else if (SecretNames.IsProviderKey(name) && ProviderDirectory.For(after).Find(name) is null)
             {
@@ -62,7 +64,7 @@ public static class KeyRoutes
         var origins = Targets(settings, [name])[name];
         if (origins.Count > 0 && ManualProxy(settings) is { } proxy)
         {
-            origins.Add("Proxy " + proxy);
+            origins.Add(ProxyPrefix + proxy);
         }
         return origins;
     }
@@ -124,15 +126,37 @@ public static class KeyRoutes
     }
 
     /// <summary>Schema, Host und Port in Kleinbuchstaben; keine gültige URL bleibt, wie sie ist.</summary>
-    internal static string Origin(string url) =>
-        Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) ? $"{u.Scheme}://{u.Authority}".ToLowerInvariant() : url.Trim();
+    internal static string Origin(string url) => Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) ? Origin(u) : url.Trim();
 
-    /// <summary>Origin des manuellen Proxys aus <c>desktop</c> (wie <c>HttpClients.Proxy</c> der App), sonst null.</summary>
-    private static string? ManualProxy(WhisperLoomSettings s)
+    /// <summary><see cref="Uri.Authority"/> nennt weder Nutzer und Passwort noch den Standard-Port.</summary>
+    private static string Origin(Uri u) => $"{u.Scheme}://{u.Authority}".ToLowerInvariant();
+
+    /// <summary>
+    /// Origin des manuellen Proxys, den die App anspricht (wie <c>HttpClients.Proxy</c>), sonst null. Gebildet aus
+    /// <see cref="ProxyAddress.Target"/>, nicht aus dem Text: <c>proxy.firma:3128</c> und <c>http://proxy.firma:3128</c> sind
+    /// derselbe Proxy (FIX-PROXY).
+    /// </summary>
+    private static string? ManualProxy(WhisperLoomSettings s) => ProxyAddress.Target(ManualProxyText(s)) is { } proxy ? Origin(proxy) : null;
+
+    /// <summary>Adresse aus <c>desktop.proxyUrl</c>, unverändert; null, wenn nicht „Eigener Proxy“ gewählt ist.</summary>
+    private static string? ManualProxyText(WhisperLoomSettings s)
     {
         var desktop = SyncImport.Tree(s)[SyncDocument.DesktopSection] as JsonObject;
-        var url = Field(desktop, "proxyUrl").Trim();
-        return Field(desktop, "proxyMode") == "manual" && ProxyAddress.IsUsable(url) ? Origin(url) : null;
+        return Field(desktop, "proxyMode") == "manual" ? Field(desktop, "proxyUrl") : null;
+    }
+
+    /// <summary>
+    /// Ziel des manuellen Proxys, wie <see cref="OriginsOf"/> es bis FIX-PROXY nannte, und wie es heute heißt. Aus
+    /// <c>proxy.firma:3128</c> wurde früher <c>proxy.firma://</c>, ohne Port. null = kein manueller Proxy oder gleicher Name.
+    /// </summary>
+    public static (string Old, string New)? RenamedProxy(WhisperLoomSettings settings)
+    {
+        if (ManualProxyText(settings) is not { } text || ManualProxy(settings) is not { } proxy)
+        {
+            return null;
+        }
+        var old = Origin(text);
+        return old == proxy ? null : (ProxyPrefix + old, ProxyPrefix + proxy);
     }
 
     /// <summary>

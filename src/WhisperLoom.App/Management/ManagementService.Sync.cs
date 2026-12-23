@@ -138,6 +138,7 @@ public sealed partial class ManagementService
             // TD-A4: festes Modell der Firma abgeschaltet und auf den Nachfolger umgestellt — nur der Pfad, kein Wert.
             log?.Event("management.retired_model", ("path", path), ("level", "fixed"));
         }
+        _own.Upgrade(target.Settings);
         // Erst die Keys: scheitert die Ablage, bleiben Werte und Richtlinie wie vorher.
         foreach (var name in CompanyKeyNames().Concat(plan.CompanyKeys.Keys).Distinct(StringComparer.Ordinal))
         {
@@ -163,7 +164,9 @@ public sealed partial class ManagementService
         cache.Save(response.ETag, response.Body, plan.KeyTargets);
         await target.SaveAsync(plan.Settings!, plan.Policy).ConfigureAwait(false);
         LastError = null;
-        log?.Event("management.config", ("status", "applied"), ("keyMode", plan.KeyMode), ("keys", plan.CompanyKeys.Count));
+        // Warnungen zeigt der Abgleich nirgends an; die Zahl verrät, dass es welche gab (z. B. eine kaputte Proxy-Vorgabe).
+        log?.Event("management.config", ("status", "applied"), ("keyMode", plan.KeyMode), ("keys", plan.CompanyKeys.Count),
+            ("warnings", plan.Warnings.Count));
         return SyncOutcome.Synced;
     }
 

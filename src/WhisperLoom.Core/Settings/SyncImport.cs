@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Contracts.Settings;
 
 namespace WhisperLoom.Core.Settings;
@@ -217,7 +218,7 @@ public static class SyncImport
         var oldLeaves = SyncTree.Leaves(before);
         var newLeaves = SyncTree.Leaves(incoming);
         changes.AddRange(skipped.Where(p => !IsAndroid(p)).Select(p =>
-            new SettingsChange(p, SyncTree.Show(oldLeaves.GetValueOrDefault(p)), SyncTree.Show(newLeaves.GetValueOrDefault(p)), Locked: true)));
+            new SettingsChange(p, Shown(p, oldLeaves.GetValueOrDefault(p)), Shown(p, newLeaves.GetValueOrDefault(p)), Locked: true)));
         changes.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
         return new ImportPreview(errors.Count == 0 ? merged : null, changes, errors, warnings) { RetiredModels = retired, CustomModeWarnings = missing };
     }
@@ -314,10 +315,27 @@ public static class SyncImport
             }
             if (!JsonNode.DeepEquals(oldValue, newValue))
             {
-                changes.Add(new SettingsChange(path, SyncTree.Show(oldValue), SyncTree.Show(newValue)));
+                changes.Add(new SettingsChange(path, Shown(path, oldValue), Shown(path, newValue)));
             }
         }
         return changes;
+    }
+
+    /// <summary>
+    /// Wert für die Änderungsliste (stdout von <c>import</c>, Vorschau im Fenster). Eine Proxy-Adresse steht dort ohne Nutzer und
+    /// Passwort (FIX-PROXY P3), ein falscher Typ nur als „…“. Den Feldnamen liest die App ohne Rücksicht auf Groß-/Kleinschreibung.
+    /// </summary>
+    private static string? Shown(string path, JsonNode? value)
+    {
+        var isProxyUrl = path.Equals(SyncValidator.ProxyUrlPath, StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith(SyncValidator.ProxyUrlPath + ".", StringComparison.OrdinalIgnoreCase);
+        if (!isProxyUrl || value is null)
+        {
+            return SyncTree.Show(value);
+        }
+        return value is JsonValue v && v.TryGetValue<string>(out var url)
+            ? SyncTree.Show(JsonValue.Create(ProxyAddress.WithoutCredentials(url)))
+            : "…";
     }
 
     internal static JsonObject Tree(WhisperLoomSettings s) => JsonNode.Parse(SettingsJson.Serialize(s))!.AsObject();
