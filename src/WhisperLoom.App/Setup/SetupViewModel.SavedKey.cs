@@ -1,4 +1,3 @@
-using WhisperLoom.App.Localization;
 using WhisperLoom.App.Management;
 using WhisperLoom.App.ViewModels;
 using WhisperLoom.Core.Contracts;
@@ -117,12 +116,8 @@ public sealed partial class SetupViewModel
     /// <summary>Key-Felder der neuen Arbeitskopie füllen, nachdem der Key eines weggefallenen Servers aus der Ablage ist.</summary>
     private async Task LoadKeysAsync(SettingsViewModel old, SettingsViewModel fresh)
     {
-        var reachable = await TakeBackKeyAsync(old, KeyTargets(fresh));
+        await TakeBackKeyAsync(old, KeyTargets(fresh)); // Ablage nicht erreichbar: LoadKeysAsync meldet es, der Abschluss holt es nach
         await fresh.LoadKeysAsync();
-        if (!reachable)
-        {
-            fresh.SttKey.Status = Loc.Instance["Key_StoreError"];
-        }
     }
 
     /// <summary>Ziele des Keys der Erkennung mit dem Server, den die Arbeitskopie zeigt.</summary>

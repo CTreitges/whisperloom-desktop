@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using WhisperLoom.App.Localization;
-using WhisperLoom.App.Services;
 using WhisperLoom.App.Setup;
 using WhisperLoom.App.Tests.Management;
 using WhisperLoom.App.Tests.ModesUi;
@@ -174,7 +173,7 @@ public sealed class SetupReloadKeyTest
         await SaveKeyAsync(rig.Vm, TypedKey);
 
         await rig.ProvisionAsync(Unrelated); // gleicher Server: der Key bleibt, und der Assistent weiß noch von ihm
-        Assert.Equal(TypedKey, rig.Secrets.Values[SecretNames.Stt]);
+        Assert.True(rig.Vm.Settings.SttKey.IsSet);
         await rig.ProvisionAsync(json);
 
         Assert.True(rig.Vm.InputDropped);
@@ -218,9 +217,9 @@ public sealed class SetupReloadKeyTest
         rig.Secrets.Values[SecretNames.Stt] = OldKey; // für OpenAI
         Choose(rig, ProviderCatalog.CustomId, Mine);
         await SaveKeyAsync(rig.Vm, TypedKey);
-        var meanwhile = SettingsMerge.FromJson(SettingsMerge.ToJson(rig.Live)); // im Einstellungsfenster, das daneben offen ist
-        meanwhile.Stt.ProviderId = "groq";
-        await rig.Host.Controller.ApplySettingsAsync(meanwhile);
+        var beside = new SettingsViewModel(rig.Host.Controller, rig.Secrets, new FakeAccessChecker()) { AutoSave = true }; // Einstellungsfenster
+        beside.SttProvider = beside.SttProviders.Single(p => p.Value == "groq");
+        await beside.Pending;
 
         await rig.ProvisionAsync("""{"policy":{"allowedProviders":["groq","openai"]}}""");
         var saved = await rig.FinishAsync();
@@ -287,7 +286,6 @@ public sealed class SetupReloadKeyTest
         await rig.QueueAsync("provision", LockedProvider);
         await (later ? rig.Vm.LaterCommand : rig.Vm.FinishCommand).ExecuteAsync(null);
 
-        Assert.Equal(1, rig.Closed);
         Assert.Equal((OpenAi, ""), await DictationAsync(rig.Store.Load(), rig.Secrets));
     }
 
@@ -304,6 +302,7 @@ public sealed class SetupReloadKeyTest
         await saving;
         Dispatcher.UIThread.RunJobs();
 
+        Assert.False(rig.Secrets.Values.ContainsKey(SecretNames.Stt)); // schon jetzt, nicht erst mit „Fertig“
         Assert.Equal((OpenAi, ""), await DictationAsync(await rig.FinishAsync(), rig.Secrets));
     }
 

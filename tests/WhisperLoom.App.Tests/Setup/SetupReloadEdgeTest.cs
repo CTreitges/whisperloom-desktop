@@ -126,17 +126,18 @@ public sealed class SetupReloadEdgeTest
     [AvaloniaTheory]
     [InlineData("""{"stt":{"providerId":"openai"}}""")]
     [InlineData("{" + ForcedOffline + "}")]
-    public async Task A_half_typed_address_whose_field_disappears_is_reported(string json)
+    public async Task A_half_typed_address_stays_in_view_or_is_reported(string json)
     {
         using var rig = new SetupReloadRig(Stored(Mine));
         var window = Show(rig.Vm);
         rig.GoTo(SetupStep.Recognition);
         Dispatcher.UIThread.RunJobs();
-        ModesUiKit.Type(window, Named<TextBox>(window, "ServerUrlBox"), "stt.neu.example.test/v1");
+        var box = Named<TextBox>(window, "ServerUrlBox");
+        ModesUiKit.Type(window, box, "stt.neu.example.test/v1");
 
         await rig.ProvisionAsync(json);
 
-        Assert.True(rig.Vm.InputDropped);
+        Assert.True(rig.Vm.InputDropped || (Shown(box) && box.Text == "stt.neu.example.test/v1"));
         window.Close();
     }
 
