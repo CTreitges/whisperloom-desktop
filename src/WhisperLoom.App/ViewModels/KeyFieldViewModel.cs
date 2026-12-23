@@ -88,6 +88,21 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Neue Arbeitskopie: offene Eingabe aus dem Feld der alten übernehmen (nicht, wenn der Key jetzt Fest ist). Das alte Feld
+    /// behält nichts, auch keinen gelöschten Key für „Rückgängig“.
+    /// </summary>
+    internal void TakeInput(KeyFieldViewModel old)
+    {
+        if (Editable)
+        {
+            IsReplacing = old.IsReplacing;
+            NewValue = old.NewValue;
+        }
+        old.Forget();
+        old.CancelReplace();
+    }
+
     [RelayCommand]
     private void Replace()
     {

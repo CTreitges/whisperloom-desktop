@@ -40,7 +40,7 @@ public sealed partial class SetupViewModel : ObservableObject
 {
     private readonly SetupState _state;
     private readonly IAutostart? _autostart;
-    private readonly string _uiLanguageBefore;
+    private string _uiLanguageBefore;
     private readonly Func<Task<string?>>? _recordHotkey;
     private readonly bool _companyAvailable;
 
@@ -299,10 +299,11 @@ public sealed partial class SetupViewModel : ObservableObject
         {
             Settings.PromptEnabled = true;
         }
-        await Settings.Save();
-        if (Settings.SaveStatus != Loc.Instance["Settings_Saved"])
+        var settings = Settings; // ein Neuaufbau während des Speicherns tauscht die Arbeitskopie (SetupViewModel.Reload.cs)
+        await settings.Save();
+        if (settings.SaveStatus != Loc.Instance["Settings_Saved"])
         {
-            Status = Settings.SaveStatus; // z. B. Anbieter von IT nicht freigegeben: Assistent bleibt offen
+            Status = settings.SaveStatus; // z. B. Anbieter von IT nicht freigegeben: Assistent bleibt offen
             return;
         }
         // Auch bei gleichem Schalter schreiben, wenn der vorhandene Eintrag eine andere Datei startet (alter Dev-Build o. Ä.).

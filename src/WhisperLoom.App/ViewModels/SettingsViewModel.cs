@@ -59,14 +59,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <param name="local">Lokale Teile der App (Modelle, Begleitprozess, Ollama); null = Seite „Erkennung“ ohne Downloads.</param>
     /// <param name="recordHotkey">Rekorder des globalen Hooks (Windows, Phase 3); null = Tastenkürzel nur anzeigen.</param>
+    /// <param name="start">Inhalt der Kopie; null = Stand der App (sonst nur <see cref="ReopenWithEdits"/>).</param>
     public SettingsViewModel(DictationController controller, ISecretStore secrets, IAccessChecker checker, IReadOnlyList<string>? microphones = null,
-        Platform.Sidecar.LocalParts? local = null, Func<Task<string?>>? recordHotkey = null)
+        Platform.Sidecar.LocalParts? local = null, Func<Task<string?>>? recordHotkey = null, WhisperLoomSettings? start = null)
     {
         _controller = controller;
         _secrets = secrets;
         Checker = checker;
-        _reopen = () => new SettingsViewModel(controller, secrets, checker, microphones, local, recordHotkey);
-        _s = SettingsJson.Deserialize(SettingsJson.Serialize(controller.Settings));
+        _reopen = from => new SettingsViewModel(controller, secrets, checker, microphones, local, recordHotkey, from);
+        _s = SettingsJson.Deserialize(SettingsJson.Serialize(start ?? controller.Settings));
         _desktop = SettingsStore.Desktop(_s);
         _policy = controller.Policy;
         Editable = new LockMap(_policy);

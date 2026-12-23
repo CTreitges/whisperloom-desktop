@@ -1,4 +1,5 @@
 using WhisperLoom.App.Localization;
+using WhisperLoom.App.ViewModels;
 using WhisperLoom.Core.Api;
 
 namespace WhisperLoom.App.Setup;
@@ -15,6 +16,9 @@ public sealed partial class SetupViewModel
 
     private bool _serverTried;
 
+    /// <summary>Zuletzt eingegebene ungültige Adresse (nicht in der Arbeitskopie); null = keine.</summary>
+    private string? _invalidServerUrl;
+
     /// <summary>Online mit einem Anbieter, der eine eigene Adresse braucht: Felder für Server-Adresse und Modell zeigen.</summary>
     public bool ShowServer => ShowOnline && Settings.SttProvider is { } p && ProviderCatalog.Find(p.Value)?.NeedsUrl == true;
 
@@ -25,6 +29,7 @@ public sealed partial class SetupViewModel
         set
         {
             Settings.SttBaseUrl = value;
+            _invalidServerUrl = Settings.Errors[UrlPath].Length > 0 ? value : null;
             RaiseServer();
         }
     }
@@ -67,6 +72,27 @@ public sealed partial class SetupViewModel
         _serverTried = true;
         RaiseServer();
         return true;
+    }
+
+    /// <summary>
+    /// Neue Arbeitskopie: Ein getippter Key und der Fehler einer ungültigen Adresse bleiben stehen, solange es derselbe Anbieter
+    /// ist. Sonst ginge der Key an einen Server, für den er nicht gedacht war.
+    /// </summary>
+    private void KeepServerInput(SettingsViewModel old, SettingsViewModel fresh)
+    {
+        var sameProvider = fresh.SttProvider.Value == old.SttProvider.Value;
+        if (sameProvider)
+        {
+            fresh.SttKey.TakeInput(old.SttKey);
+        }
+        if (sameProvider && fresh.Editable[UrlPath] && _invalidServerUrl is { } typed)
+        {
+            fresh.SttBaseUrl = typed;
+        }
+        else
+        {
+            _invalidServerUrl = null;
+        }
     }
 
     private void RaiseServer()

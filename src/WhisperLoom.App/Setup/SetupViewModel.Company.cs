@@ -67,25 +67,23 @@ public sealed partial class SetupViewModel
     /// </summary>
     private void OnApproved()
     {
-        Detach(Settings);
-        var fresh = Settings.Reopen();
-        Settings = fresh;
-        Managed = ManagedFor(fresh);
-        Hotkey = new HotkeyCheck(fresh.Hotkeys, _recordHotkey);
-        Attach(fresh);
-        _ = fresh.LoadKeysAsync();
-        Steps = BuildSteps();
+        if (_disposed)
+        {
+            return; // Fenster inzwischen zu: nicht wieder an Controller und Firma anhängen
+        }
+        Use(Settings.Reopen());
         var company = Steps.ToList().IndexOf(SetupStep.Company);
         Current = Steps[Math.Min(company + 1, Steps.Count - 1)];
-        OnPropertyChanged(nameof(DoneHint));
-        OnPropertyChanged(nameof(DoneKeys));
-        OnPropertyChanged(nameof(SkippedStepsText));
-        OnPropertyChanged(nameof(ShowOnline));
-        OnPropertyChanged(nameof(ShowOffline));
+        RaiseSettings();
     }
 
     private void Attach(SettingsViewModel settings)
     {
+        settings.LiveReloaded += OnLiveReloaded;
+        if (settings.Company is { } company)
+        {
+            company.Changed += OnManagementChanged;
+        }
         settings.Local.PropertyChanged += OnLocalChanged;
         settings.PropertyChanged += OnSettingsChanged;
         settings.Errors.PropertyChanged += OnErrorsChanged;
@@ -93,6 +91,11 @@ public sealed partial class SetupViewModel
 
     private void Detach(SettingsViewModel settings)
     {
+        settings.LiveReloaded -= OnLiveReloaded;
+        if (settings.Company is { } company)
+        {
+            company.Changed -= OnManagementChanged;
+        }
         settings.Local.PropertyChanged -= OnLocalChanged;
         settings.PropertyChanged -= OnSettingsChanged;
         settings.Errors.PropertyChanged -= OnErrorsChanged;

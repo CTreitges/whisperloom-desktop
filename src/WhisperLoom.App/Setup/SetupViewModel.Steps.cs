@@ -162,10 +162,11 @@ public sealed partial class SetupViewModel : IDisposable
         StopMic();
         Join?.Deactivate();
         Status = "";
-        await Settings.Save();
-        if (Settings.SaveStatus != Loc.Instance["Settings_Saved"])
+        var settings = Settings; // wie in Finish
+        await settings.Save();
+        if (settings.SaveStatus != Loc.Instance["Settings_Saved"])
         {
-            Status = Settings.SaveStatus;
+            Status = settings.SaveStatus;
             return;
         }
         CloseRequested?.Invoke();
