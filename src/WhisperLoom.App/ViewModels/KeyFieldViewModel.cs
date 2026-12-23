@@ -19,7 +19,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     private readonly IAccessChecker _checker;
     private readonly Func<AccessTarget> _target;
     private string? _deleted;
-    private bool _leftBehind; // die Meldung sagt, warum hier kein Key gilt
+    private bool _leftBehind;
 
     /// <summary>Key mit festem Ziel (Eintrag): Er wird sofort gespeichert.</summary>
     public KeyFieldViewModel(string name, ISecretStore store, IAccessChecker checker, Func<(string ProviderId, string BaseUrl)> target)
@@ -29,13 +29,13 @@ public sealed partial class KeyFieldViewModel : ObservableObject
 
     /// <summary>Key eines Zugangs, dessen Anbieter und Adresse wechseln können (<see cref="AccessKeySlot"/>).</summary>
     internal KeyFieldViewModel(string name, ISecretStore store, IAccessChecker checker, Func<AccessTarget> target,
-        Func<AccessTarget>? saved, Func<Func<Task>, Task>? queue, Func<bool>? savesAtOnce = null)
+        Func<AccessTarget>? saved, Func<Func<Task>, Task>? queue, Func<bool>? savesAtOnce = null, Func<AccessTarget>? known = null)
     {
         Name = name;
         _store = store;
         _checker = checker;
         _target = target;
-        Slot = new AccessKeySlot(name, store, target, saved, queue, savesAtOnce);
+        Slot = new AccessKeySlot(name, store, target, saved, queue, savesAtOnce, known);
     }
 
     /// <summary>Der Key, gebunden an den Anbieter, für den er eingegeben wurde.</summary>
@@ -92,7 +92,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     /// <summary>Zustand als Satz; enthält nie den Key oder Teile davon.</summary>
     public string StateText => Loc.Instance[IsSet
         ? Slot.IsHeld ? "Key_State_Held" : "Key_State_Set"
-        : Slot.IsDeletePending ? "Key_State_NotHere" : "Key_State_None"];
+        : Slot.IsElsewhere ? "Key_State_NotHere" : "Key_State_None"];
 
     public async Task LoadAsync()
     {
@@ -103,8 +103,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
             if (IsSet && _leftBehind)
             {
                 _leftBehind = false;
-                Status = ""; // der neue Anbieter hat einen Key, oder es gilt wieder der gespeicherte
-                Forget();
+                Status = ""; // der neue Anbieter hat einen Key
             }
         }
         catch (Exception e) when (IsStoreError(e))
@@ -163,6 +162,11 @@ public sealed partial class KeyFieldViewModel : ObservableObject
             {
                 return; // „Rückgängig“ gäbe den Key sonst dem neuen Anbieter
             }
+            if (Slot.EndDelete())
+            {
+                await EndDeleteAsync(); // Adresse inzwischen zurückgestellt
+                return;
+            }
             // Zustand neu lesen: unter Verwaltung kann danach weiter ein Firmen-Key gelten (Nachprüfung B1).
             IsSet = await Slot.PeekAsync() is not null;
             OnPropertyChanged(nameof(StateText));
@@ -172,7 +176,6 @@ public sealed partial class KeyFieldViewModel : ObservableObject
                 KeyDeletion.StoredKept => "Key_NewDropped",
                 _ => "Key_Deleted",
             }];
-            _leftBehind = result != KeyDeletion.Done;
             _deleted = current;
             CanUndo = current is not null;
         }
@@ -180,6 +183,17 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         {
             Status = Loc.Instance["Key_StoreError"];
         }
+    }
+
+    /// <summary>
+    /// Die Vormerkung ist erledigt: Es gilt wieder der gespeicherte Key, oder das Speichern hat ihn herausgenommen. Die Meldung vom
+    /// Löschen stimmt dann nicht mehr.
+    /// </summary>
+    internal Task EndDeleteAsync()
+    {
+        Forget();
+        Status = "";
+        return LoadAsync();
     }
 
     /// <summary>Gelöschten Key zurücklegen (nur direkt nach „Löschen“).</summary>

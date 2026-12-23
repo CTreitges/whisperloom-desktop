@@ -45,7 +45,7 @@ public sealed partial class SettingsViewModel
     private KeyFieldViewModel AccessKey(string name)
     {
         var field = new KeyFieldViewModel(name, _secrets, Checker, () => TargetOf(_s, name), () => TargetOf(_controller.Settings, name), Enqueue,
-            () => AutoSave)
+            () => AutoSave, () => TargetOf(_baseline, name))
         {
             Editable = KeyEditable(name),
             Policy = _policy,
@@ -116,9 +116,13 @@ public sealed partial class SettingsViewModel
         if (e.PropertyName is nameof(SttBaseUrl) or nameof(SttFallbackBaseUrl) or nameof(LlmBaseUrl) or nameof(LlmFallbackBaseUrl))
         {
             NotifyAddressHints();
-            foreach (var field in AccessKeyFields.Where(f => f.Slot.EndDelete()))
+            foreach (var field in _ready ? AccessKeyFields : [])
             {
-                _ = field.LoadAsync();
+                field.Forget(); // „Rückgängig“ gehörte zur vorigen Adresse
+                if (field.Slot.EndDelete())
+                {
+                    _ = field.EndDeleteAsync();
+                }
             }
         }
     }
@@ -222,9 +226,10 @@ public sealed partial class SettingsViewModel
         {
             try
             {
+                var deleting = field.Slot.IsDeletePending;
                 if (await field.Slot.StoreHeldAsync())
                 {
-                    await field.LoadAsync();
+                    await (deleting ? field.EndDeleteAsync() : field.LoadAsync());
                 }
             }
             catch (Exception e) when (KeyFieldViewModel.IsStoreError(e))
