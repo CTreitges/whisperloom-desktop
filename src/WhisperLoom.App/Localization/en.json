@@ -909,6 +909,8 @@
   "Key_OlderProvider": "The saved key belongs to an earlier provider and is not sent to this one.",
   "Key_AddressFirst": "Correct the address first. Otherwise the key would go to the address saved so far.",
   "Address_Inherited": "Goes to {0}. Without its own address it uses the one of the other access with this provider.",
+  "Key_Inherited": "Without its own key it sends the one of the other access with this provider.",
+  "Key_NotSaved": "The key was not saved: provider or address have been set differently in the meantime. Check both and enter the key again.",
   "Action_Copied": "Copied",
   "Company_Approved": "Approved",
   "Company_CodeHint": "16 characters, for example ABCD-EFGH-JKMN-PQRS",

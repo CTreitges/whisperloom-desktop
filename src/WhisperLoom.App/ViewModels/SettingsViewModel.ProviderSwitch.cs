@@ -23,16 +23,17 @@ public sealed partial class SettingsViewModel
     /// Anbieter und Adresse, an die der Key <paramref name="name"/> geht; "" = Standard des Anbieters. „wie Erkennung“ und eine leere
     /// Adresse bei gleichem Anbieter ergeben das Ziel der Erkennung, wie beim Diktat (<see cref="AccessResolver"/>).
     /// </summary>
-    private static KeyTarget TargetOf(WhisperLoomSettings s, string name)
+    private static AccessTarget TargetOf(WhisperLoomSettings s, string name)
     {
         var section = AddressSection(s, name);
         var (providerId, baseUrl, _) = ConfigApply.Access(s, section);
         var provider = ProviderDirectory.For(s).ById(providerId);
-        if (baseUrl.Length == 0 && Resolved(s, section).BaseUrl is var url && url != provider.BaseUrl)
+        if (baseUrl.Length == 0 && Resolved(s, section, new AccessKeys()).BaseUrl is var url && url != provider.BaseUrl)
         {
             baseUrl = url;
         }
-        return new KeyTarget(provider.Id, baseUrl);
+        var choice = section == ConfigApply.Section(name) ? provider.Id : LlmSettings.Same + "/" + provider.Id;
+        return new AccessTarget(choice, provider.Id, baseUrl);
     }
 
     /// <summary>Abschnitt, dessen Anbieter und Adresse für den Key gelten: „wie Erkennung“ = die der Erkennung.</summary>
@@ -41,15 +42,43 @@ public sealed partial class SettingsViewModel
             ? ConfigApply.Section(SecretNames.Stt)
             : ConfigApply.Section(name);
 
-    private KeyFieldViewModel AccessKey(string name) =>
-        new(name, _secrets, Checker, () => (TargetOf(_s, name).ProviderId, TargetOf(_s, name).BaseUrl), () => TargetOf(_controller.Settings, name), Enqueue)
+    private KeyFieldViewModel AccessKey(string name)
+    {
+        var field = new KeyFieldViewModel(name, _secrets, Checker, () => TargetOf(_s, name), () => TargetOf(_controller.Settings, name), Enqueue)
         {
             Editable = KeyEditable(name),
             Policy = _policy,
             AddressInvalid = () => Errors[AddressSection(_s, name) + ".baseUrl"].Length > 0,
         };
+        field.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(KeyFieldViewModel.IsSet))
+            {
+                NotifyAddressHints();
+            }
+        };
+        return field;
+    }
 
-    /// <summary>Hinweis unter dem Anbieter: Ohne eigene Adresse geht der Zugang nicht an den Standard, sondern an eine geerbte.</summary>
+    /// <summary>
+    /// Anbieter und Adresse werden zusammen gespeichert, sobald der Anbieter wechselt oder ein Key auf sie wartet. Sonst bliebe eine
+    /// Adresse stehen, die inzwischen von außen kam (Abgleich, CLI) und im Fenster nicht zu sehen ist.
+    /// </summary>
+    private HashSet<string> WithTargets(IReadOnlyList<string> changed)
+    {
+        var paths = changed.ToHashSet(StringComparer.Ordinal);
+        var held = AccessKeyFields.Where(f => f.Slot.IsHeld).Select(f => AddressSection(_s, f.Name)).ToList();
+        foreach (var section in SecretNames.All.Select(ConfigApply.Section).Where(s => held.Contains(s) || paths.Contains(s + ".providerId")))
+        {
+            paths.UnionWith([section + ".providerId", section + ".baseUrl"]);
+        }
+        return paths;
+    }
+
+    /// <summary>
+    /// Hinweis unter dem Anbieter, was der Zugang von einem anderen mit demselben Anbieter übernimmt: ohne eigene Adresse dessen
+    /// Adresse, ohne eigenen Key dessen Key. Beides ist sonst nirgends zu sehen.
+    /// </summary>
     public string SttFallbackAddressHint => AddressHint(SecretNames.SttFallback);
     public string LlmAddressHint => AddressHint(SecretNames.Llm);
     public string LlmFallbackAddressHint => AddressHint(SecretNames.LlmFallback);
@@ -57,9 +86,19 @@ public sealed partial class SettingsViewModel
     private string AddressHint(string name)
     {
         var section = ConfigApply.Section(name);
-        return AddressSection(_s, name) == section && ConfigApply.Access(_s, section).BaseUrl.Length == 0 && TargetOf(_s, name).BaseUrl is { Length: > 0 } url
-            ? Loc.Instance.Format("Address_Inherited", url)
-            : "";
+        if (AddressSection(_s, name) != section)
+        {
+            return ""; // „wie Erkennung“ sagt es schon
+        }
+        // Namen statt Keys (wie KeyRoutes): Der aufgelöste Zugang verrät, wessen Key mitgeht.
+        string Mark(KeyFieldViewModel field) => field.IsSet ? field.Name : "";
+        var key = Resolved(_s, section, new AccessKeys(Mark(SttKey), Mark(SttFallbackKey), Mark(LlmKey), Mark(LlmFallbackKey))).ApiKey;
+        var url = ConfigApply.Access(_s, section).BaseUrl.Length == 0 ? TargetOf(_s, name).BaseUrl : "";
+        return string.Join(" ", new[]
+        {
+            url.Length > 0 ? Loc.Instance.Format("Address_Inherited", url) : "",
+            key.Length > 0 && key != name ? Loc.Instance["Key_Inherited"] : "",
+        }.Where(text => text.Length > 0));
     }
 
     private void NotifyAddressHints()
@@ -85,7 +124,7 @@ public sealed partial class SettingsViewModel
         {
             return;
         }
-        var fields = AccessKeyFields.Select(f => (Field: f, Before: TargetOf(_s, f.Name).ProviderId)).ToList();
+        var fields = AccessKeyFields.Select(f => (Field: f, Before: TargetOf(_s, f.Name))).ToList();
         _left[(section, previous)] = (baseUrl, section == "stt" ? _s.Stt.Model : "");
         var (nextUrl, nextModel) = _left.GetValueOrDefault((section, providerId), ("", ""));
         var path = section + ".baseUrl";
@@ -112,9 +151,11 @@ public sealed partial class SettingsViewModel
         }
         foreach (var (field, before) in fields)
         {
-            if (TargetOf(_s, field.Name).ProviderId != before)
+            if (TargetOf(_s, field.Name).Choice != before.Choice)
             {
-                field.ProviderSwitched(IsEntry(before) ? null : ProviderLabel(Providers.ById(before)));
+                field.ProviderSwitched(IsEntry(before.ProviderId) ? null
+                    : before.Choice != before.ProviderId ? Loc.Instance["Settings_LlmSame"]
+                    : ProviderLabel(Providers.ById(before.ProviderId)));
             }
         }
     }
@@ -191,7 +232,7 @@ public sealed partial class SettingsViewModel
     /// <summary>Keys für die gerade gezeigte Auswahl: nur die, die zu ihren Anbietern gehören.</summary>
     private async Task<AccessKeys> ShownKeysAsync(WhisperLoomSettings shown, CancellationToken ct)
     {
-        Task<string?> Key(KeyFieldViewModel field) => field.Slot.GetAsync(TargetOf(shown, field.Name).ProviderId);
+        Task<string?> Key(KeyFieldViewModel field) => field.Slot.GetAsync(TargetOf(shown, field.Name).Choice);
         return await SettingsAccess.KeysAsync(_secrets, ct, shown) with
         {
             Stt = await Key(SttKey) ?? "",

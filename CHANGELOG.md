@@ -49,8 +49,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   new key went to the old server, and a key entered during setup was sent to another provider if the server was dropped
   or setup was skipped. Switching back brings both back while the window is open. An own address you enter for a fixed
   provider (company proxy) still works; the pages now show where an access goes, also when it uses the address of another
-  access. Saved settings are not rewritten. Text improvement on a second own server without a key no longer gets the key
-  of the recognition server: enter it there if both servers share one.
+  access. Saved settings are not rewritten. Text improvement on a second own server (other host or port) without a key
+  no longer gets the key of the recognition server: enter it there if both servers share one.
 - **Settings window** (W3-PERF): Tab right after ↑/↓ in the sidebar no longer leaves nothing focused (focus returns to
   the sidebar); pre-built pages are no longer exposed to screen readers (UIA/AT-SPI) and never inherit the window's
   data for a moment; the Providers page reads its keys once instead of on every visit.

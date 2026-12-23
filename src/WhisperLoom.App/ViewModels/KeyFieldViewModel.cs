@@ -17,14 +17,19 @@ public sealed partial class KeyFieldViewModel : ObservableObject
 {
     private readonly ISecretStore _store;
     private readonly IAccessChecker _checker;
-    private readonly Func<(string ProviderId, string BaseUrl)> _target;
+    private readonly Func<AccessTarget> _target;
     private string? _deleted;
     private bool _leftBehind;
 
-    /// <param name="saved">Gespeichertes Ziel des Zugangs; null = Key eines Eintrags (<see cref="AccessKeySlot"/>).</param>
-    /// <param name="queue">Reiht Zugriffe auf die Ablage hinter laufendes Speichern ein.</param>
-    public KeyFieldViewModel(string name, ISecretStore store, IAccessChecker checker, Func<(string ProviderId, string BaseUrl)> target,
-        Func<Management.KeyTarget>? saved = null, Func<Func<Task>, Task>? queue = null)
+    /// <summary>Key mit festem Ziel (Eintrag): Er wird sofort gespeichert.</summary>
+    public KeyFieldViewModel(string name, ISecretStore store, IAccessChecker checker, Func<(string ProviderId, string BaseUrl)> target)
+        : this(name, store, checker, () => new AccessTarget(target().ProviderId, target().ProviderId, target().BaseUrl), null, null)
+    {
+    }
+
+    /// <summary>Key eines Zugangs, dessen Anbieter und Adresse wechseln können (<see cref="AccessKeySlot"/>).</summary>
+    internal KeyFieldViewModel(string name, ISecretStore store, IAccessChecker checker, Func<AccessTarget> target,
+        Func<AccessTarget>? saved, Func<Func<Task>, Task>? queue)
     {
         Name = name;
         _store = store;
@@ -149,9 +154,9 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         {
             // Nur der eigene Key ist umkehrbar: unter Firmen-Verwaltung liefert der Store beim Lesen ggf. den verteilten Firmen-Key,
             // Löschen trifft aber nur die eigenen Keys – Rückgängig darf ihn nie als eigenen Key abschreiben (Prüfer-Befund UX-2/1).
-            var providerId = _target().ProviderId;
-            var current = await Slot.DeleteAsync(providerId);
-            if (Left(providerId))
+            var target = _target();
+            var current = await Slot.DeleteAsync(target);
+            if (Left(target))
             {
                 return; // „Rückgängig“ gäbe den Key sonst dem neuen Anbieter
             }
@@ -200,7 +205,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     }
 
     /// <summary>Inzwischen steht ein anderer Anbieter da: Ergebnis und Meldung der laufenden Aktion gelten nicht für ihn.</summary>
-    private bool Left(string providerId) => _target().ProviderId != providerId;
+    private bool Left(AccessTarget target) => _target().Choice != target.Choice;
 
     /// <summary>Ablage oder Zieldatei nicht erreichbar bzw. gerade gesperrt.</summary>
     internal static bool IsStoreError(Exception e) => e is IOException or UnauthorizedAccessException;
@@ -211,7 +216,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         try
         {
             await Slot.SetAsync(value, target);
-            if (Left(target.ProviderId))
+            if (Left(target))
             {
                 return false;
             }
@@ -236,11 +241,12 @@ public sealed partial class KeyFieldViewModel : ObservableObject
             return;
         }
         Status = Loc.Instance["Access_Checking"];
-        var (providerId, baseUrl) = _target();
+        var target = _target();
+        var (choice, providerId, baseUrl) = target;
         string? key;
         try
         {
-            key = await Slot.GetAsync(providerId);
+            key = await Slot.GetAsync(choice);
         }
         catch (Exception e) when (IsStoreError(e))
         {
@@ -259,7 +265,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
             key = null;
         }
         var result = await _checker.CheckAsync(providerId, baseUrl, key, CancellationToken.None);
-        if (Left(providerId))
+        if (Left(target))
         {
             return;
         }

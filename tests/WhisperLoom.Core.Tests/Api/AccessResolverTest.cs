@@ -149,6 +149,8 @@ public class AccessResolverTest
         var sttCustom = ResolveStt("custom", "https://a.example/v1", SttKey, "whisper-1", 0);
         Assert.Equal("", ResolveLlm(sttCustom, "custom", "https://b.example/v1", "", "qwen3:8b").ApiKey);
         Assert.Equal(SttKey, ResolveLlm(sttCustom, "custom", "https://a.example/v1/", "", "qwen3:8b").ApiKey);
+        Assert.Equal(SttKey, ResolveLlm(sttCustom, "custom", "https://a.example/llm/v1", "", "qwen3:8b").ApiKey); // ein Gateway, zwei Pfade
+        Assert.Equal("", ResolveLlm(sttCustom, "custom", "https://a.example:8443/v1", "", "qwen3:8b").ApiKey);
         Assert.Equal(SttKey, ResolveLlm(sttCustom, "custom", "", "", "qwen3:8b").ApiKey);
         Assert.Equal(Keys.K3, ResolveLlm(sttCustom, "custom", "https://b.example/v1", Keys.K3, "qwen3:8b").ApiKey);
     }

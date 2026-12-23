@@ -191,22 +191,21 @@ public sealed partial class SettingsViewModel
     /// <summary>Anbieter und Adresse eines Zugangs ohne Keys (für den Cache-Schlüssel).</summary>
     private (string ProviderId, string BaseUrl) SlotTarget(string slot)
     {
-        var access = Resolved(_s, slot);
+        var access = Resolved(_s, slot, new AccessKeys());
         return (access.Provider.Id, access.BaseUrl);
     }
 
-    /// <summary>Zugang wie beim Diktat aufgelöst, ohne Keys; ein abgeschalteter Ersatzanbieter zählt mit.</summary>
-    private static ApiAccess Resolved(WhisperLoomSettings settings, string slot)
+    /// <summary>Zugang wie beim Diktat aufgelöst; ein abgeschalteter Ersatzanbieter zählt mit.</summary>
+    private static ApiAccess Resolved(WhisperLoomSettings settings, string slot, AccessKeys keys)
     {
         var s = SettingsJson.Deserialize(SettingsJson.Serialize(settings));
         s.SttFallback.Enabled = s.LlmFallback.Enabled = true;
-        var none = new AccessKeys();
         return slot switch
         {
-            "sttFallback" => SettingsAccess.SttFallback(s, none)!,
-            "llm" => SettingsAccess.Llm(s, none),
-            "llmFallback" => SettingsAccess.LlmFallback(s, none)!,
-            _ => SettingsAccess.Stt(s, none),
+            "sttFallback" => SettingsAccess.SttFallback(s, keys)!,
+            "llm" => SettingsAccess.Llm(s, keys),
+            "llmFallback" => SettingsAccess.LlmFallback(s, keys)!,
+            _ => SettingsAccess.Stt(s, keys),
         };
     }
 }

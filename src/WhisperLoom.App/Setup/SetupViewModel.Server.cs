@@ -81,5 +81,14 @@ public sealed partial class SetupViewModel
         OnPropertyChanged(nameof(ServerError));
     }
 
+    /// <summary>Anbieter oder Arbeitskopie gewechselt: Adresse, Modell und Sperre sind andere.</summary>
+    private void RaiseServerFields()
+    {
+        RaiseServer();
+        OnPropertyChanged(nameof(ServerUrl));
+        OnPropertyChanged(nameof(ServerModel));
+        OnPropertyChanged(nameof(ServerUrlEditable));
+    }
+
     private void OnErrorsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => RaiseServer();
 }

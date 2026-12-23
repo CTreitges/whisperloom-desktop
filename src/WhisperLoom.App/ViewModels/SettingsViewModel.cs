@@ -253,10 +253,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     public Task Save() => Enqueue(async () =>
     {
         var result = BuildResult();
-        var merged = SettingsMerge.Apply(_controller.Settings, result, SettingsMerge.Changed(_baseline, result));
+        var merged = SettingsMerge.Apply(_controller.Settings, result, WithTargets(SettingsMerge.Changed(_baseline, result)));
         if (await ApplyAsync(merged))
         {
             _baseline = result;
+            if (SaveStatus == Loc.Instance["Settings_Saved"] && AccessKeyFields.Any(f => f.Slot.IsHeld))
+            {
+                SaveStatus = Loc.Instance["Key_NotSaved"]; // z. B. von IT inzwischen gesperrte Adresse: nicht still verlieren
+            }
         }
     });
 

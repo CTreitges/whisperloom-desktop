@@ -283,15 +283,15 @@ public sealed class ProviderTargetTest
     public async Task A_waiting_key_is_not_stored_for_another_address()
     {
         var store = new MemorySecretStore();
-        var shown = ("custom", ServerB);
-        var saved = new KeyTarget("custom", ServerA);
+        var shown = new AccessTarget("custom", "custom", ServerB);
+        var saved = shown with { BaseUrl = ServerA };
         var slot = new AccessKeySlot(SecretNames.Stt, store, () => shown, () => saved);
         Assert.False(await slot.SetAsync(KeyB, shown));
 
         await slot.StoreHeldAsync();
         Assert.Empty(store.Values);
 
-        saved = new KeyTarget("custom", ServerB);
+        saved = shown;
         await slot.StoreHeldAsync();
         Assert.Equal(KeyB, store.Values[SecretNames.Stt]);
     }

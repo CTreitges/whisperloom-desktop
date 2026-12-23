@@ -160,7 +160,7 @@ public sealed partial class SettingsViewModel
         {
             return;
         }
-        if (await ApplyAsync(SettingsMerge.Apply(_controller.Settings, candidate, changed)))
+        if (await ApplyAsync(SettingsMerge.Apply(_controller.Settings, candidate, WithTargets(changed))))
         {
             _baseline = candidate;
         }
