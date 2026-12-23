@@ -274,15 +274,16 @@ Kein Feld ändert sich: Jede Antwort trägt weiter den vollen Status (`status --
 | App: `IpcProtocol.MaxRequestBytes` (64 KiB), `MaxResponseBytes` (16 MiB) | Obergrenzen je Richtung, ersetzen `MaxLineChars`; was länger ist, gilt als nicht lesbar |
 | App: `Program.Forward` | wiederholt nur das Verbinden; steht die Verbindung, geht der Befehl genau einmal hinaus |
 
-**Exit-Codes der Befehlszeile.** Exit 0 heißt bei Verben an die laufende App: angenommen und beantwortet, nicht immer gelungen. Skripte prüfen deshalb auch die Meldung.
+**Exit-Codes der Befehlszeile.** Exit 0 heißt bei Verben an die laufende App: angenommen und beantwortet, nicht immer gelungen. Skripte prüfen deshalb auch die Meldung, und zwar ohne `--json`: Damit entfällt sie.
 
 | Exit | Bedeutung |
 |---|---|
 | 0 | Verb an die App: Antwort auf stdout, Meldungen je Verb siehe unten · lokales Verb: gelungen |
-| 1 | Verb an die App: Meldung aus der Spalte „Exit 1“ unten (stdout) · Verbindung stand, aber keine lesbare Antwort: Befehl möglicherweise ausgeführt (Meldung auf stderr, stdout leer, auch bei `--json`) · Verben, die die App selbst starten: eine Instanz läuft, nimmt aber keine Verbindung an (`WhisperLoom antwortet nicht.` auf stderr) · lokales Verb: gescheitert, Grund auf stderr (Ausnahme `join`, siehe unten) · Linux, vor jedem Verb, auch bei `--version` und `status --json`: kein privater Socket-Ordner (Meldung auf stderr, stdout leer) |
+| 1 | Verb an die App: Meldung aus der Spalte „Exit 1“ unten oder `unknown-verb`, wenn die laufende App älter ist und das Verb nicht kennt (stdout) · Verbindung stand, aber keine lesbare Antwort, auch nach 10 Minuten Warten: Befehl möglicherweise ausgeführt oder noch in Arbeit (Meldung auf stderr, stdout leer, auch bei `--json`) · Verben, die die App selbst starten: eine Instanz läuft, nimmt aber keine Verbindung an (`WhisperLoom antwortet nicht.` auf stderr) · lokales Verb: gescheitert, Grund auf stderr (Ausnahme `join`, siehe unten) · Linux, vor jedem Verb, auch bei `--version` und `status --json`: kein privater Socket-Ordner (Meldung auf stderr, stdout leer) |
 | 2 | Aufruf falsch: Meldung und Aufrufübersicht auf stderr; `bench` mit unbekanntem Modell: nur die Meldung |
 | 3 | App läuft nicht oder ist nicht erreichbar, z. B. mit anderer Rechtestufe gestartet: `WhisperLoom läuft nicht.` auf stdout, mit `--json` `{"running":false}`. Nur Verben, die eine laufende App brauchen: `stop`, `cancel`, `pause`, `resume`, `stage`, `status`, `quit`, `reprocess`, `reinsert`, `recent-insert`, `history-copy`, `focus-probe`, `retry`, `sync` |
 | 4 | nur `update`: von der IT abgeschaltet (`updatesEnabled: false`), Meldung auf stderr |
+| andere | unerwarteter Abbruch durch eine nicht abgefangene Ausnahme, z. B. fehlende Zugriffsrechte auf den Datenordner |
 
 `toggle`, `start`, `process-selection`, `show`, `setup`, `settings`, `help` und der Aufruf ohne Verb starten die App selbst, wenn keine läuft. Der Aufruf ist dann die App: keine Antwort auf stdout, auch nicht bei einem Fehler wie `audio-unavailable`; er endet erst mit der App, bei normalem Beenden mit Exit 0.
 
@@ -297,11 +298,11 @@ Kein Feld ändert sich: Jede Antwort trägt weiter den vollen Status (`status --
 | `pause` | `paused`, `not-recording` | – |
 | `resume` | `recording`, `not-paused`, `capped` | – |
 | `stage` | `stage=<modus>` | `stage-locked`, `stage-unavailable` |
-| `reprocess` | `done`, `skipped`, `busy`, `cancelled`, `stage-locked` (anders als `stage` und `process-selection`) | `no-entry`, `error`, `stage-unavailable` |
+| `reprocess` | `done`, `skipped`, `busy`, `cancelled`, `stage-locked` (anders als bei `stage`) | `no-entry`, `error`, `stage-unavailable` |
 | `retry` | `done`, `busy` | `nothing`, `error` |
-| `reinsert`, `recent-insert` | `copied`, `busy`; Windows mit Tastenkürzeln das Ergebnis des Einfügens (`InsertOutcome`, z. B. `Pasted`, `ClipboardOnly`), auch wenn nichts im Ziel ankam (`TargetGone`, `PasswordField`) | `no-entry`, `error` |
+| `reinsert`, `recent-insert` | `copied`; Windows mit Tastenkürzeln stattdessen `busy` oder das Ergebnis des Einfügens (`InsertOutcome`, z. B. `Pasted`, `ClipboardOnly`), auch wenn nichts im Ziel ankam (`TargetGone`, `PasswordField`) | `no-entry`, `error` |
 | `history-copy` | `copied` | `no-entry`, `error` |
-| `process-selection` | `picker`, `done`, `instruction`, `busy` | jede andere, z. B. `stage-locked`, `stage-unavailable`, `mode-locked`, `empty`, `password`, `cancelled`, `no-tool`, `unavailable`, `audio-unavailable`, `error` |
+| `process-selection` | `done`, `instruction`, `busy`; nur Windows: `picker` (Wähler ist offen, das Ergebnis der Wahl wird nicht gemeldet; Linux wartet darauf) | jede andere, z. B. `stage-locked`, `stage-unavailable`, `mode-locked`, `empty`, `password`, `cancelled`, `no-tool`, `unavailable`, `audio-unavailable`, `error` |
 | `sync` | jedes Ergebnis, auch ein gescheitertes: `sync=synced`, `sync=notmodified`, `sync=pending`, `sync=offline`, `sync=failed`, `sync=blocked`, `sync=revoked`, `sync=notmanaged` (Gerät ohne Firma) | `not-managed` nur in einem Host ohne `Manager` (Tests), nie in der fertigen App |
 | `status` | `state=… stage=… language=…` | – |
 | `show`, `setup`, `settings`, `help`, ohne Verb | `shown` | – |
@@ -313,10 +314,10 @@ Kein Feld ändert sich: Jede Antwort trägt weiter den vollen Status (`status --
 | Verb | Exit-Codes |
 |---|---|
 | `--version`, `--help`, `-h` | 0 |
-| `key set`, `key delete` | 0 · 1: Key von der IT gesperrt, Name unbekannt, Wert leer, `policy.json` unlesbar oder Ablage nicht erreichbar |
-| `export`, `import`, `provision` | 0 · 1: Datei ungültig, nicht lesbar oder nicht schreibbar, Key-Ablage nicht erreichbar. `import` gibt seine Vorschau (`change …`, `locked …`) auch bei Exit 1 auf stdout aus |
+| `key set`, `key delete` | 0 · 1: Key von der IT gesperrt, Name unbekannt, Wert leer, `policy.json` beschädigt oder Ablage nicht erreichbar |
+| `export`, `import`, `provision` | 0, auch wenn gesperrte Werte ausgelassen wurden (`import`: `locked …` auf stdout; `provision` auf einem Gerät unter Firmen-Verwaltung: `warn …` auf stderr) · 1: Datei, eigene Einstellungen oder Richtlinie ungültig bzw. nicht lesbar, Ziel nicht schreibbar, Key-Ablage nicht erreichbar, bei `import` auch ein Verstoß gegen die Richtlinie. `import` gibt seine Vorschau (`change …`, `locked …`) auch bei Exit 1 auf stdout aus, sofern sich die Datei auswerten ließ |
 | `join` | 0: wartet auf Freigabe oder freigegeben, auch wenn der erste Abgleich scheitert (`sync=offline`, `sync=failed` in der Ausgabe) · 1: Fehler (stderr) oder Gerät gesperrt bzw. widerrufen; dann steht `ok join state=blocked …` bzw. `state=revoked` auf stdout |
-| `update` | 0: aktuell oder Installation gestartet · 1: nicht installiert, `policy.json` unlesbar oder Fehler · 4: siehe oben |
+| `update` | 0: aktuell oder Installation gestartet · 1: nicht installiert, `policy.json` beschädigt oder Fehler · 4: siehe oben |
 | `bench` | 0 · 1: Fehler · 2: Modell unbekannt |
 
 Nach Erfolg schicken `import` (nicht mit `--dry-run`), `provision` und `join` ein `reload` an die laufende App. Der Exit-Code bleibt der des Befehls:
