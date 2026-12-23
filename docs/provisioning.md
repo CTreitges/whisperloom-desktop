@@ -82,8 +82,11 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path $Exe)) { throw "WhisperLoom nicht gefunden: $Exe" }
 try {
+    # Windows PowerShell 5.1 bricht mit 'Stop' schon bei der ersten warn-Zeile (stderr) ab; es zählt der Exit-Code.
+    $ErrorActionPreference = 'Continue'
     $out = & $Exe provision $File 2>&1
     $code = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
     # Ausgabe enthält nur Pfade und Zugangsnamen, keine Keys: darf ins Log.
     $out | ForEach-Object { Write-Output "whisperloom: $_" }
     if ($code -ne 0) { throw "provision fehlgeschlagen (Exit $code)" }
@@ -127,10 +130,11 @@ gleicht beim Start, alle 15 Minuten und auf „Jetzt abgleichen“ ab. Drei Wege
    Ausgabe `ok join state=pending|approved device=d_… tenant=<Firma> sync=…`. Exit-Code 0 = verbunden (wartet auf
    Freigabe bzw. freigegeben, dann schon abgeglichen), 1 = Fehler (`error <code>: <Text>`, z. B. `code_invalid`,
    `offline`), 2 = Aufruf falsch. Ohne `--device-name` meldet die App den Rechnernamen. Code und Token erscheinen nie in
-   der Ausgabe; das Geräte-Token liegt im Credential Manager unter `WhisperLoom:device`.
+   der Ausgabe; das Geräte-Token liegt im Credential Manager unter `WhisperLoom:device`. Bei einer `http://`-Adresse zu
+   einem anderen Rechner steht vorher `warn Unverschlüsselt (http://): …` auf stderr, wie im Assistenten; verbunden wird trotzdem.
 3. **Provisioning-Datei** mit `"management": {"serverUrl": "https://wl.example.com", "code": "ABCD-EFGH-JKMN-PQRS"}`:
    `provision` speichert beides, der **erste Start** verbindet und verwirft den Code. Weitere Felder der Datei gelten
-   wie bisher.
+   wie bisher. Eine `http://`-Adresse zu einem anderen Rechner meldet `provision` mit derselben `warn`-Zeile und Exit-Code 0.
 
 Was danach gilt:
 
@@ -248,9 +252,10 @@ start, every 15 minutes and on “Sync now”. Three ways, none needs admin righ
    `WhisperLoom.exe join --server https://wl.example.com --code ABCD-EFGH-JKMN-PQRS [--device-name PC-3]`.
    Output `ok join state=pending|approved device=d_… tenant=<company> sync=…`. Exit code 0 = connected (waiting for
    approval or approved and already synced), 1 = error (`error <code>: <text>`), 2 = wrong usage. Code and token are
-   never printed; the device token lives in Credential Manager as `WhisperLoom:device`.
+   never printed; the device token lives in Credential Manager as `WhisperLoom:device`. For an `http://` address of
+   another computer, `warn Unencrypted (http://): …` goes to stderr first, as in the setup wizard; it still connects.
 3. **Provisioning file** with `"management": {"serverUrl": "…", "code": "…"}`: `provision` stores both, the **first
-   start** connects and discards the code.
+   start** connects and discards the code. An `http://` address of another computer gives the same `warn` line, exit code 0.
 
 Afterwards: in **proxy mode** (default) keys stay on the server and the app authenticates against
 `<server>/api/v1/proxy` with the device token; an exhausted budget rejects the dictation without any fallback provider: “Company budget for this month reached – please ask your IT team”. In
