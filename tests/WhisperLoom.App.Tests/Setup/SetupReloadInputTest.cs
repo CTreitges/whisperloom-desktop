@@ -248,10 +248,15 @@ public sealed class SetupReloadInputTest
         Assert.Equal(["mail"], saved.Refine.CustomModes.Select(m => m.Id));
     }
 
-    [AvaloniaFact]
-    public async Task A_locked_mode_does_not_end_the_open_own_mode_of_the_it()
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("mail")] // schon vorher aktiv: die Wahl im Assistenten hat ihn beendet, die Sperre nimmt sie zurück
+    public async Task A_locked_mode_does_not_end_the_open_own_mode_of_the_it(string before)
     {
-        using var rig = new SetupReloadRig();
+        var stored = new WhisperLoomSettings();
+        stored.Refine.CustomModes = [new CustomMode { Id = "mail", Name = "E-Mail", Instruction = "Schreib." }];
+        stored.Refine.CustomActive = before;
+        using var rig = new SetupReloadRig(stored);
         rig.GoTo(SetupStep.Stage);
         rig.Vm.Settings.Stage = Pick(rig.Vm.Settings.Stages, "summarize");
 

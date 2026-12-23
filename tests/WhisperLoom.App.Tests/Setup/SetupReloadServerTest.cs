@@ -58,6 +58,21 @@ public sealed class SetupReloadServerTest
     }
 
     [AvaloniaFact]
+    public async Task A_model_typed_for_the_old_provider_goes_with_it_and_the_wizard_says_so()
+    {
+        using var rig = new SetupReloadRig(Stored(Mine));
+        var window = Show(rig.Vm);
+        rig.GoTo(SetupStep.Recognition);
+        rig.Vm.ServerModel = "mein-modell";
+
+        await rig.ProvisionAsync("""{"stt":{"providerId":"groq","baseUrl":""}}""");
+
+        Assert.True(NoteShown(window));
+        var saved = await rig.FinishAsync();
+        Assert.Equal(("groq", "", ""), (saved.Stt.ProviderId, saved.Stt.BaseUrl, saved.Stt.Model));
+    }
+
+    [AvaloniaFact]
     public async Task Own_server_chosen_without_an_address_takes_the_one_of_the_it()
     {
         using var rig = new SetupReloadRig();
