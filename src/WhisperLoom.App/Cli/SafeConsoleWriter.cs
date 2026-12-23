@@ -8,29 +8,24 @@ namespace WhisperLoom.App.Cli;
 /// stammen und bringen keine Steuerzeichen ins Terminal. Eine Zeile bleibt eine Zeile — Umbrüche setzt nur
 /// <c>WriteLine</c>, mehrzeilige eigene Texte schreibt der Aufrufer Zeile für Zeile.
 /// </summary>
-/// <param name="open">Öffnet das Ziel beim ersten Schreiben.</param>
-internal sealed class SafeConsoleWriter(Func<TextWriter> open) : TextWriter
+internal sealed class SafeConsoleWriter(TextWriter inner) : TextWriter
 {
-    private TextWriter? _inner;
-
-    private TextWriter Inner => _inner ??= open();
-
-    public override Encoding Encoding => Inner.Encoding;
+    public override Encoding Encoding => inner.Encoding;
 
     // Alle übrigen Write- und WriteLine-Überladungen von TextWriter laufen über diese sechs.
-    public override void Write(char value) => Inner.Write(Clean(value.ToString(), Encoding));
+    public override void Write(char value) => inner.Write(Clean(value.ToString(), Encoding));
 
-    public override void Write(string? value) => Inner.Write(Clean(value, Encoding));
+    public override void Write(string? value) => inner.Write(Clean(value, Encoding));
 
-    public override void Write(char[] buffer, int index, int count) => Inner.Write(Clean(new string(buffer, index, count), Encoding));
+    public override void Write(char[] buffer, int index, int count) => inner.Write(Clean(new string(buffer, index, count), Encoding));
 
-    public override void WriteLine() => Inner.WriteLine();
+    public override void WriteLine() => inner.WriteLine();
 
-    public override Task WriteLineAsync() => Inner.WriteLineAsync();
+    public override Task WriteLineAsync() => inner.WriteLineAsync();
 
-    public override void WriteLine(string? value) => Inner.WriteLine(Clean(value, Encoding));
+    public override void WriteLine(string? value) => inner.WriteLine(Clean(value, Encoding));
 
-    public override void Flush() => Inner.Flush();
+    public override void Flush() => inner.Flush();
 
     /// <summary>
     /// Sichtbarer Text (<see cref="VisibleText.Clean"/>), der auch in <paramref name="encoding"/> keine Steuer-Bytes ergibt:

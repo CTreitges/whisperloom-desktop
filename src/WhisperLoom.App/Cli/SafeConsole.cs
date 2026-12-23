@@ -13,36 +13,17 @@ internal static class SafeConsole
 {
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
-    /// <summary>In <c>Main</c> vor der ersten Ausgabe und vor <c>AttachConsole</c> aufrufen.</summary>
+    /// <summary>
+    /// In <c>Main</c> vor der ersten Ausgabe und vor <c>AttachConsole</c> aufrufen: das ersetzt auch umgeleitete Handles
+    /// (<c>2&gt; datei</c>), ein schon geöffneter Strom behält seinen.
+    /// </summary>
     public static void Install()
     {
-        Console.SetOut(Writer(Console.OpenStandardOutput, () => Console.IsOutputRedirected));
-        Console.SetError(Writer(Console.OpenStandardError, () => Console.IsErrorRedirected));
+        Console.SetOut(Writer(Console.OpenStandardOutput(), Console.IsOutputRedirected ? Utf8 : Console.OutputEncoding));
+        Console.SetError(Writer(Console.OpenStandardError(), Console.IsErrorRedirected ? Utf8 : Console.OutputEncoding));
     }
 
-    /// <summary>
-    /// Einen vorhandenen Strom sofort öffnen: <c>AttachConsole</c> ersetzt auch umgeleitete Handles (<c>2&gt; datei</c>).
-    /// Ohne Handle (WinExe an einer Konsole, bis sie sich anhängt) erst beim ersten Schreiben.
-    /// </summary>
-    private static SafeConsoleWriter Writer(Func<Stream> open, Func<bool> redirected)
-    {
-        var stream = open();
-        if (stream == Stream.Null)
-        {
-            return new(() => Open(open(), redirected()));
-        }
-        var writer = Open(stream, redirected());
-        return new(() => writer);
-    }
-
-    private static StreamWriter Open(Stream stream, bool redirected)
-    {
-        var console = redirected ? Utf8 : Console.OutputEncoding;
-        return Open(stream, console.CodePage == Utf8.CodePage ? Utf8 : console); // nie eine BOM an die Konsole
-    }
-
-    private static StreamWriter Open(Stream stream, Encoding encoding) => new(stream, encoding) { AutoFlush = true };
-
-    /// <summary>Schreiber wie an der Konsole, für einen gegebenen Stream und seine Kodierung.</summary>
-    internal static SafeConsoleWriter Writer(Stream stream, Encoding encoding) => new(() => Open(stream, encoding));
+    /// <summary>Gefilterter Schreiber auf einen Strom in seiner Kodierung; UTF-8 immer ohne BOM.</summary>
+    internal static SafeConsoleWriter Writer(Stream stream, Encoding encoding) =>
+        new(new StreamWriter(stream, encoding.CodePage == Utf8.CodePage ? Utf8 : encoding) { AutoFlush = true });
 }
