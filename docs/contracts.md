@@ -274,5 +274,7 @@ Kein Feld ändert sich: Jede Antwort trägt weiter den vollen Status (`status --
 | App: `IpcProtocol.MaxRequestBytes` (64 KiB), `MaxResponseBytes` (16 MiB) | Obergrenzen je Richtung, ersetzen `MaxLineChars`; was länger ist, gilt als nicht lesbar |
 | App: `Program.Forward` | wiederholt nur das Verbinden; steht die Verbindung, geht der Befehl genau einmal hinaus |
 | Exit 0 | Befehl angenommen, Antwort auf stdout (auch `busy` und `already-recording`) |
-| Exit 1 | abgelehnt (Antwort wie `stage-locked` auf stdout) · Verbindung stand, aber keine lesbare Antwort (Meldung auf stderr, stdout leer, auch bei `--json`) · eine Instanz läuft, nimmt aber keine Verbindung an (`WhisperLoom antwortet nicht.` auf stderr) |
-| Exit 3 | App läuft nicht (`status --json`: `{"running":false}`); nur Verben, die eine laufende App brauchen. `toggle`, `start`, `process-selection`, `show`, `setup`, `settings` und `help` starten sie selbst |
+| Exit 1 | abgelehnt oder fehlgeschlagen (Antwort auf stdout, z. B. `stage-locked`, `error`, `audio-unavailable`) · Verbindung stand, aber keine lesbare Antwort: Befehl möglicherweise ausgeführt (Meldung auf stderr, stdout leer, auch bei `--json`) · nur Verben, die die App selbst starten: eine Instanz läuft, nimmt aber keine Verbindung an (`WhisperLoom antwortet nicht.` auf stderr) |
+| Exit 2 | Aufruf falsch (Meldung und Aufrufübersicht auf stderr) |
+| Exit 3 | App läuft nicht oder ist nicht erreichbar, z. B. mit anderer Rechtestufe gestartet (`status --json`: `{"running":false}`); nur Verben, die eine laufende App brauchen. `toggle`, `start`, `process-selection`, `show`, `setup`, `settings`, `help` und der Aufruf ohne Verb starten sie selbst |
+| `import`, `provision`, `join` | schicken danach `reload` an eine laufende App; bleibt es unbeantwortet, steht das auf stderr, der Exit-Code bleibt der des Befehls |
