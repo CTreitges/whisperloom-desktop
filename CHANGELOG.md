@@ -44,6 +44,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   help window. `build/pack.py` now runs `WhisperLoom --version` on the published binary before packing and stops if it fails.
 
 ### Fixed
+- **Switching the provider** (setup and settings, all four accesses): address and API key now belong to the provider they
+  were entered for. Before, switching from an own server to OpenAI kept the hidden server address, so dictations and the
+  new key went to the old server, and a key entered during setup was sent to another provider if the server was dropped
+  or setup was skipped. Switching back brings both back while the window is open. An own address you enter for a fixed
+  provider (company proxy) still works and is now always visible; saved settings are not rewritten.
 - **Settings window** (W3-PERF): Tab right after ↑/↓ in the sidebar no longer leaves nothing focused (focus returns to
   the sidebar); pre-built pages are no longer exposed to screen readers (UIA/AT-SPI) and never inherit the window's
   data for a moment; the Providers page reads its keys once instead of on every visit.

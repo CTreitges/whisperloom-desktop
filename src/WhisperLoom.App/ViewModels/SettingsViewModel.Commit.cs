@@ -94,7 +94,7 @@ public sealed partial class SettingsViewModel
     {
         await Pending;
         var before = _controller.Settings;
-        var after = source.Reset(before, path);
+        var after = ResetAddresses(before, source.Reset(before, path), source);
         // W2-FIX (Prüfer-Befund 1): Die Vorgabe kann ein anderes Ziel haben (Host, eigener Anbieter gleicher ID, Proxy). Eigene
         // Keys, die danach neu dorthin gingen, verwerfen wie beim Import (K1).
         var stored = await Cli.SyncCommands.StoredKeysAsync(_secrets, CancellationToken.None, before,
@@ -109,17 +109,21 @@ public sealed partial class SettingsViewModel
     /// <summary>Gültige Änderung an der Kopie: im Fenster sofort speichern.</summary>
     internal void Touch()
     {
-        if (!_ready || !AutoSave)
+        if (_ready && AutoSave)
         {
-            return;
+            _ = Enqueue(CommitAsync);
         }
-        var previous = Pending;
-        Pending = Run();
+    }
 
-        async Task Run()
+    /// <summary>Speichern und Zugriffe auf die Key-Ablage laufen nacheinander.</summary>
+    private Task Enqueue(Func<Task> work)
+    {
+        return Pending = Run(Pending);
+
+        async Task Run(Task previous)
         {
             await previous;
-            await CommitAsync();
+            await work();
         }
     }
 
@@ -198,6 +202,11 @@ public sealed partial class SettingsViewModel
         // Nur bei geänderter Oberflächensprache umschalten: sonst setzte jeder Sofort-Commit „Wie System“ neu auf die OS-Sprache.
         var uiLanguage = SettingsStore.Desktop(result).UiLanguage;
         var uiLanguageChanged = uiLanguage != SettingsStore.Desktop(_controller.Settings).UiLanguage;
+        if (!await ReleaseKeysAsync(result))
+        {
+            SaveStatus = Loc.Instance["Key_StoreError"]; // sonst ginge der alte Key an den neuen Anbieter
+            return false;
+        }
         string status;
         try
         {
@@ -210,6 +219,7 @@ public sealed partial class SettingsViewModel
             // nächste Änderung muss diese mitschreiben (Basis bleibt). Sonst scheiterte erst das Löschen des Verlaufs (TS-WFLAKY).
             if (!ReferenceEquals(_controller.Settings, result))
             {
+                await RestoreKeysAsync();
                 SaveStatus = Loc.Instance["Settings.SaveFailed"];
                 return false;
             }
@@ -221,7 +231,7 @@ public sealed partial class SettingsViewModel
         {
             Loc.Instance.SetLanguage(uiLanguage);
         }
-        SaveStatus = Loc.Instance[status];
+        SaveStatus = Loc.Instance[await StoreHeldKeysAsync() ? status : "Key_StoreError"];
         return true;
     }
 

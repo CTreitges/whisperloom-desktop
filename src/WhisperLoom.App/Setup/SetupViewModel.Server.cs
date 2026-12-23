@@ -15,8 +15,12 @@ public sealed partial class SetupViewModel
 
     private bool _serverTried;
 
-    /// <summary>Online mit einem Anbieter, der eine eigene Adresse braucht: Felder für Server-Adresse und Modell zeigen.</summary>
-    public bool ShowServer => ShowOnline && Settings.SttProvider is { } p && ProviderCatalog.Find(p.Value)?.NeedsUrl == true;
+    /// <summary>
+    /// Online mit einem Anbieter, der eine eigene Adresse braucht: Felder für Server-Adresse und Modell zeigen. Auch bei einem
+    /// festen Anbieter mit gespeicherter eigener Adresse: Diktate und Key gehen dorthin, das darf nicht verborgen sein.
+    /// </summary>
+    public bool ShowServer => ShowOnline && Settings.SttProvider is { } p && ProviderCatalog.Find(p.Value) is { } provider
+        && (provider.NeedsUrl || Settings.SttBaseUrl.Length > 0);
 
     /// <summary>Server-Adresse; ungültig → Fehler an der Zeile, die Arbeitskopie behält die alte Adresse.</summary>
     public string ServerUrl

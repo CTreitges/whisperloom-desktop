@@ -40,13 +40,15 @@ public sealed partial class SettingsViewModel
     /// <summary>
     /// Hinweis unter einem Zugang auf einen Eintrag (W2-ENR): Firmen-Proxy → „läuft über die Firma“, sonst „Key beim Anbieter“.
     /// </summary>
-    public string SttKeyHint => KeyHint(SttProvider.Value);
-    public string SttFallbackKeyHint => KeyHint(SttFallbackProvider.Value);
-    public string LlmKeyHint => LlmProvider.Value == LlmSettings.Same ? SttKeyHint : KeyHint(LlmProvider.Value);
-    public string LlmFallbackKeyHint => KeyHint(LlmFallbackProvider.Value);
+    public string SttKeyHint => KeyHint(SttProvider.Value, SttKey);
+    public string SttFallbackKeyHint => KeyHint(SttFallbackProvider.Value, SttFallbackKey);
+    public string LlmKeyHint => KeyHint(LlmProvider.Value == LlmSettings.Same ? SttProvider.Value : LlmProvider.Value, LlmKey);
+    public string LlmFallbackKeyHint => KeyHint(LlmFallbackProvider.Value, LlmFallbackKey);
 
-    private static string KeyHint(string providerId) =>
-        providerId.StartsWith(CompanyProvider.Prefix, StringComparison.Ordinal) ? "Key_AtCompany" : "Key_AtEntry";
+    /// <summary>Gerade ausgewählt und der Zugang hatte einen eigenen Key: sagen, dass der nicht mitkommt (das Key-Feld ist hier zu).</summary>
+    private static string KeyHint(string providerId, KeyFieldViewModel key) =>
+        key.HasStatus ? "Key_OtherProviderEntry"
+        : providerId.StartsWith(CompanyProvider.Prefix, StringComparison.Ordinal) ? "Key_AtCompany" : "Key_AtEntry";
 
     /// <summary>Anzeige eines Anbieters: Katalogname bzw. „Name · eigener Anbieter / lokaler Server“.</summary>
     internal static string ProviderLabel(ProviderInfo p) =>
@@ -128,17 +130,16 @@ public sealed partial class SettingsViewModel
     /// </summary>
     internal async Task<string?> LoadServerModelsAsync(string slot, ModelKind kind, CancellationToken ct = default)
     {
-        BuildResult();
+        var s = BuildResult();
         AccessKeys keys;
         try
         {
-            keys = await SettingsAccess.KeysAsync(_secrets, ct, _s);
+            keys = await ShownKeysAsync(s, ct);
         }
         catch (IOException)
         {
             return Loc.Instance["Key_StoreError"];
         }
-        var s = SettingsJson.Deserialize(SettingsJson.Serialize(_s));
         s.SttFallback.Enabled = s.LlmFallback.Enabled = true;
         var access = slot switch
         {
