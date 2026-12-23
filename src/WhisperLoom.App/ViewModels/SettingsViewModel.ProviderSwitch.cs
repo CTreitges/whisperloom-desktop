@@ -44,7 +44,8 @@ public sealed partial class SettingsViewModel
 
     private KeyFieldViewModel AccessKey(string name)
     {
-        var field = new KeyFieldViewModel(name, _secrets, Checker, () => TargetOf(_s, name), () => TargetOf(_controller.Settings, name), Enqueue)
+        var field = new KeyFieldViewModel(name, _secrets, Checker, () => TargetOf(_s, name), () => TargetOf(_controller.Settings, name), Enqueue,
+            () => AutoSave)
         {
             Editable = KeyEditable(name),
             Policy = _policy,
@@ -62,12 +63,13 @@ public sealed partial class SettingsViewModel
 
     /// <summary>
     /// Anbieter und Adresse werden zusammen gespeichert, sobald der Anbieter wechselt oder ein Key auf sie wartet. Sonst bliebe eine
-    /// Adresse stehen, die inzwischen von außen kam (Abgleich, CLI) und im Fenster nicht zu sehen ist.
+    /// Adresse stehen, die inzwischen von außen kam (Abgleich, CLI) und im Fenster nicht zu sehen ist. Ein Key schreibt nur seinen
+    /// eigenen Abschnitt mit: Unter „wie Erkennung“ zöge er sonst deren alte Adresse zurück, und ihr neuer Key ginge dorthin.
     /// </summary>
     private HashSet<string> WithTargets(IReadOnlyList<string> changed)
     {
         var paths = changed.ToHashSet(StringComparer.Ordinal);
-        var held = AccessKeyFields.Where(f => f.Slot.IsHeld).Select(f => AddressSection(_s, f.Name)).ToList();
+        var held = AccessKeyFields.Where(f => f.Slot.IsHeld).Select(f => ConfigApply.Section(f.Name)).ToList();
         foreach (var section in SecretNames.All.Select(ConfigApply.Section).Where(s => held.Contains(s) || paths.Contains(s + ".providerId")))
         {
             paths.UnionWith([section + ".providerId", section + ".baseUrl"]);
@@ -114,6 +116,10 @@ public sealed partial class SettingsViewModel
         if (e.PropertyName is nameof(SttBaseUrl) or nameof(SttFallbackBaseUrl) or nameof(LlmBaseUrl) or nameof(LlmFallbackBaseUrl))
         {
             NotifyAddressHints();
+            foreach (var field in AccessKeyFields.Where(f => f.Slot.EndDelete()))
+            {
+                _ = field.LoadAsync();
+            }
         }
     }
 
@@ -232,7 +238,7 @@ public sealed partial class SettingsViewModel
     /// <summary>Keys für die gerade gezeigte Auswahl: nur die, die zu ihren Anbietern gehören.</summary>
     private async Task<AccessKeys> ShownKeysAsync(WhisperLoomSettings shown, CancellationToken ct)
     {
-        Task<string?> Key(KeyFieldViewModel field) => field.Slot.GetAsync(TargetOf(shown, field.Name).Choice);
+        Task<string?> Key(KeyFieldViewModel field) => field.Slot.GetAsync(TargetOf(shown, field.Name));
         return await SettingsAccess.KeysAsync(_secrets, ct, shown) with
         {
             Stt = await Key(SttKey) ?? "",

@@ -136,6 +136,47 @@ public sealed class SetupProviderSwitchTest
         Assert.Equal((Server, ServerKey), await Target(s));
     }
 
+    /// <summary>
+    /// FIX-KEYSLOT: Nach einer Adressänderung löscht der Assistent erst beim Speichern. Das steht auch so da; nach „Überspringen“
+    /// ist der Key noch da, nach „Fertig“ ist er weg.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("de", true, false)]
+    [InlineData("en", true, false)]
+    [InlineData("de", false, false)]
+    [InlineData("de", true, true)]
+    [InlineData("de", false, true)]
+    public async Task Deleting_waits_for_finish_and_says_so(string language, bool skip, bool newKeyTyped)
+    {
+        using var s = Fixture(Saved("custom", Server));
+        Loc.Instance.SetLanguage(language);
+        s.Secrets.Values[SecretNames.Stt] = ServerKey;
+        await s.Settings.LoadKeysAsync();
+        s.Vm.ServerUrl = "https://neu.example.test/v1";
+        if (newKeyTyped)
+        {
+            await TypeKey(s, CloudKey);
+        }
+
+        await s.Settings.SttKey.DeleteCommand.ExecuteAsync(null);
+
+        Assert.Equal((Server, ServerKey), await Target(s));
+        Assert.Equal(Loc.Instance["Key_DeletedLater"], s.Settings.SttKey.Status);
+        Assert.Contains(Loc.Instance["Setup_Finish"], s.Settings.SttKey.Status, StringComparison.Ordinal);
+        Assert.Equal(Loc.Instance["Key_State_NotHere"], s.Settings.SttKey.StateText);
+        if (skip)
+        {
+            s.Vm.Skip();
+            Assert.Equal((Server, ServerKey), await Target(s));
+            return;
+        }
+        ToEnd(s);
+        await s.Vm.FinishCommand.ExecuteAsync(null);
+        Assert.Equal(1, s.Closed);
+        Assert.Equal(("https://neu.example.test/v1", ""), await Target(s));
+        Assert.Empty(s.Secrets.Values);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

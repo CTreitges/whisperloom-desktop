@@ -171,9 +171,12 @@ public sealed class ProviderSameServerTest
         Assert.Equal(Loc.Instance["Settings_Saved"], vm.SaveStatus);
     }
 
-    /// <summary>Sperrt die IT die Adresse, während der Assistent offen ist, gilt ihre. Der Key geht nicht dorthin, und „Fertig“ sagt es.</summary>
+    /// <summary>
+    /// Die IT hat die Adresse schon vor dem Öffnen gesperrt: Es gilt ihre. Der Key geht nicht dorthin, und „Fertig“ sagt es. Kommt die
+    /// Sperre erst bei offenem Assistenten, prüft „Fertig“ noch mit der alten Richtlinie (Befund 5, hier nicht geprüft).
+    /// </summary>
     [AvaloniaFact]
-    public async Task A_key_that_no_longer_fits_is_reported_instead_of_lost()
+    public async Task A_key_for_an_address_already_locked_by_it_is_reported_instead_of_lost()
     {
         using var f = new ControllerFixture(TwoServers());
         f.Controller.Policy = new PolicySettings { Locked = ["stt.baseUrl"] };

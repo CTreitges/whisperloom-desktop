@@ -259,7 +259,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             _baseline = result;
             if (SaveStatus == Loc.Instance["Settings_Saved"] && AccessKeyFields.Any(f => f.Slot.IsHeld))
             {
-                SaveStatus = Loc.Instance["Key_NotSaved"]; // z. B. von IT inzwischen gesperrte Adresse: nicht still verlieren
+                SaveStatus = Loc.Instance["Key_NotSaved"]; // z. B. von IT gesperrte Adresse: nicht still verlieren
             }
         }
     });
