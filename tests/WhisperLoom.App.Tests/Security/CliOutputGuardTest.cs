@@ -1,0 +1,53 @@
+using System.Text.RegularExpressions;
+
+namespace WhisperLoom.App.Tests.Security;
+
+/// <summary>
+/// WL-CLISAFE, Wächter: Jeder Weg auf stdout und stderr geht durch <c>SafeConsoleWriter</c>. <c>Program.Main</c> setzt ihn vor
+/// der ersten Ausgabe, danach schreibt jedes <c>Console.Out</c>, <c>Console.Error</c> und <c>Console.WriteLine</c> über ihn.
+/// Daran vorbei führt nur ein eigener Stream oder ein anderer Schreiber — den darf allein <c>SafeConsole</c> anlegen.
+/// </summary>
+public sealed partial class CliOutputGuardTest
+{
+    [GeneratedRegex(@"OpenStandardOutput|OpenStandardError|\bSetOut\b|\bSetError\b|OutputEncoding\s*=[^=]|WriteConsole|/dev/(tty|stdout|stderr)|STD_(OUTPUT|ERROR)_HANDLE|GetStdHandle")]
+    private static partial Regex Bypass();
+
+    [GeneratedRegex(@"(?<![\w.])Console\.")]
+    private static partial Regex ConsoleUse();
+
+    [Fact]
+    public void Only_SafeConsole_opens_stdout_and_stderr()
+    {
+        var src = Path.Combine(RepoRoot(), "src");
+        var hits = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
+            .Select(f => (Path: Path.GetRelativePath(src, f).Replace('\\', '/'), File: f))
+            .Where(f => !f.Path.Contains("/obj/", StringComparison.Ordinal) && !f.Path.Contains("/bin/", StringComparison.Ordinal))
+            .SelectMany(f => File.ReadAllLines(f.File).Select((line, i) => (f.Path, Line: line, Number: i + 1)))
+            .Where(x => !x.Line.TrimStart().StartsWith("//", StringComparison.Ordinal) && Bypass().IsMatch(x.Line))
+            .ToList();
+
+        Assert.NotEmpty(hits); // sonst sucht der Wächter am falschen Ort
+        Assert.All(hits, h => Assert.True(h.Path == "WhisperLoom.App/Cli/SafeConsole.cs", $"{h.Path}:{h.Number}: {h.Line.Trim()}"));
+    }
+
+    [Fact]
+    public void Main_installs_the_filter_before_the_first_output()
+    {
+        var program = File.ReadAllText(Path.Combine(RepoRoot(), "src", "WhisperLoom.App", "Program.cs"));
+        var main = program.IndexOf("public static int Main(", StringComparison.Ordinal);
+        var install = program.IndexOf("SafeConsole.Install();", StringComparison.Ordinal);
+
+        Assert.True(main >= 0 && install > main, "SafeConsole.Install() fehlt in Main");
+        Assert.True(ConsoleUse().Match(program, main).Index > install, "Console wird vor SafeConsole.Install() benutzt");
+    }
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "WhisperLoom.slnx")))
+        {
+            dir = dir.Parent;
+        }
+        return dir?.FullName ?? throw new InvalidOperationException("WhisperLoom.slnx nicht gefunden");
+    }
+}

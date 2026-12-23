@@ -279,12 +279,12 @@ public static class SyncImport
     internal const int ShownIdMax = 64;
 
     /// <summary>
-    /// Die ID stammt aus der fremden Datei: ohne Steuerzeichen (Zeilenumbrüche, Escape-Folgen) und höchstens
+    /// Die ID stammt aus der fremden Datei: ohne Steuer- und Formatzeichen (<see cref="Text.VisibleText"/>) und höchstens
     /// <see cref="ShownIdMax"/> Zeichen, danach „…“ — so bringt eine Datei keinen beliebig langen Text in die Vorschau.
     /// </summary>
     internal static string ShownId(string id)
     {
-        var clean = new string([.. id.Where(c => !char.IsControl(c))]);
+        var clean = Text.VisibleText.Clean(id).Trim();
         if (clean.Length <= ShownIdMax)
         {
             return clean;
