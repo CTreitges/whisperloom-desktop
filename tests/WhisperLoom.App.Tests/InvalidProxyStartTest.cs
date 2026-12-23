@@ -208,6 +208,29 @@ public sealed class InvalidProxyStartTest : IDisposable
         Assert.Equal("http://proxy.example:3128", SettingsStore.Desktop(f.Controller.Settings).ProxyUrl);
     }
 
+    /// <summary>Die Adresse beginnt schon mit <c>http://</c>: Der Fehlertext nennt deshalb das <c>@</c> (FIX-PROXYCRED, Prüfer C5).</summary>
+    [AvaloniaTheory]
+    [InlineData("de")]
+    [InlineData("en")]
+    public async Task Einstellungsfenster_nennt_das_At_hinter_dem_Host(string language)
+    {
+        using var f = new ControllerFixture(WithProxy("manual", "http://proxy.example:3128"));
+        var vm = new SettingsViewModel(f.Controller, new MemorySecretStore(), new FakeAccessChecker()) { AutoSave = true };
+        Loc.Instance.SetLanguage(language);
+        try
+        {
+            vm.ProxyUrl = "http://nutzer:1234/geheim@proxy.example:3128";
+            await vm.Pending;
+
+            Assert.Contains("@", vm.Errors["desktop.proxyUrl"], StringComparison.Ordinal);
+            Assert.Equal("http://proxy.example:3128", SettingsStore.Desktop(f.Controller.Settings).ProxyUrl);
+        }
+        finally
+        {
+            Loc.Instance.SetLanguage("de");
+        }
+    }
+
     private string LogText => File.Exists(Path.Combine(_dir, "logs", "whisperloom.log")) ? File.ReadAllText(Path.Combine(_dir, "logs", "whisperloom.log")) : "";
 
     private static async Task Apply(AppHost host, string mode, string url)

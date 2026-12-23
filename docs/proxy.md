@@ -35,8 +35,9 @@ Nutzer und Passwort in der Adresse (`http://nutzer:passwort@…`) sendet Whisper
 nennen beides nicht; Import-Vorschau und Ausgabe von `import` zeigen dafür `***`.
 
 Ein `@` darf nur zwischen Zugangsdaten und Host stehen. In `http://proxy-a:8080/@proxy-b:3128` hielte man leicht `proxy-b` für
-den Proxy, benutzt würde `proxy-a`; eine solche Adresse gilt als ungültig, und die Vorschau zeigt nur `***`. `@`, `/`, `?` und
-`#` im Passwort gehören kodiert in die Adresse: `%40`, `%2F`, `%3F`, `%23`.
+den Proxy, benutzt würde `proxy-a`; eine solche Adresse gilt als ungültig. `@`, `/`, `\`, `?` und `#` im Passwort gehören
+kodiert in die Adresse (`%40`, `%2F`, `%5C`, `%3F`, `%23`), das `@` vor dem Host bleibt, wie es ist. Von einer Adresse, die die App
+nicht nutzen kann, zeigt die Vorschau nur `***`.
 
 Per IT-Datei lassen sich beide Felder setzen und sperren (`docs/provisioning.md`, Pfade `desktop.proxyMode`,
 `desktop.proxyUrl`).
@@ -127,7 +128,8 @@ Auswahl in der App passend einschränken.
 - Stored API keys belong to the proxy, not to its spelling: changing `proxy.company.local:3128` to
   `http://proxy.company.local:3128` keeps them; a file or company configuration with another host, port or scheme deletes
   them. User name and password in the address are never sent to the proxy; messages omit them, import previews show `***`.
-  An `@` is only allowed between the credentials and the host; encode `@`, `/`, `?` and `#` in a password (`%40`, `%2F`, `%3F`, `%23`).
+  An `@` is only allowed between the credentials and the host; encode `@`, `/`, `\`, `?` and `#` inside a password (`%40`, `%2F`,
+  `%5C`, `%3F`, `%23`). Import previews show an address the app cannot use as `***` only.
 - **Windows, System mode**: environment variables first, otherwise the user's proxy settings, including PAC scripts and
   automatic detection (WPAD). Proxy authentication via **NTLM/Kerberos uses the signed-in Windows account** — no
   password is stored. Basic auth only through `HTTPS_PROXY=http://user:pass@host:port` (plain text, ask your IT). If the

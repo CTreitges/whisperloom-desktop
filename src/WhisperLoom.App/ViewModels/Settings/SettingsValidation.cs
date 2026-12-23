@@ -29,7 +29,7 @@ public static class SettingsValidation
 
     /// <summary>Proxy-Adresse: leer oder http(s)-Adresse mit Host.</summary>
     public static string? ProxyUrl(string url) =>
-        ProxyAddress.IsValid(url) ? null : Loc.Instance["Validation_Url"];
+        ProxyAddress.IsValid(url) ? null : Loc.Instance[url.Contains('@', StringComparison.Ordinal) ? "Validation_UrlAt" : "Validation_Url"];
 
     /// <summary>Ganze Zahl in einem Bereich; <paramref name="zeroAllowed"/> = 0 steht für „Standard“.</summary>
     public static string? Integer(string text, int min, int max, bool zeroAllowed, out int value)

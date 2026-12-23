@@ -62,7 +62,10 @@ public class ProxyShownHostTest
         "socks5://fremd.example:1080/@proxy.firma.example:3128",
     ];
 
-    /// <summary>Mehrere <c>@</c> vor dem Host nimmt .NET gar nicht an.</summary>
+    /// <summary>
+    /// Nimmt .NET gar nicht an: mehrere <c>@</c> vor dem Host, Buchstaben als Port. In den letzten vier fehlt das trennende
+    /// <c>@</c>, weil es kodiert (<c>%40</c>), vergessen oder das breite <c>\uFF20</c> ist (Prüfer C2).
+    /// </summary>
     public static TheoryData<string> Broken =>
     [
         "http://nutzer:abc@geheim@proxy.firma.example:3128",
@@ -70,6 +73,10 @@ public class ProxyShownHostTest
         "http://nutzer:abc/geheim@proxy.firma.example:3128",
         "http://fremd.example\\@proxy.firma.example:3128",
         "nutzer://geheim@proxy.firma.example:3128",
+        "http://nutzer:geheim%40proxy.firma.example:3128",
+        "nutzer:geheim%40proxy.firma.example:3128",
+        "http://nutzer:geheim",
+        "http://nutzer:geheim\uFF20proxy.firma.example:3128",
     ];
 
     private static string Json(string text) => JsonSerializer.Serialize(text);

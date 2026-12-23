@@ -737,6 +737,7 @@
   "Validation_Range": "Eine Zahl von {0} bis {1} eingeben. Nicht gespeichert.",
   "Validation_RangeOrZero": "0 oder eine Zahl von {0} bis {1} eingeben. Nicht gespeichert.",
   "Validation_Url": "Leer lassen oder eine Adresse mit http:// bzw. https://. Nicht gespeichert.",
+  "Validation_UrlAt": "Leer lassen oder eine Adresse mit http:// bzw. https:// und ohne @ hinter dem Host. Nicht gespeichert.",
   "Channel_stable": "Stabil",
   "Channel_beta": "Beta",
   "Channel_test": "Test",

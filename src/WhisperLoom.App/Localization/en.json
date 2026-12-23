@@ -737,6 +737,7 @@
   "Validation_Range": "Enter a number from {0} to {1}. Not saved.",
   "Validation_RangeOrZero": "Enter 0 or a number from {0} to {1}. Not saved.",
   "Validation_Url": "Leave empty or enter an http:// or https:// address. Not saved.",
+  "Validation_UrlAt": "Leave empty or enter an http:// or https:// address without @ after the host. Not saved.",
   "Channel_stable": "Stable",
   "Channel_beta": "Beta",
   "Channel_test": "Test",

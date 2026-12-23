@@ -62,18 +62,19 @@ public static partial class ProxyAddress
     /// <summary>
     /// Adresse für Meldungen und Änderungslisten: Nutzer und Passwort werden zu <c>***</c>. In einer nutzbaren Adresse
     /// (<see cref="Target"/>) trennt das letzte <c>@</c> die Zugangsdaten vom Host. In jeder anderen ist offen, was davon Host und
-    /// was Passwort ist: Dann bleibt nur <c>***</c>, die App nutzt sie auch nicht.
+    /// was Passwort ist, auch ohne <c>@</c> (<c>http://nutzer:geheim%40proxy:3128</c>): Dann bleibt nur <c>***</c>.
     /// </summary>
     public static string WithoutCredentials(string address)
     {
+        var usable = IsUsable(address);
         var at = address.LastIndexOf('@');
-        if (at < 0)
+        if (address.Length == 0 || (usable && at < 0))
         {
             return address;
         }
         // Nur ein bekanntes Schema bleibt stehen: In „nutzer://geheim@proxy“ ist der Teil davor der Nutzer.
         var scheme = Schemes.FirstOrDefault(s => address.StartsWith(s + "://", StringComparison.OrdinalIgnoreCase)) is { } known ? known.Length + 3 : 0;
-        return $"{address[..scheme]}***{(IsUsable(address) ? address[at..] : "")}";
+        return $"{address[..scheme]}***{(usable ? address[at..] : "")}";
     }
 
     /// <summary>
