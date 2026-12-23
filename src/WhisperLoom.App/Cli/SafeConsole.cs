@@ -15,7 +15,8 @@ internal static class SafeConsole
 
     /// <summary>
     /// In <c>Main</c> vor der ersten Ausgabe und vor <c>AttachConsole</c> aufrufen: das ersetzt auch umgeleitete Handles
-    /// (<c>2&gt; datei</c>), ein schon geöffneter Strom behält seinen.
+    /// (<c>2&gt; datei</c>), ein schon geöffneter Strom behält seinen. Ohne Handle (die Exe direkt an einer Konsole) führt
+    /// der Strom für die ganze Laufzeit ins Leere; ein späteres <c>AttachConsole</c> ändert daran nichts.
     /// </summary>
     public static void Install()
     {

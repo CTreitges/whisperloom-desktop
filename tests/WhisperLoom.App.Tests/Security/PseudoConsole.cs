@@ -65,6 +65,7 @@ internal static class PseudoConsole
             }
             finally
             {
+                DeleteProcThreadAttributeList(attributes);
                 CloseHandle(info.Thread);
                 CloseHandle(info.Process);
             }
@@ -123,6 +124,9 @@ internal static class PseudoConsole
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool InitializeProcThreadAttributeList(nint list, int count, int flags, ref nint size);
+
+    [DllImport("kernel32.dll")]
+    private static extern void DeleteProcThreadAttributeList(nint list);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool UpdateProcThreadAttribute(nint list, uint flags, nint attribute, nint value, nint size, nint previous, nint returned);
