@@ -26,6 +26,9 @@ public sealed class ManagementException(int status, string error, string message
     public int Status { get; } = status;
 
     public string Error { get; } = error;
+
+    /// <summary>Erfolgsstatus, aber ohne brauchbaren Inhalt: Der Server hat die Anfrage womöglich schon ausgeführt.</summary>
+    public bool IsUnusableReply => Status is >= 200 and <= 299;
 }
 
 /// <summary>Server nicht erreichbar (DNS, TLS, Zeitlimit): die App behält die letzte Konfiguration.</summary>
@@ -101,7 +104,9 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
         try
         {
             response = await http.SendAsync(request, timer.Token).ConfigureAwait(false);
-            text = await ReadAsync(response, timer.Token).ConfigureAwait(false);
+            // Immer UTF-8 (Vertrag §1): ReadAsStringAsync wirft bei einem Zeichensatz im Header, den es nicht kennt.
+            var bytes = await response.Content.ReadAsByteArrayAsync(timer.Token).ConfigureAwait(false);
+            text = Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -125,27 +130,16 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
         }
     }
 
-    private static async Task<string> ReadAsync(HttpResponseMessage response, CancellationToken ct)
-    {
-        try
-        {
-            return await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-        }
-        catch (InvalidOperationException)
-        {
-            return ""; // unbekannter Zeichensatz im Content-Type: unlesbar wie ein leerer Body
-        }
-    }
-
     /// <summary>Pflichtfeld einer Erfolgsantwort. Fehlt es oder ist der Body unlesbar, gilt das als Serverfehler: nichts übernehmen.</summary>
     private static string Required(JsonObject? json, string name) =>
         Text(json, name) is { Length: > 0 } value ? value : throw Unusable(name);
 
     /// <summary>Geräte-Token; nur sichtbare ASCII-Zeichen, sonst scheiterte jede weitere Anfrage am Authorization-Header.</summary>
     private static string Token(JsonObject? json) =>
-        Required(json, "deviceToken") is var token && token.All(c => c is > ' ' and <= '~') ? token : throw Unusable("deviceToken");
+        Required(json, "deviceToken") is { Length: <= ServerReply.MaxKeyLength } token && token.All(c => c is > ' ' and <= '~')
+            ? token : throw Unusable("deviceToken");
 
-    private static ManagementException Unusable(string name) => new(500, "internal_error", $"Antwort ohne brauchbares Feld {name}");
+    private static ManagementException Unusable(string name) => new(200, "internal_error", $"Antwort ohne brauchbares Feld {name}");
 
     private static string Text(JsonObject? json, string name) =>
         json?[name] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";

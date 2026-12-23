@@ -47,6 +47,8 @@ public sealed partial class ManagementService
                 "device_unknown" => await RevokeAsync(ct).ConfigureAwait(false),
                 "device_blocked" or "tenant_blocked" => await BlockAsync(ct).ConfigureAwait(false),
                 "device_pending" => SyncOutcome.Pending,
+                // Das Gerät wartet auf Freigabe: weiter warten, eine unlesbare Antwort bräche sonst den Assistenten ab.
+                _ when e.IsUnusableReply && m.State == "pending" => SyncOutcome.Pending,
                 _ => SyncOutcome.Failed,
             };
         }
@@ -76,7 +78,8 @@ public sealed partial class ManagementService
             catch (ManagementException e)
             {
                 LastError = e.Error;
-                if (FinalEnrollErrors.Contains(e.Error))
+                // Unlesbare Erfolgsantwort: Das Gerät ist beim Server schon angelegt, jeder weitere Versuch legte noch eins an.
+                if (e.IsUnusableReply || FinalEnrollErrors.Contains(e.Error))
                 {
                     await DropCodeAsync().ConfigureAwait(false);
                 }

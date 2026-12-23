@@ -16,14 +16,12 @@ internal static class ServerReply
     // Doku: learn.microsoft.com/dotnet/api/system.text.json.jsondocumentoptions.allowduplicateproperties (abgerufen 2026-12-23)
     private static readonly JsonDocumentOptions Strict = new() { AllowDuplicateProperties = false, MaxDepth = 63 };
 
-    /// <summary>Felder der Konfiguration (<c>docs/server-api.md</c> §3.3), die die App selbst liest: Typ und ob Pflicht.</summary>
-    private static readonly (string Name, JsonValueKind Kind, bool Required)[] ConfigShape =
-    [
-        ("tenantName", JsonValueKind.String, false), ("keyMode", JsonValueKind.String, false),
-        ("syncIntervalSec", JsonValueKind.Number, false), ("proxy", JsonValueKind.Object, false), ("secrets", JsonValueKind.Object, false),
-        // Ohne Werte oder Richtlinie fielen alle Vorgaben und Sperren der Firma weg.
-        ("settings", JsonValueKind.Object, true), ("policy", JsonValueKind.Object, true),
-    ];
+    /// <summary>
+    /// Längster Key bzw. längstes Geräte-Token in Zeichen. Mehr nimmt der Windows Credential Manager nicht an (2560 Byte,
+    /// UTF-16); beim Schreiben bräche der Abgleich dann zwischen zwei Keys ab.
+    /// </summary>
+    // Doku: learn.microsoft.com/windows/win32/api/wincred/ns-wincred-credentialw (CredentialBlobSize, abgerufen 2026-12-23)
+    public const int MaxKeyLength = 1280;
 
     /// <summary>Body als JSON-Objekt; null, wenn er leer, kein Objekt oder nicht vollständig lesbar ist.</summary>
     public static JsonObject? Parse(string text)
@@ -47,10 +45,25 @@ internal static class ServerReply
         }
     }
 
-    /// <summary>Haben alle direkt gelesenen Felder den erwarteten Typ? <c>null</c> zählt wie ein fehlendes Feld.</summary>
-    public static bool IsConfig(JsonObject json) =>
-        ConfigShape.All(f => Is(json[f.Name], f.Kind, f.Required)) && Is((json["proxy"] as JsonObject)?["baseUrl"], JsonValueKind.String, false);
+    /// <summary>
+    /// Ist es eine vollständige Konfiguration (<c>docs/server-api.md</c> §3.3)? Pflicht sind <c>keyMode</c>, <c>settings</c>,
+    /// <c>policy.levels</c> und im Verteilt-Modus <c>secrets</c>: Fehlten sie, fielen still alle Sperren bzw. Keys der Firma
+    /// weg. Der Rest darf fehlen (oder <c>null</c> sein), aber keinen anderen Typ haben.
+    /// </summary>
+    public static bool IsConfig(JsonObject json)
+    {
+        var keyMode = json["keyMode"] is JsonValue k && k.TryGetValue<string>(out var mode) ? mode : "";
+        return keyMode is "proxy" or "distribute"
+            && json["settings"] is JsonObject
+            && (json["policy"] as JsonObject)?["levels"] is JsonObject
+            && (json["secrets"] is JsonObject secrets ? secrets.All(s => IsKey(s.Value)) : json["secrets"] is null && keyMode == "proxy")
+            && Optional(json["tenantName"], JsonValueKind.String)
+            && Optional(json["syncIntervalSec"], JsonValueKind.Number)
+            && Optional(json["proxy"], JsonValueKind.Object)
+            && Optional((json["proxy"] as JsonObject)?["baseUrl"], JsonValueKind.String);
+    }
 
-    private static bool Is(JsonNode? node, JsonValueKind kind, bool required) =>
-        node is null ? !required : node.GetValueKind() == kind;
+    private static bool IsKey(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var key) && key.Length <= MaxKeyLength;
+
+    private static bool Optional(JsonNode? node, JsonValueKind kind) => node is null || node.GetValueKind() == kind;
 }
