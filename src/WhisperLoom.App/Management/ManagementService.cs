@@ -24,6 +24,13 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
     /// </summary>
     private (string Url, string Code, EnrollResult Result)? _unsavedEnroll;
 
+    /// <summary>
+    /// Adresse und Firmencode einer gelungenen Anmeldung, solange der Code noch in den Einstellungen steht (sie ließen sich
+    /// nicht schreiben). Ein eingelöster Code meldet das Gerät nicht von selbst noch einmal an: Sonst machte die Schleife es
+    /// rückgängig, wenn die IT das Gerät löscht. Nur im Speicher.
+    /// </summary>
+    private (string Server, string Code)? _usedCode;
+
     /// <summary>Nach jeder Änderung des Zustands (für Seite „Firma“ und Assistent).</summary>
     public event Action? Changed;
 
@@ -194,6 +201,7 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
         // Erst das Token sichern: ohne es wäre das neue Gerät beim Server verwaist.
         await user.SetAsync(SecretNames.Device, result.DeviceToken, ct).ConfigureAwait(false);
         _unsavedEnroll = null;
+        _usedCode = (server, code);
         cache.Clear();
         if (!CompanySecretStore.IsManaged(target.Settings.Management))
         {

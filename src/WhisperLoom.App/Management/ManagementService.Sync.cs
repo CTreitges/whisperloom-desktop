@@ -10,6 +10,10 @@ public sealed partial class ManagementService
     private async Task<SyncOutcome> SyncCoreAsync(CancellationToken ct)
     {
         var m = target.Settings.Management;
+        if (m.Code.Length == 0)
+        {
+            _usedCode = null; // aus den Einstellungen entfernt; steht später wieder einer da, ist er neu geliefert
+        }
         if (m.ServerUrl.Length == 0)
         {
             return SyncOutcome.NotManaged;
@@ -63,6 +67,12 @@ public sealed partial class ManagementService
         // W2-FIX (Prüfer-Befund 4): Der Firmencode verbindet nur ein noch nicht verbundenes bzw. widerrufenes Gerät (M-3).
         if (m.Code.Length > 0 && m.State is "none" or "revoked")
         {
+            if (IsUsed(m))
+            {
+                // Das Gerät war mit diesem Code schon angemeldet und ist beim Server gelöscht: nicht von selbst wieder anmelden.
+                await DropCodeAsync().ConfigureAwait(false);
+                return await RevokeAsync(ct).ConfigureAwait(false);
+            }
             try
             {
                 return await JoinCoreAsync(m.ServerUrl, m.Code, EnrollInput.DefaultDeviceName(), ct).ConfigureAwait(false);
@@ -99,6 +109,10 @@ public sealed partial class ManagementService
     {
         "code_invalid", "invalid_request", "not_found", "payload_too_large",
     };
+
+    /// <summary>Hat der Code in den Einstellungen dieses Gerät schon angemeldet (<see cref="_usedCode"/>)?</summary>
+    private bool IsUsed(ManagementSettings m) =>
+        m.Code.Length > 0 && _usedCode is { } used && used.Server == m.ServerUrl && used.Code == m.Code;
 
     /// <summary>
     /// Review N-3: Ein endgültig abgelehnter Firmencode aus dem Provisioning bliebe sonst im Klartext in settings.json und
@@ -207,12 +221,17 @@ public sealed partial class ManagementService
     private async Task SetStateAsync(string state, string? tenantName)
     {
         var current = target.Settings.Management;
-        if (current.State == state && (tenantName is null || tenantName.Length == 0 || current.TenantName == tenantName))
+        var used = IsUsed(current);
+        if (current.State == state && !used && (tenantName is null || tenantName.Length == 0 || current.TenantName == tenantName))
         {
             return;
         }
         var settings = Copy(target.Settings);
         settings.Management.State = state;
+        if (used)
+        {
+            settings.Management.Code = "";
+        }
         if (tenantName is { Length: > 0 })
         {
             settings.Management.TenantName = tenantName;
