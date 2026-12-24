@@ -1,4 +1,6 @@
 using WhisperLoom.App.Localization;
+using WhisperLoom.App.ViewModels;
+using WhisperLoom.App.ViewModels.Settings;
 using WhisperLoom.Core.Api;
 
 namespace WhisperLoom.App.Setup;
@@ -15,6 +17,12 @@ public sealed partial class SetupViewModel
 
     private bool _serverTried;
 
+    /// <summary>Zuletzt eingegebene ungültige Adresse (nicht in der Arbeitskopie); null = keine.</summary>
+    private string? _invalidServerUrl;
+
+    /// <summary>Im Adressfeld steht beim Neuaufbau eine halb getippte Adresse, die noch nicht übernommen ist.</summary>
+    private bool _unfinishedServerUrl;
+
     /// <summary>Online mit einem Anbieter, der eine eigene Adresse braucht: Felder für Server-Adresse und Modell zeigen.</summary>
     public bool ShowServer => ShowOnline && Settings.SttProvider is { } p && ProviderCatalog.Find(p.Value) is { } provider
         // Auch bei einem festen Anbieter mit eigener Adresse: Diktate und Key gehen dorthin, das darf nicht verborgen sein.
@@ -27,6 +35,7 @@ public sealed partial class SetupViewModel
         set
         {
             Settings.SttBaseUrl = value;
+            _invalidServerUrl = Settings.Errors[UrlPath].Length > 0 ? value : null;
             RaiseServer();
         }
     }
@@ -72,6 +81,41 @@ public sealed partial class SetupViewModel
         _serverTried = true;
         RaiseServer();
         return true;
+    }
+
+    /// <summary>
+    /// Neue Arbeitskopie: Ein getippter Key und der Fehler einer ungültigen Adresse bleiben stehen, solange es derselbe Server
+    /// ist (Anbieter und Adresse). Sonst ginge der Key an einen, für den er nicht gedacht war.
+    /// </summary>
+    /// <returns>false, wenn ein getippter Key wegfällt.</returns>
+    private bool KeepServerInput(SettingsViewModel old, SettingsViewModel fresh)
+    {
+        var sameServer = fresh.SttProvider.Value == old.SttProvider.Value && fresh.SttBaseUrl == old.SttBaseUrl;
+        if (sameServer)
+        {
+            fresh.SttKey.TakeInput(old.SttKey);
+        }
+        if (sameServer && fresh.Editable[UrlPath] && _invalidServerUrl is { } typed)
+        {
+            fresh.SttBaseUrl = typed;
+        }
+        else
+        {
+            _invalidServerUrl = null;
+        }
+        return fresh.SttKey.NewValue == old.SttKey.NewValue;
+    }
+
+    /// <summary>
+    /// Soll das Fenster den Text im Adressfeld vor einem Neuaufbau übernehmen? Ja, wenn er neu und gültig ist. Halb getippte
+    /// Adressen bleiben im Feld, damit der Nutzer weitertippen kann; geprüft werden sie beim Verlassen.
+    /// </summary>
+    internal bool TakesServerUrl(string? text)
+    {
+        var isNew = text is not null && text != ServerUrl;
+        var valid = isNew && SettingsValidation.BaseUrl(text!.Trim(), Settings.SttProvider.Value) is null;
+        _unfinishedServerUrl = isNew && !valid;
+        return valid;
     }
 
     private void RaiseServer()

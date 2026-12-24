@@ -62,6 +62,9 @@ public sealed partial class KeyFieldViewModel : ObservableObject
 
     public bool CanDelete => IsSet && Editable;
 
+    /// <summary>Vor dem Speichern eines eingegebenen Keys; der Einrichtungs-Assistent merkt sich, für welchen Server er war.</summary>
+    internal Func<string, Task>? Saving { get; set; }
+
     /// <summary>„Ersetzen …“ nur, wenn ein Key da ist (sonst ist „Key eingeben …“ die Hauptaktion).</summary>
     public bool CanReplace => IsSet && Editable;
 
@@ -112,6 +115,38 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Neue Arbeitskopie: offene Eingabe aus dem Feld der alten übernehmen (nicht, wenn der Key jetzt Fest ist), dazu die Meldung;
+    /// läuft dort noch „Verbindung testen“ oder ein Speichern, kommt das Ergebnis hier an.
+    /// </summary>
+    internal void TakeInput(KeyFieldViewModel old)
+    {
+        Status = old.Status;
+        old.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Status))
+            {
+                Status = old.Status;
+            }
+            else if (e.PropertyName == nameof(IsSet))
+            {
+                IsSet = old.IsSet;
+            }
+        };
+        if (Editable)
+        {
+            IsReplacing = old.IsReplacing;
+            NewValue = old.NewValue;
+        }
+    }
+
+    /// <summary>Feld einer ersetzten Arbeitskopie: nichts behalten, weder die Eingabe noch einen gelöschten Key für „Rückgängig“.</summary>
+    internal void DropInput()
+    {
+        Forget();
+        CancelReplace();
+    }
+
     [RelayCommand]
     private void Replace()
     {
@@ -133,6 +168,10 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         var value = NewValue.Trim();
         NewValue = "";
         IsReplacing = false;
+        if (value.Length > 0 && Saving is { } saving)
+        {
+            await saving(value);
+        }
         if (value.Length > 0 && await StoreAsync(value))
         {
             // Fest-Ziel der Firma: gespeichert, aber unter Verwaltung nicht genutzt (W3-REST Befund 3, wie die CLI).

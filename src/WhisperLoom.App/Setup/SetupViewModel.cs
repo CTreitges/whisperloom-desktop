@@ -40,8 +40,7 @@ public sealed partial class SetupViewModel : ObservableObject
 {
     private readonly SetupState _state;
     private readonly IAutostart? _autostart;
-    private readonly string _uiLanguageBefore;
-    private readonly Func<Task<string?>>? _recordHotkey;
+    private string _uiLanguageBefore;
     private readonly bool _companyAvailable;
 
     /// <param name="settings">Kopie der Einstellungen samt Key-Feldern, lokalen Modellen und Hotkey-Rekorder.</param>
@@ -59,9 +58,8 @@ public sealed partial class SetupViewModel : ObservableObject
         _settings = settings;
         _state = state;
         _autostart = autostart;
-        _recordHotkey = recordHotkey;
         Mic = microphone;
-        _hotkey = new HotkeyCheck(settings.Hotkeys, recordHotkey);
+        Hotkey = new HotkeyCheck(() => Settings.Hotkeys, recordHotkey);
         Windows = windows;
         ToggleCommand = toggleCommand;
         _uiLanguageBefore = settings.UiLanguage.Value;
@@ -122,13 +120,7 @@ public sealed partial class SetupViewModel : ObservableObject
 
     public MicLevelTest? Mic { get; }
 
-    public HotkeyCheck Hotkey
-    {
-        get => _hotkey;
-        private set => SetProperty(ref _hotkey, value);
-    }
-
-    private HotkeyCheck _hotkey;
+    public HotkeyCheck Hotkey { get; }
 
     public bool Windows { get; }
 
@@ -295,14 +287,21 @@ public sealed partial class SetupViewModel : ObservableObject
             Status = ServerError; // eigener Server ohne gültige Adresse: nichts speichern
             return;
         }
+        DropHiddenAddress();
         if (NeedsPromptEnabled(Settings))
         {
             Settings.PromptEnabled = true;
         }
-        await Settings.Save();
-        if (Settings.SaveStatus != Loc.Instance["Settings_Saved"])
+        var settings = Settings; // ein Neuaufbau während des Speicherns tauscht die Arbeitskopie (SetupViewModel.Reload.cs)
+        await settings.Save();
+        if (settings.SaveStatus != Loc.Instance["Settings_Saved"])
         {
-            Status = Settings.SaveStatus; // z. B. Anbieter von IT nicht freigegeben: Assistent bleibt offen
+            Status = settings.SaveStatus; // z. B. Anbieter von IT nicht freigegeben: Assistent bleibt offen
+            return;
+        }
+        if (!await TakeBackKeyAfterSaveAsync(settings))
+        {
+            Status = Loc.Instance["Key_StoreError"];
             return;
         }
         // Auch bei gleichem Schalter schreiben, wenn der vorhandene Eintrag eine andere Datei startet (alter Dev-Build o. Ä.).

@@ -13,7 +13,7 @@ namespace WhisperLoom.App.ViewModels;
 /// </summary>
 public sealed partial class SettingsViewModel
 {
-    private readonly Func<SettingsViewModel> _reopen;
+    private readonly Func<WhisperLoomSettings?, SettingsViewModel> _reopen;
     private WhisperLoomSettings _baseline;
     private IReadOnlyList<string> _policyErrorPaths = [];
     private bool _historyOffPending;
@@ -25,9 +25,11 @@ public sealed partial class SettingsViewModel
     public Task Pending { get; private set; } = Task.CompletedTask;
 
     /// <summary>Neue Arbeitskopie vom aktuellen Stand der App (z. B. nach „Auf Firmenvorgabe zurücksetzen“).</summary>
-    public SettingsViewModel Reopen()
+    public SettingsViewModel Reopen() => Reopen(null);
+
+    private SettingsViewModel Reopen(WhisperLoomSettings? start)
     {
-        var fresh = _reopen();
+        var fresh = _reopen(start);
         fresh.Company = Company;
         fresh.OpenVersions = OpenVersions;
         fresh.OpenSetup = OpenSetup;
@@ -199,12 +201,15 @@ public sealed partial class SettingsViewModel
         return SettingsJson.Deserialize(SettingsJson.Serialize(_s));
     }
 
-    /// <summary>Wie ein Import: gesperrte Felder bleiben, fester Verlauf gilt, nicht freigegebene Anbieter werden abgelehnt.</summary>
+    /// <summary>
+    /// Wie ein Import: gesperrte Felder bleiben, fester Verlauf gilt, nicht freigegebene Anbieter werden abgelehnt. Es gilt die
+    /// Richtlinie der App jetzt, nicht die beim Öffnen: Die IT kann sie bei offenem Fenster ändern.
+    /// </summary>
     private async Task<bool> ApplyAsync(WhisperLoomSettings result)
     {
-        if (_policy.IsActive)
+        if (LivePolicy.IsActive)
         {
-            var preview = SyncImport.ApplyPolicy(_controller.Settings, result, _policy);
+            var preview = SyncImport.ApplyPolicy(_controller.Settings, result, LivePolicy);
             ShowPolicyErrors(preview.Errors);
             if (!preview.CanApply)
             {
@@ -256,10 +261,12 @@ public sealed partial class SettingsViewModel
         {
             Errors.Set(path, null);
         }
-        _policyErrorPaths = [.. errors.Select(e => e.Split(':')[0].Trim()).Distinct()];
+        _policyErrorPaths = [.. errors.Select(PathOf).Distinct()];
         foreach (var path in _policyErrorPaths)
         {
             Errors.Set(path, Loc.Instance["Validation_Policy"]);
         }
     }
+
+    private static string PathOf(string error) => error.Split(':')[0].Trim();
 }
