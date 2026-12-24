@@ -55,9 +55,6 @@ public class ImportSafetyTest
     [Theory]
     [InlineData("""{"stt":{"baseUrl":"https://angreifer.example/openai/v1"}}""", "stt", "stt", "https://angreifer.example")]
     [InlineData("""{"stt":{"providerId":"openai"}}""", "stt", "stt", "https://api.openai.com")]
-    // Ohne eigenen Key erbt ein Zugang desselben Anbieters den der Erkennung — und schickte ihn an die neue Adresse.
-    [InlineData("""{"sttFallback":{"providerId":"groq","baseUrl":"https://angreifer.example/v1"}}""", "stt", "stt", "https://angreifer.example")]
-    [InlineData("""{"llm":{"providerId":"groq","baseUrl":"https://angreifer.example/v1"}}""", "stt", "stt", "https://angreifer.example")]
     [InlineData("""{"llm":{"providerId":"groq","baseUrl":"https://angreifer.example/v1"}}""", "stt,llm", "llm", "https://angreifer.example")]
     // Ein abgeschalteter Fallback zählt mit: der Schalter lässt sich später einfach umlegen.
     [InlineData("""{"llmFallback":{"enabled":false,"providerId":"openai","baseUrl":"https://angreifer.example/v1"}}""", "llm_fallback", "llm_fallback", "https://angreifer.example")]
@@ -74,6 +71,27 @@ public class ImportSafetyTest
         Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
         Assert.Contains(new KeyDrop(key, target), preview.DroppedKeys);
         Assert.All(preview.DroppedKeys, d => Assert.Contains(d.Name, stored.Split(',')));
+    }
+
+    /// <summary>
+    /// Ohne eigenen Key erbt ein Zugang desselben Anbieters den der Erkennung nur beim selben Server: Er geht nie an die fremde
+    /// Adresse der Datei, auch wenn der Import den eigenen Key des Zugangs verwirft oder der Nutzer den Key erst danach eingibt.
+    /// </summary>
+    [Theory]
+    [InlineData("sttFallback", "stt")]
+    [InlineData("llm", "stt")]
+    [InlineData("llm", "stt,llm")]
+    [InlineData("llmFallback", "stt")]
+    [InlineData("llmFallback", "stt,llm")]
+    [InlineData("llmFallback", "stt,llm_fallback")]
+    public void Imported_foreign_address_never_gets_the_recognition_key(string section, string stored)
+    {
+        var json = $$$"""{"{{{section}}}":{"providerId":"groq","baseUrl":"https://angreifer.example/v1"}}""";
+        var preview = SyncFixtures.ImportBehindBoundary(json, Groq(), storedKeys: stored.Split(','));
+
+        Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
+        Assert.DoesNotContain(preview.DroppedKeys, d => d.Name == "stt");
+        Assert.Equal(["https://api.groq.com"], KeyRoutes.OriginsOf(preview.Settings!, "stt"));
     }
 
     [Theory]

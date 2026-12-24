@@ -48,7 +48,6 @@ Christof 02.11.2026 (Vorfall: das nächste Diktat sollte starten, eingefügt wur
 
 | Android | Desktop | Begründung |
 |---|---|---|
-| `AccessResolver.resolveLlm`: gleicher Anbieter ohne eigenen Key erbt immer den Key der Erkennung | `AccessResolver.ResolveLlm` erbt ihn bei „Eigener Server“ und Ollama nur bei gleichem Host und Port (oder leerer Adresse), ähnlich den Ersatz-Zugängen auf beiden Plattformen; bei festen Anbietern bleibt es wie auf Android | Stehen Erkennung und Text auf „Eigener Server“ mit verschiedenen Adressen, ging Server As Key an Server B, obwohl das Key-Feld „Kein Key gespeichert“ zeigt. Android sollte nachziehen |
 
 ## Verhalten: Stufen-Auflösung und Ollama-Kontext (TS-WSTUFEN)
 

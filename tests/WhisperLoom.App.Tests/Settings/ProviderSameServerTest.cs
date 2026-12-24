@@ -116,11 +116,13 @@ public sealed class ProviderSameServerTest
         Assert.Equal(("https://neu.example.test/v1", ""), await Stt.TargetAsync(f.Controller.Settings, store));
     }
 
-    /// <summary>N4: Bei gleichem festem Anbieter geht der Key der Erkennung mit (wie Android). Dann muss die Seite es sagen.</summary>
+    /// <summary>N4: Beim selben Anbieter und Server geht der Key der Erkennung mit (wie Android). Dann muss die Seite es sagen.</summary>
     [AvaloniaFact]
     public async Task An_inherited_key_is_named()
     {
+        const string otherPath = "https://a.example.test/llm/v1";
         var s = TwoServers("openai");
+        s.Llm.BaseUrl = otherPath;
         using var f = new ControllerFixture(s);
         var store = new MemorySecretStore { Values = { [SecretNames.Stt] = KeyA } };
         var vm = Open(f, store);
@@ -129,11 +131,25 @@ public sealed class ProviderSameServerTest
         vm.PropertyChanged += (_, e) => raised += e.PropertyName == nameof(SettingsViewModel.LlmAddressHint) ? 1 : 0;
 
         await vm.LoadKeysAsync();
-        Assert.Equal((ServerB, KeyA), await Llm.TargetAsync(f.Controller.Settings, store));
+        Assert.Equal((otherPath, KeyA), await Llm.TargetAsync(f.Controller.Settings, store));
         Assert.Equal(Loc.Instance["Key_Inherited"], vm.LlmAddressHint);
         Assert.True(raised > 0);
 
         await TypeKey(vm.LlmKey, KeyB);
+        Assert.Equal("", vm.LlmAddressHint);
+    }
+
+    /// <summary>Fremde Adresse bei einem festen Anbieter: Der Key der Erkennung bleibt bei seinem Server, die Seite verspricht nichts.</summary>
+    [AvaloniaFact]
+    public async Task A_fixed_provider_at_another_address_inherits_no_key()
+    {
+        using var f = new ControllerFixture(TwoServers("openai"));
+        var store = new MemorySecretStore { Values = { [SecretNames.Stt] = KeyA } };
+        var vm = Open(f, store);
+
+        await vm.LoadKeysAsync();
+
+        Assert.Equal((ServerB, ""), await Llm.TargetAsync(f.Controller.Settings, store));
         Assert.Equal("", vm.LlmAddressHint);
     }
 

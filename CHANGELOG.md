@@ -202,6 +202,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   file that sets the recognition (`engine`) or the company sets the target. Before, the key went to the default provider after the next save and restart. A section that appears twice
   now counts as damaged too. If the app cannot copy the damaged file or store the lock, it saves no settings until that works,
   instead of replacing the file. Switching the mode by hotkey or tray then still works, but only until the app closes.
+- **Keys stay with their server, also for fixed providers**: text improvement and the fallbacks without their own key take over the
+  key of another access with the same provider only for the same server (scheme, host and port). Before, a provider such as OpenAI
+  with a foreign address, e.g. from an imported file, got the recognition key. If you use such an address on purpose, enter the
+  key there as well.
 - **Passwords in server addresses**: the import preview, `import` and `provision` no longer show user name, password or query
   of a server address (`baseUrl`, also of own providers); host and port stay visible. An unknown switch such as `--code=…` is
   named without its value.
