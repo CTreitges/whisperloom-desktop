@@ -219,6 +219,34 @@ public sealed class CompanyPageErrorTest
         Assert.Equal((Loc.Instance["Company_SyncOk"], ""), (page.Status, page.Notice));
     }
 
+    /// <summary>„Firma verlassen“, während sich nichts speichern lässt: Meldung statt Ausnahme, der zweite Klick räumt fertig auf.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Schreibfehler_beim_Verlassen_wird_gemeldet(bool access)
+    {
+        Loc.Instance.SetLanguage("de");
+        using var r = new ManagementRig(uiThread: true);
+        r.Server.AutoApprove = true;
+        var target = new HeldTarget(r.Target);
+        target.Release.SetResult();
+        var service = new ManagementService(target, r.User, r.Company, r.Server.Api(), r.Cache, r.F.Log, () => r.F.Now);
+        await service.JoinAsync(FakeManagementServer.Url, FakeManagementServer.Code, "PC-Test", CancellationToken.None);
+        using var page = new CompanyPageViewModel(new SettingsViewModel(r.F.Controller, r.Secrets, new FakeAccessChecker()) { Company = service });
+
+        target.Error = access ? new UnauthorizedAccessException("geheim") : new IOException("geheim");
+        await page.ConfirmLeaveCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((Loc.Instance["Company_Err_apply_failed"], "", false), (page.Status, page.Notice, page.Busy));
+        Assert.True(page.IsConnected);
+        Assert.True(page.LeaveCommand.CanExecute(null));
+
+        target.Error = null;
+        await page.ConfirmLeaveCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((Loc.Instance["Company_LeftOk"], "", false), (page.Status, page.Notice, page.IsConnected));
+    }
+
     /// <summary>Speichern erst nach <see cref="Release"/>, auf Wunsch mit Fehler.</summary>
     private sealed class HeldTarget(IManagedTarget inner) : IManagedTarget
     {

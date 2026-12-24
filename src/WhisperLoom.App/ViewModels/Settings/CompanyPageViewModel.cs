@@ -158,6 +158,11 @@ public sealed partial class CompanyPageViewModel : SettingsPageViewModel
                 _ => ManagementTexts.Error(_service.LastError),
             };
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Beim Server ist das Gerät womöglich schon abgemeldet; ein zweiter Klick räumt hier fertig auf.
+            Status = ManagementTexts.Error(ManagementTexts.ApplyFailed);
+        }
         finally
         {
             Busy = false;
