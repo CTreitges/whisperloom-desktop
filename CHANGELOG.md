@@ -153,6 +153,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`socks5://proxy`) counts as unusable, because every request failed with it: the system proxy applies, with a notice.
 
 ### Security
+- **Passwords in server addresses**: the import preview, `import` and `provision` no longer show user name, password or query
+  of a server address (`baseUrl`, also of own providers); host and port stay visible. An unknown switch such as `--code=…` is
+  named without its value.
 - **Command channel on Windows** (security audit F5, #90): the app creates its named pipe only if the name does not exist
   yet and keeps an instance of its own open at all times. If another program holds the name, the app serves nothing
   there, writes one log line (`ipc.listen.failed`) and retries every second. Before running a command it checks that the
