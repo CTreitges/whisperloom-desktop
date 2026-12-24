@@ -21,6 +21,10 @@ public sealed partial class CliOutputGuardTest
     [GeneratedRegex(@"(SafeConsole\.Install|ParentConsole\.Open)\(\);")]
     private static partial Regex Setup();
 
+    /// <summary>Aufruf ohne Fehler: Beide Zweige richten den Filter ein, ein Start ohne Verb ohne die Konsole des Aufrufers.</summary>
+    [GeneratedRegex(@"if \(request\.Verb is not null\)\s*\{\s*ParentConsole\.Open\(\);\s*\}\s*else\s*\{\s*SafeConsole\.Install\(\);")]
+    private static partial Regex SetupPerVerb();
+
     [Fact]
     public void Only_SafeConsole_opens_stdout_and_stderr()
     {
@@ -55,6 +59,22 @@ public sealed partial class CliOutputGuardTest
         var release = parent.IndexOf("public static void Release()", StringComparison.Ordinal);
         Assert.True(open >= 0 && release > open, "ParentConsole.Open() bzw. Release() nicht gefunden");
         Assert.Contains("SafeConsole.Install();", parent[open..release], StringComparison.Ordinal);
+    }
+
+    /// <summary>Der Test darüber sieht nur den ersten Zweig (Aufruf falsch). Danach kommen Befehle und der Start der App.</summary>
+    [Fact]
+    public void Main_installs_the_filter_with_and_without_a_verb()
+    {
+        var program = File.ReadAllText(Path.Combine(RepoRoot(), "src", "WhisperLoom.App", "Program.cs"));
+        const string usage = "RunUsage(Console.Error);";
+        var parsed = program.IndexOf(usage, program.IndexOf("public static int Main(", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.True(parsed >= 0, "Fehlerzweig von Main nicht gefunden");
+        parsed += usage.Length;
+
+        var setup = SetupPerVerb().Match(program, parsed);
+
+        Assert.True(setup.Success, "Nach dem Lesen der Argumente fehlt der Filter in einem der beiden Zweige");
+        Assert.True(ConsoleUse().Match(program, parsed).Index > setup.Index, "Console wird benutzt, bevor der Filter steht");
     }
 
     private static string RepoRoot()

@@ -113,8 +113,6 @@ public static class SyncImport
             RemoveIgnoringCase(local, "ollamaUrl");
             // Hängt vom Grafikspeicher dieses Rechners ab (Todo 01a1ca1a-2b3b).
             RemoveIgnoringCase(local, "ollamaMaxContext");
-            // Hängt vom Grafikspeicher dieses Rechners ab (Todo 01a1ca1a-2b3b).
-            RemoveIgnoringCase(local, "ollamaMaxContext");
             RemoveIgnoringCase(local, "servers");
             RemoveIgnoringCase(local, "textServer");
         }

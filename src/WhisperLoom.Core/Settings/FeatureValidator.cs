@@ -99,12 +99,6 @@ internal static partial class FeatureValidator
                 // Sonst scheitert LocalSettings beim Einlesen und der ganze Abschnitt fiele auf den Standard zurück.
                 errors.Add("local.ollamaMaxContext: ganze Zahl (4096–262144)");
             }
-            if (field.Name.Equals("ollamaMaxContext", StringComparison.OrdinalIgnoreCase)
-                && !(field.Value.ValueKind == JsonValueKind.Number && field.Value.TryGetInt32(out _)))
-            {
-                // Sonst scheitert LocalSettings beim Einlesen und der ganze Abschnitt fiele auf den Standard zurück.
-                errors.Add("local.ollamaMaxContext: ganze Zahl (4096–262144)");
-            }
             if (field.Name.Equals("servers", StringComparison.OrdinalIgnoreCase))
             {
                 Servers(field.Value, errors);

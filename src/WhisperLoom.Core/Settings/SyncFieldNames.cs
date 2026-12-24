@@ -83,8 +83,12 @@ public static class SyncFieldNames
     public static bool OnlyPolicyPaths(JsonObject root)
     {
         var rest = root.DeepClone().AsObject();
-        return rest[SyncDocument.PolicySection] is JsonObject policy && policy[PolicyLevels.LevelsField] is JsonObject
-            && policy.Remove(PolicyLevels.LevelsField) && !HasCaseVariant(rest);
+        if (rest[SyncDocument.PolicySection] is not JsonObject policy || policy[PolicyLevels.LevelsField] is not JsonObject levels)
+        {
+            return false;
+        }
+        levels.Clear(); // leeren statt entfernen: Ein zweiter Abschnitt „Levels“ daneben ist selbst ein Köder
+        return !HasCaseVariant(rest);
     }
 
     /// <summary>

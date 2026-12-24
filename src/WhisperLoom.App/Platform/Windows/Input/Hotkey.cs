@@ -100,6 +100,9 @@ public sealed record Hotkey(HotkeyModifiers Modifiers, int Key)
     /// <summary>Parse mit Rückfall auf den Standard (leere oder kaputte Einstellung).</summary>
     public static Hotkey ParseOr(string? text, Hotkey fallback) => Parse(text) ?? fallback;
 
+    /// <summary>Kürzel „Markierung verarbeiten“ für Hook und Einstellungen: leer oder nur Leerzeichen = aus (null), kaputt = Standard.</summary>
+    public static Hotkey? ForSelection(string? combo) => string.IsNullOrWhiteSpace(combo) ? null : ParseOr(combo, DefaultSelection);
+
     public override string ToString()
     {
         var parts = ModifierNames.Where(m => Modifiers.HasFlag(m.Flag)).Select(m => m.Name).ToList();
