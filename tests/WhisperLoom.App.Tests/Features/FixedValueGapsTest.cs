@@ -1,11 +1,13 @@
 using System.Text.Json.Nodes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using WhisperLoom.App.Cli;
 using WhisperLoom.App.Management;
 using WhisperLoom.App.Services;
 using WhisperLoom.App.Tests.Management;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
+using WhisperLoom.Core.Settings;
 using WhisperLoom.Core.Testing;
 
 namespace WhisperLoom.App.Tests.Features;
