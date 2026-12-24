@@ -293,6 +293,53 @@ public sealed class KeyHomeTest
         Assert.Equal((ServerC, KeyC), await Stt.TargetAsync(f.Controller.Settings, store));
     }
 
+    /// <summary>Nachprüfung 1: Das Fenster zeigt schon Server C, dann kommen Server C und Key C von außen. Key C bleibt bei C.</summary>
+    [AvaloniaFact]
+    public async Task A_key_that_came_for_the_shown_address_stays_there_after_dropping_a_new_one()
+    {
+        var store = Store(KeyA);
+        using var w = await new UnsavedWindow(Stt.Saved("custom", ServerA)).OpenAsync(store, ServerC);
+        await TypeKey(w.Vm.SttKey, KeyB);
+        await w.Vm.SttKey.DeleteCommand.ExecuteAsync(null);
+        w.Fail = false;
+        await w.Controller.ApplySettingsAsync(Stt.Saved("custom", ServerC));
+        store.Values[SecretNames.Stt] = KeyC;
+
+        await ChangeLanguage(w.Vm);
+
+        Assert.Equal((ServerC, KeyC), await Stt.TargetAsync(w.Controller.Settings, store));
+    }
+
+    /// <summary>
+    /// Nachprüfung 6: Der neue Key ist verworfen, Key A soll nicht mit an Server B. Scheitert die Ablage, darf Server B nicht schon
+    /// gespeichert sein, sonst gehen Diktate mit Key A dorthin.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(true)] // nur der neue Key ist verworfen
+    [InlineData(false)] // der gespeicherte Key ist zum Löschen vorgemerkt
+    public async Task A_key_that_cannot_leave_the_store_stops_the_new_address(bool typed)
+    {
+        using var f = new ControllerFixture(Stt.Saved("custom", ServerA));
+        var store = new GatedStore();
+        var vm = await Open(f.Controller, store, autoSave: false);
+        vm.SttBaseUrl = ServerB;
+        if (typed)
+        {
+            await TypeKey(vm.SttKey, KeyB);
+        }
+        await vm.SttKey.DeleteCommand.ExecuteAsync(null);
+        store.FailDelete = true;
+
+        await vm.Save();
+        Assert.Equal((ServerA, KeyA), await Stt.TargetAsync(f.Controller.Settings, store));
+        Assert.Equal(Loc.Instance["Key_StoreError"], vm.SaveStatus);
+
+        store.FailDelete = false;
+        await vm.Save();
+        Assert.Equal((ServerB, ""), await Stt.TargetAsync(f.Controller.Settings, store));
+        Assert.Empty(store.Values);
+    }
+
     /// <summary>Befund 7: Die Adresse geht zurück, während das Löschen noch auf die Ablage wartet.</summary>
     [AvaloniaFact]
     public async Task Back_at_the_stored_address_while_the_delete_still_runs()
