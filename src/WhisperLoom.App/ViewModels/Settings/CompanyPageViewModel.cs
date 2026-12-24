@@ -16,16 +16,26 @@ public sealed partial class CompanyPageViewModel : SettingsPageViewModel
 {
     private readonly ManagementService? _service;
     private readonly Action _changed;
+    private readonly System.ComponentModel.PropertyChangedEventHandler _joinChanged;
 
     public CompanyPageViewModel(SettingsViewModel session) : base("company", "Company", session)
     {
         _service = session.Company;
-        _changed = () => Avalonia.Threading.Dispatcher.UIThread.Post(Refresh);
+        _changed = () => Avalonia.Threading.Dispatcher.UIThread.Post(OnServiceChanged);
+        // Über den Dispatcher: Das Formular setzt Phase, Fehler und Text nacheinander.
+        _joinChanged = (_, e) =>
+        {
+            if (e.PropertyName is nameof(CompanyJoinViewModel.Phase) or nameof(CompanyJoinViewModel.Status))
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(Refresh);
+            }
+        };
         if (_service is not null)
         {
             _service.Changed += _changed;
             Join = new CompanyJoinViewModel(_service);
             _showJoin = Join.Phase == JoinPhase.Pending;
+            Join.PropertyChanged += _joinChanged;
         }
     }
 
@@ -57,21 +67,34 @@ public sealed partial class CompanyPageViewModel : SettingsPageViewModel
     /// <summary>
     /// Hinweis bei Sperre bzw. Widerruf und wenn der Abgleich im Hintergrund die Konfiguration nicht übernehmen konnte; leer =
     /// keiner. Auch vor dem ersten Beitritt per Provisioning (Adresse da, Zustand noch „none“). Getrennt von
-    /// <see cref="Status"/>: der gehört dem letzten Knopfdruck.
+    /// <see cref="Status"/>: der gehört dem letzten Knopfdruck. Steht derselbe Text schon dort oder im offenen Formular, entfällt der
+    /// Hinweis.
     /// </summary>
-    public string Notice => M.State is "blocked" or "revoked" ? ManagementTexts.Notice(M)
-        : M.ServerUrl.Length > 0 && _service?.LastError == ManagementTexts.ApplyFailed ? ManagementTexts.Error(ManagementTexts.ApplyFailed)
-        : "";
+    public string Notice
+    {
+        get
+        {
+            if (M.State is "blocked" or "revoked")
+            {
+                return ManagementTexts.Notice(M);
+            }
+            var text = M.ServerUrl.Length > 0 && _service?.LastError is ManagementTexts.ApplyFailed or "config_invalid"
+                ? ManagementTexts.Error(_service!.LastError) : "";
+            return text == Status || (ShowJoin && text == Join?.Status) ? "" : text;
+        }
+    }
 
     public bool CanLeave => _service?.CanLeave ?? false;
 
     /// <summary>Ergebnis des letzten Abgleichs bzw. Verlassens.</summary>
-    [ObservableProperty] private string _status = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Notice))]
+    private string _status = "";
 
     [ObservableProperty] private bool _leavePending;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowConnect))]
+    [NotifyPropertyChangedFor(nameof(ShowConnect), nameof(Notice))]
     private bool _showJoin;
 
     [ObservableProperty]
@@ -144,7 +167,11 @@ public sealed partial class CompanyPageViewModel : SettingsPageViewModel
         {
             _service.Changed -= _changed;
         }
-        Join?.Deactivate();
+        if (Join is not null)
+        {
+            Join.PropertyChanged -= _joinChanged;
+            Join.Deactivate();
+        }
         base.Dispose();
     }
 
@@ -154,6 +181,15 @@ public sealed partial class CompanyPageViewModel : SettingsPageViewModel
         Refresh();
     }
 
+    private void OnServiceChanged()
+    {
+        Refresh();
+        if (IsConnected && _service!.LastError is null && Join is { Phase: JoinPhase.Input })
+        {
+            ShowJoin = false; // ein Abgleich im Hintergrund ist gelungen, der Fehler im Formular ist überholt
+        }
+    }
+
     private void Refresh()
     {
         foreach (var name in new[] { nameof(IsConnected), nameof(IsNotConnected), nameof(TenantName), nameof(ServerUrl), nameof(DeviceId),
@@ -161,7 +197,8 @@ public sealed partial class CompanyPageViewModel : SettingsPageViewModel
         {
             OnPropertyChanged(name);
         }
-        if (IsConnected && Join is { Phase: not JoinPhase.Pending })
+        // Nach einem Fehler bleibt das Formular samt Meldung offen, auch wenn das Gerät schon angemeldet ist.
+        if (IsConnected && Join is { Phase: not (JoinPhase.Pending or JoinPhase.Joining), StatusIsError: false })
         {
             ShowJoin = false;
         }
