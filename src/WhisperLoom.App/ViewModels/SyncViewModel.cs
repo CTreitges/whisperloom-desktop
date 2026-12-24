@@ -12,13 +12,14 @@ using WhisperLoom.Core.Text;
 namespace WhisperLoom.App.ViewModels;
 
 /// <summary>Eine Zeile der Import-Vorschau.</summary>
-public sealed record ChangeRow(string Path, string Old, string New, bool Locked)
+public sealed record ChangeRow(string Path, string Old, string New, bool Locked, bool HiddenDiffers = false)
 {
     /// <summary>
     /// Eine Zeile Anzeige; Feldnamen und Werte stammen aus der fremden Datei. Ein Unterschied nur in Leerraum oder unsichtbaren
     /// Zeichen bleibt erkennbar.
     /// </summary>
     public string Text => VisibleText.OneLine($"{ShownPath}: {ShowSpaces(Old)} → {ShowSpaces(New)}")
+        + (HiddenDiffers ? "  " + Loc.Instance["Sync_HiddenDiffers"] : "")
         + (Locked ? "  (" + Loc.Instance["Policy_ByIt"] + ")" : "");
 
     /// <summary>Die Feldnamen der App sind sichtbares ASCII ohne Leerzeichen; jeder andere steht als JSON-Text da (wie die Werte).</summary>
@@ -124,7 +125,7 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
 
     private static List<ChangeRow> Rows(ImportPreview preview) =>
     [
-        .. preview.Changes.Select(c => new ChangeRow(c.Path, c.Old ?? "–", c.New ?? "–", c.Locked)),
+        .. preview.Changes.Select(c => new ChangeRow(c.Path, c.Old ?? "–", c.New ?? "–", c.Locked, c.HiddenDiffers)),
         .. preview.DroppedKeys.Select(d =>
             new ChangeRow("secrets." + d.Name, Loc.Instance["Sync_KeyStored"], Loc.Instance.Format("Sync_KeyDeleted", d.Target), false)),
     ];

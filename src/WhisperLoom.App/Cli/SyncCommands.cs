@@ -149,7 +149,7 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
             preview.Errors);
         foreach (var c in preview.Changes)
         {
-            output.WriteLine($"{(c.Locked ? "locked" : "change")} {c.Path}: {c.Old ?? "-"} -> {c.New ?? "-"}");
+            output.WriteLine($"{(c.Locked ? "locked" : "change")} {c.Path}: {c.Old ?? "-"} -> {c.New ?? "-"}{(c.HiddenDiffers ? " " + Localization.Loc.Instance["Sync_HiddenDiffers"] : "")}");
         }
         foreach (var d in preview.DroppedKeys)
         {

@@ -119,8 +119,9 @@ internal static class CommandLine
                 default:
                     if (a.StartsWith("--", StringComparison.Ordinal))
                     {
-                        // Ohne den Wert: In „--server=https://nutzer:passwort@…“ oder „--code=…“ steht dort ein Geheimnis.
-                        throw new UsageException($"Unbekannter Schalter: {a.Split(['=', ':'], 2)[0]}");
+                        // Ohne den Wert: In „--server=https://nutzer:passwort@…“, „--code=…“ oder "--code …" als einem Argument steht
+                        // dort ein Geheimnis.
+                        throw new UsageException($"Unbekannter Schalter: {a.Split(['=', ':', ' '], 2)[0]}");
                     }
                     positional.Add(a);
                     break;
@@ -177,7 +178,10 @@ internal static class CommandLine
         var verb = positional[0];
         if (!Verbs.Contains(verb))
         {
-            throw new UsageException($"Unbekannter Befehl: {verb}");
+            // Nur ein vertippter Befehl steht da, keine Adresse und kein Firmencode (16 Zeichen, dazu Bindestriche).
+            var isTypo = Verbs.Contains(verb.ToLowerInvariant()) ||
+                (verb.Length > 0 && verb.All(c => char.IsAsciiLetterLower(c) || c == '-') && verb.Count(char.IsAsciiLetterLower) < 16);
+            throw new UsageException($"Unbekannter Befehl: {(isTypo ? verb : "***")}");
         }
         var rest = positional.Skip(1).ToList();
         var expected = verb switch

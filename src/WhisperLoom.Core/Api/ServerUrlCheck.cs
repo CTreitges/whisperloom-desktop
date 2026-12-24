@@ -68,16 +68,7 @@ public static class ServerUrlCheck
         {
             return baseUrl;
         }
-        Uri? u;
-        try
-        {
-            Uri.TryCreate(text, UriKind.Absolute, out u);
-        }
-        catch (IndexOutOfRangeException)
-        {
-            u = null; // Fehler in .NET an „///\u202E“, siehe ProxyAddress.Target
-        }
-        if (u is not { Scheme: "http" or "https" })
+        if (!AbsoluteUri.TryCreate(text, out var u) || u.Scheme is not ("http" or "https"))
         {
             return "***";
         }
@@ -100,7 +91,7 @@ public static class ServerUrlCheck
         var sep = trimmed.IndexOf("://", StringComparison.Ordinal);
         var scheme = sep < 0 ? "" : trimmed[..sep].ToLowerInvariant();
         if (scheme is not ("http" or "https")) return new Problem(Severity.Error, MsgScheme);
-        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var u)) return new Problem(Severity.Error, MsgInvalid);
+        if (!AbsoluteUri.TryCreate(trimmed, out var u)) return new Problem(Severity.Error, MsgInvalid);
         if (string.IsNullOrWhiteSpace(u.Host)) return new Problem(Severity.Error, MsgNoHost);
         if (scheme == "http")
         {
