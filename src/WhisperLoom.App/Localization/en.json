@@ -706,7 +706,7 @@
   "Sync_ExportDesc": "Save to a file, e.g. for the Android app. Without keys.",
   "Sync_ExportTitle": "Export",
   "Sync_Exported": "Exported: {0}",
-  "Sync_HiddenDiffers": "(differs only in the hidden part: credentials, query or path)",
+  "Sync_HiddenDiffers": "(looks the same, but the hidden part or the spelling differs)",
   "Sync_Hint": "Share settings as a file, e.g. with the Android app. Keys are never exported.",
   "Sync_Import": "Import …",
   "Sync_ImportDesc": "Choose a file; you see every change before applying.",

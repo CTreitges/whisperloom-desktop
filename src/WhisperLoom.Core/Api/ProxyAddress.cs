@@ -102,7 +102,7 @@ public static partial class ProxyAddress
     /// ungeprüft durch: <c>%25eth0</c> (Schreibweise in Adressen) bleibt kodiert, und unter Windows scheitert damit jeder Aufruf.
     /// Gebraucht wird sie nur bei Link-Local-Adressen (<c>fe80::…</c>); an <c>[::1%1]</c> scheitert Windows ebenfalls, dort fällt sie weg.
     /// Erlaubt sind Nummern und Namen wie <c>5</c>, <c>eth0</c>, <c>br-lan</c>, <c>eth0.100</c>: In <c>[fe80::1%25proxy.firma]</c> oder
-    /// <c>[fe80::1%2510.0.0.5]</c> hielte ein Leser die Zone für den Proxy. <c>%25</c> ohne etwas dahinter ist die Schnittstelle 25.
+    /// <c>[fe80::1%2510.0.0.5]</c> hielte ein Leser die Zone für den Proxy. Eine Präfixlänge (<c>/64</c>) neben der Zone zählt ebenso wenig. <c>%25</c> ohne etwas dahinter ist die Schnittstelle 25.
     /// </summary>
     // Doku: https://www.rfc-editor.org/rfc/rfc6874#section-2 (Zone in Adressen, nur bei Link-Local; „%“ als „%25“)
     private static string? NormalizeZone(string address)
@@ -120,7 +120,7 @@ public static partial class ProxyAddress
         return $"{match.Groups["before"].Value}{match.Groups["ip"].Value}{(ip.IsIPv6LinkLocal ? "%" + zone : "")}]{address[match.Length..]}";
     }
 
-    [GeneratedRegex(@"^(?<before>\s*(?:[A-Za-z0-9]+://)?\[)(?<ip>[^\]%/]*)%(?<zone>[^\]]*)\]")]
+    [GeneratedRegex(@"^(?<before>\s*(?:[A-Za-z0-9]+://)?\[)(?<ip>[^\]%]*)%(?<zone>[^\]]*)\]")]
     private static partial Regex ZoneInHost();
 
     [GeneratedRegex(@"^(?:[0-9]+|(?=[0-9_-]*[A-Za-z])[A-Za-z0-9_-]+(?:\.[0-9]+){0,2})\z")]

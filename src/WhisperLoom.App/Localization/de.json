@@ -706,7 +706,7 @@
   "Sync_ExportDesc": "Als Datei speichern, z. B. für die Android-App. Ohne Keys.",
   "Sync_ExportTitle": "Exportieren",
   "Sync_Exported": "Exportiert: {0}",
-  "Sync_HiddenDiffers": "(Unterschied nur im verdeckten Teil: Zugangsdaten, Abfrage oder Pfad)",
+  "Sync_HiddenDiffers": "(sieht gleich aus, unterscheidet sich aber im verdeckten Teil oder in der Schreibweise)",
   "Sync_Hint": "Einstellungen als Datei teilen, z. B. mit der Android-App. Keys werden nie exportiert.",
   "Sync_Import": "Importieren …",
   "Sync_ImportDesc": "Datei wählen; vor dem Übernehmen siehst du alle Änderungen.",
