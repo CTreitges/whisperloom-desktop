@@ -4,7 +4,9 @@ using WhisperLoom.Core.Contracts.Settings;
 namespace WhisperLoom.Core.Settings;
 
 /// <summary>Ein eigener Modus, den eine Import-Datei neu anlegt oder ändert (Daten für die Import-Vorschau).</summary>
-/// <param name="FirstLine">Erste nicht leere Zeile der Anweisung (getrimmt), damit eine Datei sie nicht still austauscht.</param>
+/// <param name="Id">ID wörtlich aus der Datei, nicht zur Anzeige.</param>
+/// <param name="Name">Name in Anzeigeform (<see cref="SyncImport.ShownName"/>: ohne Steuerzeichen, gekürzt; sonst die ID).</param>
+/// <param name="FirstLine">Erste nicht leere Zeile der Anweisung in Anzeigeform, damit eine Datei sie nicht still austauscht.</param>
 public sealed record CustomModeChange(string Id, string Name, string FirstLine, bool IsNew);
 
 /// <summary>Art einer Import-Warnung zu eigenen Modi (Vertrag Nachtrag V2 bzw. V3).</summary>
@@ -109,7 +111,8 @@ internal static class ImportCustomModes
             Reset(profile, touched, was, remaining.Contains(was) ? was : "", "desktop.profiles[].customActive", sink, warnEnded: true);
             WarnChangedActive(KeyRoutes.Field(profile, ActiveField), was, newInstruction, "desktop.profiles[].customActive", sink);
         }
-        return changes;
+        // Die Regeln oben brauchen die Namen der Datei wörtlich, die Vorschau bekommt sie in Anzeigeform.
+        return [.. changes.Select(c => c with { Name = SyncImport.ShownName(c.Name, c.Id) })];
     }
 
     /// <summary>
@@ -121,7 +124,7 @@ internal static class ImportCustomModes
         if (active.Length > 0 && active == previous && newInstruction.TryGetValue(active, out var name))
         {
             // Der Name stammt aus der fremden Datei und geht in der CLI auf die Konsole: ohne Steuerzeichen, gekürzt.
-            var shown = ShownName(name, active);
+            var shown = SyncImport.ShownName(name, active);
             warnings.Add(CustomModeWarningKind.InstructionChanged, shown, $"{path}: Anweisung des aktiven Modus „{shown}“ wurde durch den Import geändert.");
         }
     }
@@ -165,13 +168,7 @@ internal static class ImportCustomModes
 
     /// <summary>Anzeigename des bisher aktiven Modus <paramref name="id"/> aus dem Stand vor dem Import, ohne Namen seine ID.</summary>
     internal static string RemovedName(RefineSettings current, string id) =>
-        SyncImport.ShownId(CustomModeRules.Find(current, id) is { Name: var name } && name.Trim().Length > 0 ? name.Trim() : id);
-
-    /// <summary>
-    /// Name eines Modus aus der fremden Datei für eine Warnung: ohne Steuerzeichen und gekürzt (<see cref="SyncImport.ShownId"/>);
-    /// bleibt davon nichts übrig, seine ID.
-    /// </summary>
-    private static string ShownName(string name, string id) => SyncImport.ShownId(name) is { Length: > 0 } shown ? shown : SyncImport.ShownId(id);
+        SyncImport.ShownName(CustomModeRules.Find(current, id)?.Name ?? "", id);
 
     /// <summary>Schreibt jede Warnung als Klartext (CLI) und als Daten (Oberfläche).</summary>
     private sealed class Warnings(List<string> texts, List<CustomModeWarning> data, Dictionary<string, string> names, RefineSettings current)
@@ -179,7 +176,7 @@ internal static class ImportCustomModes
         /// <summary>Stand vor dem Import (Namen entfernter Modi).</summary>
         public RefineSettings Current => current;
 
-        public string NameOf(string id) => ShownName(names.GetValueOrDefault(id, ""), id);
+        public string NameOf(string id) => SyncImport.ShownName(names.GetValueOrDefault(id, ""), id);
 
         public void Add(CustomModeWarningKind kind, string mode, string text)
         {
@@ -188,8 +185,12 @@ internal static class ImportCustomModes
         }
     }
 
+    /// <summary>Höchstlänge der ersten Zeile einer Anweisung in der Vorschau; die ganze Anweisung steht in der Zeile <c>refine.customModes</c>.</summary>
+    private const int FirstLineMax = 200;
+
+    /// <summary>Erste Zeile mit sichtbarem Text: eine Zeile nur aus verborgenen Zeichen verdeckt die Anweisung nicht.</summary>
     private static string FirstLine(string text) =>
-        text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "";
+        text.Split('\n').Select(l => SyncImport.ShownId(l, FirstLineMax)).FirstOrDefault(l => l.Length > 0) ?? "";
 
     /// <summary>Bringt die Datei selbst ein <c>refine.customActive</c> mit (jede Schreibweise)?</summary>
     internal static bool BringsActive(JsonObject root) => Sections(root, "refine").Any(r => Last(r, ActiveField) is not null);

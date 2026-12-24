@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.Json;
 using Avalonia;
 using Velopack;
@@ -33,7 +32,7 @@ internal static class Program
             velopack = velopack.OnBeforeUninstallFastCallback(_ => Setup.Autostart.RemoveOnUninstall(Setup.Autostart.ForCurrentOs()));
         }
         velopack.SetAutoApplyOnStartup(false).Run();
-        UseUtf8WhenRedirected();
+        SafeConsole.Install();
 
         CliRequest request;
         try
@@ -44,7 +43,7 @@ internal static class Program
         {
             AttachParentConsole();
             Console.Error.WriteLine(e.Message);
-            Console.Error.WriteLine(CommandLine.Usage);
+            RunUsage(Console.Error);
             return 2;
         }
 
@@ -81,7 +80,7 @@ internal static class Program
         if (request.NeedsRunningInstance)
         {
             // Nie den Lock nehmen: sonst hielte ein status-Aufruf eine gerade startende Instanz für die zweite.
-            if (Forward(endpoint, request, attempts: 1) is { } code)
+            if (Forward(endpoint, request, attempts: 1, Console.Out, Console.Error) is { } code)
             {
                 return code;
             }
@@ -91,7 +90,7 @@ internal static class Program
         var instanceLock = endpoint.TryAcquireLock();
         if (instanceLock is null)
         {
-            if (Forward(endpoint, request, attempts: 50) is { } code)
+            if (Forward(endpoint, request, attempts: 50, Console.Out, Console.Error) is { } code)
             {
                 return code;
             }
@@ -109,53 +108,74 @@ internal static class Program
         AppBuilder.Configure<App>().UsePlatformDetect();
 
     /// <summary>
-    /// Reicht das Verb an die laufende Instanz weiter; ohne Verb holt sie die Bühnenansicht nach vorn.
+    /// Reicht das Verb an die laufende Instanz weiter; ohne Verb holt sie die Bühnenansicht nach vorn. Wiederholt wird nur
+    /// das Verbinden. Steht die Verbindung, geht der Befehl genau einmal hinaus: Fehlt danach die Antwort, kann er längst
+    /// laufen (Aufnahme, bezahlter Modellaufruf), und ein zweites Senden führte ihn noch einmal aus.
     /// </summary>
-    /// <param name="attempts">Versuche im Abstand von 100 ms (die erste Instanz kann gerade erst starten).</param>
-    /// <returns>Exit-Code, oder null, wenn keine Instanz antwortet.</returns>
-    private static int? Forward(InstanceEndpoint endpoint, CliRequest request, int attempts)
+    /// <param name="attempts">Verbindungsversuche im Abstand von 100 ms (die erste Instanz kann gerade erst starten).</param>
+    /// <param name="answerTimeout">Wartezeit auf die Antwort; Standard 10 Minuten, weil stop auf die Pipeline wartet.</param>
+    /// <returns>Exit-Code (1 auch, wenn keine lesbare Antwort kam), oder null, wenn keine Instanz erreichbar ist.</returns>
+    internal static int? Forward(InstanceEndpoint endpoint, CliRequest request, int attempts, TextWriter output, TextWriter error,
+        TimeSpan? answerTimeout = null)
     {
-        IpcResponse? response = null;
-        for (var attempt = 0; attempt < attempts && response is null; attempt++)
+        if (Connect(endpoint, attempts) is not { } stream)
+        {
+            return null;
+        }
+        if (SendAsync(stream, request, answerTimeout ?? TimeSpan.FromMinutes(10)).GetAwaiter().GetResult() is not { } response)
+        {
+            error.WriteLine($"Die Verbindung zu WhisperLoom stand, aber auf „{VerbOf(request)}“ kam keine lesbare Antwort. "
+                + "Dieser Befehl wurde nicht wiederholt; möglicherweise wurde er trotzdem ausgeführt.");
+            return 1;
+        }
+        if (request.Json)
+        {
+            output.WriteLine(response.Status?.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) ?? "{}");
+        }
+        else if (request.Verb == "status" && response.Status is { } s)
+        {
+            output.WriteLine($"state={s["state"]} stage={s["stage"]} language={s["language"]}");
+        }
+        else
+        {
+            output.WriteLine(response.Message);
+        }
+        return response.Ok ? 0 : 1;
+    }
+
+    private static string VerbOf(CliRequest request) => request.Verb ?? "show";
+
+    private static Stream? Connect(InstanceEndpoint endpoint, int attempts)
+    {
+        for (var attempt = 0; attempt < attempts; attempt++)
         {
             if (attempt > 0)
             {
                 Thread.Sleep(100);
             }
-            response = SendAsync(endpoint, request).GetAwaiter().GetResult();
+            if (endpoint.TryConnectAsync(TimeSpan.FromSeconds(1), CancellationToken.None).GetAwaiter().GetResult() is { } stream)
+            {
+                return stream;
+            }
         }
-        if (response is null)
-        {
-            return null;
-        }
-        if (request.Json)
-        {
-            Console.WriteLine(response.Status?.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) ?? "{}");
-        }
-        else if (request.Verb == "status" && response.Status is { } s)
-        {
-            Console.WriteLine($"state={s["state"]} stage={s["stage"]} language={s["language"]}");
-        }
-        else
-        {
-            Console.WriteLine(response.Message);
-        }
-        return response.Ok ? 0 : 1;
+        return null;
     }
 
-    private static async Task<IpcResponse?> SendAsync(InstanceEndpoint endpoint, CliRequest request)
+    /// <summary>Schickt den Befehl einmal und schließt die Verbindung. null = keine lesbare Antwort (Abbruch, Zeitlimit, zu lang).</summary>
+    private static async Task<IpcResponse?> SendAsync(Stream stream, CliRequest request, TimeSpan answerTimeout)
     {
-        // stop wartet auf das Ergebnis der Pipeline: großzügiges Zeitlimit.
-        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
-        var stream = await endpoint.TryConnectAsync(TimeSpan.FromSeconds(1), cts.Token);
-        if (stream is null)
-        {
-            return null;
-        }
         await using (stream)
         {
-            await IpcProtocol.WriteAsync(stream, new IpcRequest(request.Verb ?? "show", request.Args), cts.Token);
-            return await IpcProtocol.ReadAsync<IpcResponse>(stream, cts.Token);
+            using var cts = new CancellationTokenSource(answerTimeout);
+            try
+            {
+                await IpcProtocol.WriteAsync(stream, new IpcRequest(VerbOf(request), request.Args), cts.Token);
+                return await IpcProtocol.ReadAsync<IpcResponse>(stream, cts.Token);
+            }
+            catch (Exception e) when (e is IOException or OperationCanceledException)
+            {
+                return null;
+            }
         }
     }
 
@@ -196,7 +216,10 @@ internal static class Program
     /// <summary><c>--help</c> bzw. <c>-h</c>: Aufrufübersicht auf stdout, Exit 0, ohne Instanz (W3-PERF N8).</summary>
     internal static int RunUsage(TextWriter output)
     {
-        output.WriteLine(CommandLine.Usage);
+        foreach (var line in CommandLine.Usage.Split('\n'))
+        {
+            output.WriteLine(line);
+        }
         return 0;
     }
 
@@ -278,7 +301,7 @@ internal static class Program
         }
         if (code == 0)
         {
-            Forward(endpoint, request with { Verb = "reload", Args = [], Json = false }, attempts: 1);
+            Forward(endpoint, request with { Verb = "reload", Args = [], Json = false }, attempts: 1, Console.Out, Console.Error);
         }
         return code;
     }
@@ -304,7 +327,7 @@ internal static class Program
         }
         if (code == 0 && request.Verb is "provision" or "import" && !request.DryRun)
         {
-            Forward(endpoint, request with { Verb = "reload", Args = [], Json = false }, attempts: 1);
+            Forward(endpoint, request with { Verb = "reload", Args = [], Json = false }, attempts: 1, Console.Out, Console.Error);
         }
         return code;
     }
@@ -319,25 +342,6 @@ internal static class Program
         if (OperatingSystem.IsWindows() && !Console.IsOutputRedirected)
         {
             AttachConsole(-1);
-        }
-    }
-
-    /// <summary>
-    /// Umgeleitete Ausgabe (Skripte, Smokes) als UTF-8 ohne BOM. Ohne das schreibt .NET unter Windows in der
-    /// Konsolen-Codepage (cp1252), und Umlaute in <c>warn</c>/<c>error</c>-Zeilen kommen als Ersatzzeichen an.
-    /// Eine echte Konsole bleibt unberührt: <c>Console.OutputEncoding</c> setzen würde die Codepage des Aufrufers ändern.
-    /// </summary>
-    // Doku: learn.microsoft.com/dotnet/api/system.console.setout und .../system.console.outputencoding (abgerufen 2026-11-02).
-    private static void UseUtf8WhenRedirected()
-    {
-        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-        if (Console.IsOutputRedirected)
-        {
-            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true });
-        }
-        if (Console.IsErrorRedirected)
-        {
-            Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush = true });
         }
     }
 

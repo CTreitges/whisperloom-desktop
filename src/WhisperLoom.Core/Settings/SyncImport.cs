@@ -212,8 +212,7 @@ public static class SyncImport
         var changes = Diff(before, Tree(merged));
         var oldLeaves = SyncTree.Leaves(before);
         var newLeaves = SyncTree.Leaves(incoming);
-        changes.AddRange(skipped.Where(p => !IsAndroid(p)).Select(p =>
-            new SettingsChange(p, SyncTree.Show(oldLeaves.GetValueOrDefault(p)), SyncTree.Show(newLeaves.GetValueOrDefault(p)), Locked: true)));
+        changes.AddRange(skipped.Where(p => !IsAndroid(p)).Select(p => Change(p, oldLeaves.GetValueOrDefault(p), newLeaves.GetValueOrDefault(p), locked: true)));
         changes.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
         return new ImportPreview(errors.Count == 0 ? merged : null, changes, errors, warnings) { RetiredModels = retired, CustomModeWarnings = missing };
     }
@@ -279,19 +278,27 @@ public static class SyncImport
     internal const int ShownIdMax = 64;
 
     /// <summary>
-    /// Die ID stammt aus der fremden Datei: ohne Steuerzeichen (Zeilenumbrüche, Escape-Folgen) und höchstens
-    /// <see cref="ShownIdMax"/> Zeichen, danach „…“ — so bringt eine Datei keinen beliebig langen Text in die Vorschau.
+    /// Die ID stammt aus der fremden Datei: ohne Steuer- und Formatzeichen (<see cref="Text.VisibleText.OneLine"/>) und höchstens
+    /// <paramref name="max"/> Zeichen, danach „…“ — so bringt eine Datei keinen beliebig langen Text in die Vorschau.
     /// </summary>
-    internal static string ShownId(string id)
+    internal static string ShownId(string id, int max = ShownIdMax) => Shorten(Text.VisibleText.OneLine(id), max);
+
+    /// <summary>Höchstens <paramref name="max"/> Zeichen, danach „…“; trennt kein Surrogat-Paar.</summary>
+    internal static string Shorten(string text, int max)
     {
-        var clean = new string([.. id.Where(c => !char.IsControl(c))]);
-        if (clean.Length <= ShownIdMax)
+        if (text.Length <= max)
         {
-            return clean;
+            return text;
         }
-        var cut = char.IsHighSurrogate(clean[ShownIdMax - 1]) ? ShownIdMax - 1 : ShownIdMax;
-        return clean[..cut] + "…";
+        var cut = char.IsHighSurrogate(text[max - 1]) ? max - 1 : max;
+        return text[..cut] + "…";
     }
+
+    /// <summary>
+    /// Name aus einer fremden Datei für die Anzeige (<see cref="ShownId"/>); bleibt davon nichts übrig, <paramref name="fallback"/>
+    /// (ID des Modus, Prozess des Profils).
+    /// </summary>
+    internal static string ShownName(string name, string fallback) => ShownId(name) is { Length: > 0 } shown ? shown : ShownId(fallback);
 
     /// <summary>Geänderte Blätter (ohne den Abschnitt <c>android</c>), sortiert nach Pfad.</summary>
     internal static List<SettingsChange> Diff(JsonObject before, JsonObject after)
@@ -310,10 +317,16 @@ public static class SyncImport
             }
             if (!JsonNode.DeepEquals(oldValue, newValue))
             {
-                changes.Add(new SettingsChange(path, SyncTree.Show(oldValue), SyncTree.Show(newValue)));
+                changes.Add(Change(path, oldValue, newValue, locked: false));
             }
         }
         return changes;
+    }
+
+    private static SettingsChange Change(string path, JsonNode? old, JsonNode? incoming, bool locked)
+    {
+        var shown = SyncTree.Show(old, incoming);
+        return new SettingsChange(path, shown.Old, shown.New, locked);
     }
 
     internal static JsonObject Tree(WhisperLoomSettings s) => JsonNode.Parse(SettingsJson.Serialize(s))!.AsObject();

@@ -24,7 +24,7 @@ public sealed class HelpSwitchTest
     {
         using var output = new StringWriter();
         Assert.Equal(0, Program.RunUsage(output));
-        Assert.Equal(CommandLine.Usage + Environment.NewLine, output.ToString());
+        Assert.Equal(CommandLine.Usage.ReplaceLineEndings() + Environment.NewLine, output.ToString());
         Assert.Contains("--help", output.ToString());
     }
 

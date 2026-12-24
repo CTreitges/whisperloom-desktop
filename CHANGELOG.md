@@ -44,6 +44,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   help window. `build/pack.py` now runs `WhisperLoom --version` on the published binary before packing and stops if it fails.
 
 ### Fixed
+- **Import preview**: “Apply changes” writes only what the preview has shown; if the result differs by then (mode activated,
+  key stored, setting or policy changed), the new preview appears first, and holding Enter does not apply it. If the
+  app reloads its settings from outside, the preview expires and the file has to be chosen again. Names from
+  the file can no longer add lines to the preview and are shortened there; they are stored unchanged. Differences in spaces
+  only are visible in the list of changes.
+- **Company server over `http://`**: `WhisperLoom join` and `WhisperLoom provision` now print the same warning as the setup
+  wizard when the address is on a private network; both still go through. The example logon script no longer stops at `warn` lines in Windows PowerShell 5.1.
 - **Settings window** (W3-PERF): Tab right after ↑/↓ in the sidebar no longer leaves nothing focused (focus returns to
   the sidebar); pre-built pages are no longer exposed to screen readers (UIA/AT-SPI) and never inherit the window's
   data for a moment; the Providers page reads its keys once instead of on every visit.
@@ -63,8 +70,25 @@ versions follow [Semantic Versioning](https://semver.org/).
   limits, sign-in lock), never for the sign-in header of `trusted_header`. The Compose example uses it with a fixed
   network (`172.30.0.0/24`), so failed sign-ins of one visitor no longer lock out everyone; `serve` warns on a
   non-loopback address when neither it nor `WL_TRUSTED_PROXIES` is set. Existing settings keep working.
+- **Command line**: a command runs exactly once even if the last text was very long. Before, the answer became
+  unreadable from roughly 15,000 characters on; `toggle`, `start`, `process-selection` and the window verbs were then
+  sent up to 50 times (which could trigger many paid model calls), and `status --json` reported the running app as
+  `{"running":false}`. If no readable answer arrives after sending, the CLI now says so (exit 1) instead of repeating
+  the command.
 
 ### Security
+- **Command channel on Windows** (security audit F5, #90): the app creates its named pipe only if the name does not exist
+  yet and keeps an instance of its own open at all times. If another program holds the name, the app serves nothing
+  there, writes one log line (`ipc.listen.failed`) and retries every second. Before running a command it checks that the
+  caller is the own account (`ipc.caller.rejected`). The command line reports that WhisperLoom is not running instead of
+  crashing when the pipe belongs to someone else.
+- **Command line output**: names and field names from a foreign file can no longer write control characters to the
+  terminal, not even through characters such as “←” that some console code pages turn into a control byte (shown as “?”).
+  Redirected output stays UTF-8, and `--json` is unchanged.
+- **Malformed answers of the company server**: the app rejects an answer with duplicate fields, wrong types or missing
+  required parts as a whole before it writes anything, and the next sync continues normally. Before, such an answer
+  could stop the sync until the restart or leave a half-written state; status 200 without a readable body counted as
+  “unchanged”.
 - **Company sync** (security audit F3): the app now takes only the settings the company server offers in its catalog
   (plus company-defined providers) from a sync. Everything else in the server's answer is dropped and the value on the
   device stays: the path of a local vocabulary file, own Whisper files, local servers, own modes and which one is

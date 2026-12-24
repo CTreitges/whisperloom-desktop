@@ -52,7 +52,7 @@ public sealed class ManagementCache(string dataDir)
             {
                 ETag = o["etag"]?.GetValue<string>();
                 ProxyBaseUrl = o["proxyBaseUrl"]?.GetValue<string>();
-                SyncIntervalSec = o["syncIntervalSec"]?.GetValue<int>() is int n ? Interval(n) : DefaultSyncIntervalSec;
+                SyncIntervalSec = Interval(o["syncIntervalSec"]);
                 KeyTargets = ReadTargets(o["keyTargets"] as JsonObject);
                 // F3: Eine andere App-Version hat Felder verworfen, die diese vielleicht kennt. Mit dem ETag käme nur 304.
                 if (o["incompleteFor"]?.GetValue<string>() is { } version && version != AppVersion.Current)
@@ -69,9 +69,6 @@ public sealed class ManagementCache(string dataDir)
         return this;
     }
 
-    /// <summary>Unter einer Minute gilt der Standard, über einem Tag der Tag.</summary>
-    private static int Interval(int seconds) => seconds < 60 ? DefaultSyncIntervalSec : Math.Min(seconds, MaxSyncIntervalSec);
-
     /// <summary>Speichert den Stand nach einem Abgleich mit 200.</summary>
     /// <param name="incomplete">Felder der Antwort wurden verworfen (<see cref="ConfigFields"/>): Der ETag gilt dann nur für
     /// diese App-Version, nach einem Update holt der erste Abgleich die volle Konfiguration.</param>
@@ -80,8 +77,8 @@ public sealed class ManagementCache(string dataDir)
         var copy = (JsonObject)config.DeepClone();
         copy.Remove("secrets");
         ETag = etag;
-        ProxyBaseUrl = copy["proxy"]?["baseUrl"] is JsonValue v && v.TryGetValue<string>(out var url) ? url : null;
-        SyncIntervalSec = copy["syncIntervalSec"] is JsonValue i && i.TryGetValue<int>(out var sec) ? Interval(sec) : DefaultSyncIntervalSec;
+        ProxyBaseUrl = (copy["proxy"] as JsonObject)?["baseUrl"] is JsonValue v && v.TryGetValue<string>(out var url) ? url : null;
+        SyncIntervalSec = Interval(copy["syncIntervalSec"]);
         KeyTargets = keyTargets ?? new Dictionary<string, KeyTarget>();
         var targets = new JsonObject();
         foreach (var (name, t) in KeyTargets)
@@ -137,6 +134,10 @@ public sealed class ManagementCache(string dataDir)
         SyncIntervalSec = DefaultSyncIntervalSec;
         KeyTargets = new Dictionary<string, KeyTarget>();
     }
+
+    /// <summary>Intervall in Sekunden: unter 60 oder keine ganze Zahl → Standard, sonst höchstens <see cref="MaxSyncIntervalSec"/>.</summary>
+    private static int Interval(JsonNode? node) =>
+        node is JsonValue v && v.TryGetValue<int>(out var sec) && sec >= 60 ? Math.Min(sec, MaxSyncIntervalSec) : DefaultSyncIntervalSec;
 
     private static Dictionary<string, KeyTarget> ReadTargets(JsonObject? o)
     {

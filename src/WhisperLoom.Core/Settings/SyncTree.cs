@@ -63,6 +63,32 @@ internal static class SyncTree
         }
     }
 
-    /// <summary>Kurze Anzeige eines Blattwerts für die Vorschau.</summary>
-    public static string? Show(JsonNode? node) => node?.ToJsonString();
+    /// <summary>
+    /// Alter und neuer Blattwert für die Vorschau als JSON-Text. Lange Namen in Listen (eigene Modi, Profile, Anbieter) sind
+    /// gekürzt. Alles andere bleibt ganz, ebenso Namen, die sich erst hinter der Kürzung unterscheiden: sonst versteckte die
+    /// Vorschau, was sie zeigen soll.
+    /// </summary>
+    public static (string? Old, string? New) Show(JsonNode? old, JsonNode? incoming)
+    {
+        var shortened = Names(old).Concat(Names(incoming)).Select(n => n.Name).Distinct(StringComparer.Ordinal)
+            .GroupBy(n => SyncImport.Shorten(n, SyncImport.ShownIdMax), StringComparer.Ordinal)
+            .Where(g => g.Count() == 1).ToDictionary(g => g.Single(), g => g.Key, StringComparer.Ordinal);
+        return (Show(old, shortened), Show(incoming, shortened));
+    }
+
+    private static string? Show(JsonNode? node, Dictionary<string, string> shortened)
+    {
+        var shown = node?.DeepClone();
+        foreach (var (entry, name) in Names(shown).ToList())
+        {
+            entry["name"] = shortened.GetValueOrDefault(name, name);
+        }
+        return shown?.ToJsonString();
+    }
+
+    private static IEnumerable<(JsonObject Entry, string Name)> Names(JsonNode? node) =>
+        from entry in (node as JsonArray ?? []).OfType<JsonObject>()
+        let name = entry["name"] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null
+        where name is not null
+        select (entry, name);
 }

@@ -12,7 +12,7 @@ namespace WhisperLoom.Core.Settings;
 internal static class ImportProfiles
 {
     /// <summary>Schaltet in <paramref name="incoming"/> (Wurzel der Datei) Enter bei neuen Profilen aus.</summary>
-    /// <returns>Name (bzw. Prozess) der betroffenen Profile.</returns>
+    /// <returns>Name (bzw. Prozess) der betroffenen Profile in Anzeigeform (<see cref="SyncImport.ShownName"/>).</returns>
     public static List<string> DisableNewEnter(JsonObject incoming, JsonObject current)
     {
         var disabled = new List<string>();
@@ -27,8 +27,7 @@ internal static class ImportProfiles
             {
                 profile[name] = false;
             }
-            var label = KeyRoutes.Field(profile, "name");
-            disabled.Add(label.Length > 0 ? label : KeyRoutes.Field(profile, "process"));
+            disabled.Add(SyncImport.ShownName(KeyRoutes.Field(profile, "name"), KeyRoutes.Field(profile, "process")));
         }
         // Review W2-C0 R1: „Aus“ (false) eines bestehenden Profils wird nicht zu „Erben“ (null/fehlend) — Erben könnte
         // über output.pressEnter wieder Enter senden. Ein Import macht Enter nur sicherer.
