@@ -93,6 +93,13 @@ internal static class ConfigFields
     }
 
     /// <summary>
+    /// Welche Felder der Liste nennen die Fehlermeldungen (<c>desktop.proxyUrl: …</c>)? Fürs Log: Der Text dahinter kann den Wert
+    /// enthalten, andere Pfade stammen vom Server; beides bleibt weg.
+    /// </summary>
+    public static IEnumerable<string> NamedIn(IReadOnlyList<string> errors) =>
+        Allowed.Where(p => errors.Any(e => e.StartsWith(p + ":", StringComparison.Ordinal)));
+
+    /// <summary>
     /// Den Abschnitt <c>desktop</c> typisiert der Core nicht; die App liest ihn als Ganzes und fällt bei einem falschen Typ
     /// für alle Felder auf Standardwerte zurück (<c>SettingsStore.Desktop</c>). Ein erlaubtes Feld bleibt deshalb nur mit dem
     /// Typ stehen, den die App erwartet: Text, beim Schalter <c>hotkeysEnabled</c> wahr/falsch. In den typisierten

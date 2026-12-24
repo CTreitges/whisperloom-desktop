@@ -166,6 +166,7 @@ public sealed class MalformedConfigTest
     [InlineData("""{"output.pressEnter":true,"note":"geheim-1"}""", "field-dotted-name")]
     [InlineData("""{"refine":{"customModes":[null]},"note":"geheim-1"}""", "list-empty-entry")]
     [InlineData("""{"history":{"size":1e99999999999},"note":"geheim-1"}""", "number-exponent")]
+    [InlineData("""{"schemaVersion":99,"note":"geheim-1"}""", "NotSupportedException")] // Nr. 104: ohne Kennung die Fehlerklasse
     public async Task Abgleich_loggt_den_Grund_der_Ablehnung_ohne_Inhalte(string settings, string reason)
     {
         using var r = await JoinedAsync();
@@ -195,6 +196,7 @@ public sealed class MalformedConfigTest
         Assert.Equal(SyncOutcome.Failed, await r.Service.SyncAsync(CancellationToken.None));
         Assert.Equal("config_invalid", r.Service.LastError);
         Assert.Equal(before, State(r));
+        Assert.DoesNotContain("1e99", r.F.LogText, StringComparison.Ordinal);
 
         r.Server.Tamper.Clear();
         Assert.Equal(SyncOutcome.Synced, await r.Service.SyncAsync(CancellationToken.None));

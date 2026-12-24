@@ -23,7 +23,7 @@ public sealed partial class ManagementService
         {
             var device = await api.DeviceAsync(m.ServerUrl, token, ct).ConfigureAwait(false);
             PollAfterSec = device.PollAfterSec;
-            if (device.RotateToken)
+            if (device.RotateToken && device.State != "blocked") // erst die Sperre: Scheiterte das Erneuern, käme sie nicht an
             {
                 token = await RotateAsync(m.ServerUrl, token, ct).ConfigureAwait(false);
             }
@@ -144,6 +144,11 @@ public sealed partial class ManagementService
         {
             LastError = "config_invalid";
             log?.Event("management.config", ("status", "invalid"), ("errors", plan.Errors.Count));
+            foreach (var path in ConfigFields.NamedIn(plan.Errors))
+            {
+                // Nr. 109: damit die IT weiß, welches Feld im Portal falsch ist. Nur der Pfad, nie der Wert.
+                log?.Event("management.invalid_field", ("path", path));
+            }
             if (plan.RejectCode is { } reason)
             {
                 // Wie beim Import einer Datei: nur die Kennung, kein Name und kein Wert aus der Antwort.

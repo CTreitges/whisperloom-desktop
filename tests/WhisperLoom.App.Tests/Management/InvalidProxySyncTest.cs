@@ -59,6 +59,30 @@ public sealed class InvalidProxySyncTest
         Assert.Contains(expected, r.F.LogText, StringComparison.Ordinal);
     }
 
+    /// <summary>Nr. 109: Lehnt das Gerät die Konfiguration ab, nennt das Log das Feld, aber nie den Wert (hier samt Passwort).</summary>
+    [Theory]
+    [InlineData("fixed")]
+    [InlineData("default")]
+    public async Task Das_Log_nennt_das_abgelehnte_Feld_ohne_den_Wert(string level)
+    {
+        using var r = new ManagementRig(WithProxy());
+        r.Server.AutoApprove = true;
+        r.Server.Settings["desktop"] = new JsonObject { ["proxyUrl"] = "http://nutzer:1234/geheim@proxy.example:3128" };
+        r.Server.Settings["history"] = new JsonObject { ["size"] = 7 };
+        r.Server.Levels["desktop.proxyUrl"] = level;
+        // Ein Pfad, den der Server frei wählt, kommt nicht ins Log.
+        r.Server.Levels["erfunden.geheim"] = "fixed";
+
+        Assert.Equal(SyncOutcome.Failed, await r.JoinAsync());
+
+        var lines = r.F.LogText.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(["history.size", "desktop.proxyUrl"],
+            lines.Where(l => l.Contains(" management.invalid_field ", StringComparison.Ordinal)).Select(l => l.Split("path=")[1]));
+        Assert.Contains(lines, l => l.Contains(" management.config status=invalid ", StringComparison.Ordinal));
+        Assert.DoesNotContain("geheim", r.F.LogText, StringComparison.Ordinal);
+        Assert.DoesNotContain("proxy.example", r.F.LogText, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Nach_der_Korrektur_auf_dem_Server_gilt_die_neue_Adresse()
     {
