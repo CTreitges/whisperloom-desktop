@@ -69,6 +69,11 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
             log?.Event("management.sync", ("outcome", outcome.ToString().ToLowerInvariant()), ("error", LastError));
             return outcome;
         }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            LastError = ManagementTexts.ApplyFailed; // vor Changed, sonst hielte die Seite „Firma“ den Abgleich für gelungen
+            throw;
+        }
         finally
         {
             _gate.Release();

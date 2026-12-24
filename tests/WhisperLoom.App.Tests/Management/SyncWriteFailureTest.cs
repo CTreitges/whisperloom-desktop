@@ -30,7 +30,10 @@ public sealed class SyncWriteFailureTest
         r.Server.Settings["refine"] = new JsonObject { ["stage"] = "beautify" };
         r.Server.Levels["refine.stage"] = "fixed";
         target.Fail = true;
+        string? seen = null;
+        service.Changed += () => seen = service.LastError;
         await Assert.ThrowsAsync<IOException>(() => service.SyncAsync(CancellationToken.None));
+        Assert.Equal(ManagementTexts.ApplyFailed, seen); // Nr. 106: Die Seite „Firma“ schließt ihr Formular nur ohne Fehler.
         Assert.Null(r.Cache.ETag);
         Assert.Null(new ManagementCache(r.F.DataDir).Load().ETag); // auch auf der Platte
 
