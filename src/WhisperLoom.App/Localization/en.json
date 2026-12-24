@@ -927,7 +927,7 @@
   "Key_LockedTarget": "The key is set by IT and is only valid for the current provider and its address, so neither can be changed here.",
   "Key_NotSaved": "The key was not saved: provider or address have been set differently in the meantime. Check both and enter the key again.",
   "Key_ResetKept": "The previous key is still stored.",
-  "Key_ResetLost": "The previous key is no longer stored. Enter it again.",
+  "Key_ResetLost": "The previous key is no longer stored. Check the provider and address, then enter the matching key.",
   "Settings_ResetFailed": "Not reset: the settings file could not be written.",
   "Key_ResetRemoved": "Reset. The previous key does not fit the company default and was deleted. Enter a new one if you need it.",
   "Action_Copied": "Copied",
@@ -1272,6 +1272,8 @@
   "Fix_SyncEmptyEntry": "The file contains a list with an empty entry (null), e.g. in own modes or providers. Nothing was imported. Remove the entry or choose a file created with \"Export\".",
   "Fix_SyncBrokenText": "The file contains a text with an incomplete character (e.g. half an emoji). Nothing was imported. Choose a file created with \"Export\".",
   "Fix_SyncNumber": "The file contains a number with a far too large exponent (e.g. 1e99999999999). Nothing was imported. Correct the number or choose a file created with \"Export\".",
+  "Fix_ReloadUnreachable": "WhisperLoom is running but has not picked up the change: the app and the command run with different rights, for example one of them as administrator. Quit WhisperLoom, run the command again and start it again.",
+  "Fix_ReloadUnreachableJoin": "WhisperLoom is running but has not picked up the change: the app and the command run with different rights, for example one of them as administrator. Quit WhisperLoom and start it again. Only run the command again if the device is not connected after that.",
   "Fix_KeyTargetNotSaved": "The key {0} is stored, but the target it belongs to could not be saved. Under company management WhisperLoom may therefore not use it. Check that the data folder is writable and set the key again.",
   "Folge_SyncModeActiveEnded": "This import ends the custom mode “{0}”; no custom mode is active."
 }

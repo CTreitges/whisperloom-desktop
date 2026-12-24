@@ -150,6 +150,19 @@ internal static class Program
         return response.Ok ? 0 : 1;
     }
 
+    /// <summary>
+    /// Nach <c>provision</c>, <c>import</c> und <c>join</c>: Eine laufende Instanz lädt neu. Läuft eine, die diesen Befehl nicht
+    /// annimmt, behält sie ihren alten Stand und überschriebe die Änderung; das darf nicht ohne Meldung bleiben.
+    /// </summary>
+    internal static void ReloadRunning(InstanceEndpoint endpoint, CliRequest request, TextWriter output, TextWriter error)
+    {
+        if (Forward(endpoint, request with { Verb = "reload", Args = [], Json = false }, attempts: 1, output, error) is null && endpoint.AccessDenied)
+        {
+            // „join“ wiederholen hieße: „schon verbunden“ oder ein zweites Gerät beim Server.
+            error.WriteLine($"warn {Localization.Loc.Instance[request.Verb == "join" ? "Fix_ReloadUnreachableJoin" : "Fix_ReloadUnreachable"]}");
+        }
+    }
+
     private static string VerbOf(CliRequest request) => request.Verb ?? "show";
 
     private static Stream? Connect(InstanceEndpoint endpoint, int attempts)
@@ -309,7 +322,7 @@ internal static class Program
         }
         if (code == 0)
         {
-            Forward(endpoint, request with { Verb = "reload", Args = [], Json = false }, attempts: 1, Console.Out, Console.Error);
+            ReloadRunning(endpoint, request, Console.Out, Console.Error);
         }
         return code;
     }
@@ -335,7 +348,7 @@ internal static class Program
         }
         if (code == 0 && request.Verb is "provision" or "import" && !request.DryRun)
         {
-            Forward(endpoint, request with { Verb = "reload", Args = [], Json = false }, attempts: 1, Console.Out, Console.Error);
+            ReloadRunning(endpoint, request, Console.Out, Console.Error);
         }
         return code;
     }

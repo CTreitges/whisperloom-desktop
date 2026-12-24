@@ -98,7 +98,7 @@ public sealed record PolicySettings
         {
             violations.AddRange(used
                 .Where(u => IsProviderAllowed(u.Id) && !IsAddressAllowed(u.Id, u.Url))
-                .Select(u => $"{u.Path}.baseUrl: von IT ist nur der Server von \"{u.Id}\" freigegeben ({KeyRoutes.Origin(u.Url!)})"));
+                .Select(u => $"{u.Path}.baseUrl: von IT ist nur der Server von \"{u.Id}\" freigegeben ({ServerUrlCheck.WithoutCredentials(KeyRoutes.Origin(u.Url!))})"));
         }
         return violations;
     }
