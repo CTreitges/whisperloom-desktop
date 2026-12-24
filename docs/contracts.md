@@ -324,6 +324,6 @@ Nach Erfolg schicken `import` (nicht mit `--dry-run`), `provision` und `join` ei
 
 | Lage | Ausgabe |
 |---|---|
-| App antwortet | `reloaded` oder `error` als weitere Zeile auf stdout. Bei `error` (z. B. `policy.json` gerade nicht lesbar) behält sie ihren alten Stand und kann die Änderung beim nächsten Speichern überschreiben: Befehl wiederholen |
+| App antwortet | `reloaded` oder `error` als weitere Zeile auf stdout. Bei `error` (z. B. `policy.json` gerade nicht lesbar) behält sie ihren alten Stand und kann die Änderung beim nächsten Speichern überschreiben: Befehl wiederholen. Scheiterte nur das Leeren des Verlaufs, gilt der neue Stand schon |
 | Verbindung stand, keine lesbare Antwort | Meldung auf stderr |
 | App läuft nicht oder ist nicht erreichbar, z. B. mit anderer Rechtestufe gestartet | keine. Eine nicht erreichbare App behält ihren alten Stand und kann die Änderung beim nächsten Speichern überschreiben |
