@@ -20,7 +20,7 @@ public static class NetworkAvailability
     /// <summary>Server im eigenen Netz: private Adressen (<see cref="ServerUrlCheck.IsPrivateHost"/>) und Tailscale-Namen (*.ts.net).</summary>
     public static bool IsOwnNetwork(string baseUrl)
     {
-        if (!Uri.TryCreate(baseUrl.Trim(), UriKind.Absolute, out var uri) || uri.Host.Length == 0) return false;
+        if (!AbsoluteUri.TryCreate(baseUrl.Trim(), out var uri) || uri.Host.Length == 0) return false;
         var host = uri.Host.ToLowerInvariant().Trim('[', ']');
         return ServerUrlCheck.IsPrivateHost(host) || host.EndsWith(".ts.net", StringComparison.Ordinal);
     }
@@ -33,7 +33,7 @@ public static class NetworkAvailability
     // Doku: https://learn.microsoft.com/dotnet/api/system.net.networkinformation.networkinterface.getallnetworkinterfaces (abgerufen 2026-10-31)
     public static bool For(string baseUrl, bool proven)
     {
-        if (Uri.TryCreate(baseUrl.Trim(), UriKind.Absolute, out var uri) && uri.IsLoopback) return true;
+        if (AbsoluteUri.TryCreate(baseUrl.Trim(), out var uri) && uri.IsLoopback) return true;
         bool active = false, validated = false;
         try
         {

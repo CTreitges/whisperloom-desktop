@@ -200,7 +200,7 @@ enthalten). Firmen, die aus der Datei verschwinden, werden gesperrt, nicht gelö
 
 Ausnahme: Eine Proxy-Adresse (`desktop.proxyUrl`), die der Server nicht annimmt, hält weder den Start noch das Neuladen auf.
 Er verteilt sie nicht, der Rest der Datei gilt. Die Prüfung ist etwas strenger als die der App: Auch Umlaute im Namen (als
-`xn--…` schreiben), `HTTP://` in Großbuchstaben und Kurzformen wie `1.2.3` fallen weg. Ist nur die Adresse einer Gruppe
+`xn--…` schreiben), `HTTP://` in Großbuchstaben, Kurzformen wie `1.2.3` und IPv6-Adressen mit Zone (`%eth0`, gilt nur auf einem Rechner) fallen weg. Ist nur die Adresse einer Gruppe
 unbrauchbar, gilt dort die der Firma. Bleibt dadurch keine Adresse übrig, entfällt auch
 `desktop.proxyMode: manual`. Das Log nennt Firma, Gruppe und Feld, nie die Adresse:
 `adresse unbrauchbar, nicht verteilt firma=muster feld=desktop.proxyUrl`. Dasselbe gilt für Adressen, die ein älterer

@@ -2,6 +2,7 @@ using Velopack;
 using Velopack.Locators;
 using Velopack.Logging;
 using Velopack.Sources;
+using WhisperLoom.Core.Api;
 
 namespace WhisperLoom.App.Updates;
 
@@ -38,7 +39,7 @@ internal sealed class VelopackUpdateClient : IUpdateClient
     internal static IUpdateSource SourceFor(string? feed) => feed switch
     {
         null => new GithubReleasesSource(RepoUrl),
-        _ when Uri.TryCreate(feed, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) => new SimpleWebSource(uri),
+        _ when AbsoluteUri.TryCreate(feed, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) => new SimpleWebSource(uri),
         _ => new SimpleFileSource(new DirectoryInfo(feed)),
     };
 

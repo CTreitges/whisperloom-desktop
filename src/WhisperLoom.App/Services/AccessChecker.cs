@@ -45,7 +45,7 @@ public sealed class HttpAccessChecker(Func<HttpClient> client, Func<ProviderDire
             : baseUrl;
         var rules = provider?.Rules ?? providerId;
         var path = rules == ProviderCatalog.OllamaId ? "/api/tags" : "/models";
-        if (url.Length == 0 || !Uri.TryCreate(url.TrimEnd('/') + path, UriKind.Absolute, out var uri))
+        if (url.Length == 0 || !AbsoluteUri.TryCreate(url.TrimEnd('/') + path, out var uri))
         {
             return new AccessResult(false, "Access_NoUrl");
         }

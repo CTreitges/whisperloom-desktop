@@ -83,6 +83,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   For a refused proxy address, the settings window now names the usual mistake (`@` or `/` in the password, `%40` instead of the
   separating `@`). The message for HTTP 407 no longer shows what follows host and port. Messages about an unknown command or switch no longer
   repeat an address or a company code typed in the wrong place.
+- **The same address elsewhere**: such an address no longer causes a crash in the fields for own servers and providers, in the company
+  server or invitation link, in the access test or during a dictation either; it counts as unusable like any other wrong address. So does
+  a name that cannot exist, e.g. with a full-width colon (`https://server：8000`): the fields refuse it now, before the call failed
+  without a message. An address of this kind that is already saved stays until you change it, and files may still contain one.
 - **Fixed values of the company**: if the stored value of a locked setting is missing or has the wrong type, the log says so and a device
   connected to a company server fetches the whole configuration again. Before, a value edited by hand applied without a trace, or the
   app did not start. If only clearing the history fails when the settings are reloaded, the sync still starts right away.
