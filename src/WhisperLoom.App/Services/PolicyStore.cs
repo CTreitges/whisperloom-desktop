@@ -32,7 +32,8 @@ public sealed class PolicyStore(string dataDir)
         var fixedValues = new JsonObject();
         foreach (var (path, value) in SettingsMerge.Leaves(SettingsMerge.ToJson(settings)))
         {
-            if (policy.IsLocked(path))
+            // Ein unlesbarer Wert in desktop wird nicht fest: Er käme sonst bei jedem Start zurück.
+            if (policy.IsLocked(path) && !DesktopSection.IsBroken(path, value))
             {
                 fixedValues[path] = value?.DeepClone();
             }
@@ -85,7 +86,7 @@ public sealed class PolicyStore(string dataDir)
         var changed = 0;
         foreach (var (path, value) in stored)
         {
-            if (policy.IsLocked(path) && !JsonNode.DeepEquals(ManagedPaths.Find(tree, path), value))
+            if (policy.IsLocked(path) && !DesktopSection.IsBroken(path, value) && !JsonNode.DeepEquals(ManagedPaths.Find(tree, path), value))
             {
                 ManagedPaths.Set(tree, path, value);
                 changed++;

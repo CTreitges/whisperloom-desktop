@@ -119,7 +119,8 @@ public sealed class BrokenDesktopSectionTest : IDisposable
     /// <summary>Auch sonst unlesbar: überall Standardwerte wie bisher, die Datei bleibt jetzt als Kopie.</summary>
     [AvaloniaTheory]
     [InlineData("{\"language\":")]
-    [InlineData("{\"stt\":{\"vocabulary\":\"\\ud800\"},\"desktop\":{}}")]
+    [InlineData("")]
+    [InlineData("{\"schemaVersion\":99,\"language\":\"en\"}")]
     [InlineData("[]")]
     public async Task Eine_ganz_unlesbare_Datei_bleibt_als_Kopie(string json)
     {
@@ -128,10 +129,111 @@ public sealed class BrokenDesktopSectionTest : IDisposable
         var host = await Start();
 
         Assert.NotNull(host.Manager);
-        Assert.Equal("Settings_Recovered", host.StartNotice);
+        Assert.Equal("Settings_Reset", host.StartNotice);
         Assert.Contains("settings status=unreadable", LogText, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllBytes(CopyFile));
         await Stop(host);
+    }
+
+    /// <summary>
+    /// Ein unlesbares Feld in einem anderen Abschnitt: Firmen-Anbindung, „Verlauf aus“ und der eigene Proxy bleiben. Ohne die
+    /// Anbindung gäbe die App einen unter Verwaltung zurückgehaltenen eigenen Key heraus.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("\"language\":\"\\ud800\"")]
+    [InlineData("\"stt\":{\"vocabulary\":\"\\ud800\",\"model\":\"whisper-1\"}")]
+    [InlineData("\"history\":{\"enabled\":false,\"size\":\"x\"}")]
+    [InlineData("\"\\ud800\":1")]
+    public async Task Andere_Abschnitte_verlieren_nur_das_unlesbare_Feld(string broken)
+    {
+        var history = broken.Contains("history", StringComparison.Ordinal) ? "" : "\"history\":{\"enabled\":false},";
+        var before = Write($$$"""
+            {{{{broken}}},{{{history}}}"management":{"serverUrl":"http://localhost:1","state":"approved"},"desktop":{"proxyMode":"manual","proxyUrl":"{{{Proxy}}}"}}
+            """);
+
+        var host = await Start();
+
+        var settings = host.Controller.Settings;
+        Assert.Equal(("http://localhost:1", "approved", false), (settings.Management.ServerUrl, settings.Management.State, settings.History.Enabled));
+        Assert.Equal(ProxyMode.Manual, HttpClients.Proxy(SettingsStore.Desktop(settings)).Mode);
+        Assert.Equal("Settings_Recovered", host.StartNotice);
+        Assert.Equal(before, File.ReadAllBytes(CopyFile));
+        await Stop(host);
+    }
+
+    /// <summary>Der Name der Kopie ist belegt: Dann trägt sie Datum und Uhrzeit, und eine frühere Kopie bleibt.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Ein_belegter_Name_verhindert_die_Kopie_nicht(bool folder)
+    {
+        if (folder)
+        {
+            Directory.CreateDirectory(CopyFile);
+        }
+        else
+        {
+            File.WriteAllText(CopyFile, "frühere Kopie");
+        }
+        var before = Write("""{"desktop":{"stageFontSize":"x"}}""");
+
+        var host = await Start();
+
+        Assert.Equal("Settings_Recovered", host.StartNotice);
+        Assert.Equal(before, File.ReadAllBytes(Assert.Single(Directory.GetFiles(_dir, "settings.broken-*.json"))));
+        Assert.Equal(folder, !File.Exists(CopyFile));
+        await Stop(host);
+    }
+
+    /// <summary>Feste Werte der Firma, die selbst unlesbar sind, kommen nicht bei jedem Start zurück und werden nicht neu festgehalten.</summary>
+    [AvaloniaFact]
+    public async Task Ein_unlesbarer_fester_Wert_schaltet_den_gesperrten_Proxy_nicht_ab()
+    {
+        new PolicyStore(_dir).Save(new PolicySettings { Locked = ["desktop"] });
+        File.WriteAllText(new PolicyStore(_dir).FixedPath,
+            $$"""{"desktop.proxyMode":"manual","desktop.proxyUrl":"{{Proxy}}","desktop.stageFontSize":"x"}""");
+        Write("{}");
+
+        var host = await Start();
+
+        var used = HttpClients.Proxy(SettingsStore.Desktop(host.Controller.Settings));
+        Assert.Equal((ProxyMode.Manual, Proxy), (used.Mode, used.Address));
+        Assert.DoesNotContain("stageFontSize", SettingsJson.Serialize(host.Controller.Settings), StringComparison.Ordinal);
+        await Stop(host);
+
+        var broken = SettingsJson.Deserialize($$$"""{"desktop":{"proxyMode":"manual","proxyUrl":"{{{Proxy}}}","stageFontSize":"x"}}""");
+        new PolicyStore(_dir).Save(new PolicySettings { Locked = ["desktop"] }, broken);
+        var kept = File.ReadAllText(new PolicyStore(_dir).FixedPath);
+        Assert.Contains("desktop.proxyUrl", kept, StringComparison.Ordinal);
+        Assert.DoesNotContain("stageFontSize", kept, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Kommt der falsche Typ erst im Betrieb in die Datei (von Hand, danach ein Befehl), wechselt die laufende App nicht mehr still
+    /// auf den System-Proxy.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("\"x\"")]
+    [InlineData("1e999")]
+    [InlineData("\"NaN\"")]
+    public async Task Neuladen_behaelt_den_eigenen_Proxy(string size)
+    {
+        var json = $$$"""{"desktop":{"proxyMode":"manual","proxyUrl":"{{{Proxy}}}","hotkeyToggle":"Ctrl+F9"}}""";
+        Write(json);
+        var host = await Start();
+        Assert.Null(host.StartNotice);
+        Write(json.Replace("\"hotkeyToggle\"", $"\"stageFontSize\":{size},\"hotkeyToggle\"", StringComparison.Ordinal));
+
+        Assert.Equal("reloaded", (await host.ExecuteAsync("reload", [])).Message);
+
+        var desktop = SettingsStore.Desktop(host.Controller.Settings);
+        Assert.Equal((ProxyMode.Manual, "Ctrl+F9"), (HttpClients.Proxy(desktop).Mode, desktop.HotkeyToggle));
+        SettingsStore.SetDesktop(host.Controller.Settings, desktop); // unendlich ließ sich nicht schreiben
+        await Stop(host);
+
+        var again = await Start();
+        Assert.Equal("Settings_Recovered", again.StartNotice);
+        await Stop(again);
     }
 
     [AvaloniaTheory]
@@ -212,16 +314,20 @@ public sealed class BrokenDesktopSectionTest : IDisposable
     }
 
     [AvaloniaTheory]
-    [InlineData("de", "Ein Teil der Einstellungen war nicht lesbar")]
-    [InlineData("en", "Some settings could not be read")]
-    public void Der_Hinweis_ist_eine_Warnung_und_nennt_die_Kopie(string language, string start)
+    [InlineData("de", "Settings_Recovered", "Ein Teil der Einstellungen", "settings.broken")]
+    [InlineData("en", "Settings_Recovered", "Some settings", "settings.broken")]
+    [InlineData("de", "Settings_Reset", "Die Einstellungen waren nicht lesbar, überall", "settings.broken")]
+    [InlineData("en", "Settings_Reset", "The settings could not be read, the defaults", "settings.broken")]
+    [InlineData("de", "Settings_NoCopy", "Einstellungen waren nicht lesbar", "settings.json jetzt sichern")]
+    [InlineData("en", "Settings_NoCopy", "Settings could not be read", "save settings.json now")]
+    public void Jeder_Hinweis_ist_eine_Warnung_und_sagt_wo_die_alte_Datei_ist(string language, string key, string start, string file)
     {
         try
         {
             Loc.Instance.SetLanguage(language);
-            Assert.StartsWith(start, Loc.Instance["Settings_Recovered"], StringComparison.Ordinal);
-            Assert.Contains("settings.broken.json", Loc.Instance["Settings_Recovered"], StringComparison.Ordinal);
-            Assert.Equal(HintTone.Warning, InputFlow.ToneOf("Settings_Recovered"));
+            Assert.StartsWith(start, Loc.Instance[key], StringComparison.Ordinal);
+            Assert.Contains(file, Loc.Instance[key], StringComparison.Ordinal);
+            Assert.Equal(HintTone.Warning, InputFlow.ToneOf(key));
         }
         finally
         {

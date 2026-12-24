@@ -50,6 +50,25 @@ internal static class DesktopSection
     }
 
     /// <summary>
+    /// Ist <paramref name="value"/> ein unlesbarer Wert für das Feld <paramref name="path"/> (<c>desktop.stageFontSize</c>) bzw. den ganzen
+    /// Abschnitt? Für feste Werte der Firma; andere Pfade sind immer in Ordnung.
+    /// </summary>
+    public static bool IsBroken(string path, JsonNode? value)
+    {
+        const string prefix = DesktopSettings.SectionName + ".";
+        if (path == DesktopSettings.SectionName)
+        {
+            return value is not JsonObject;
+        }
+        if (!path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || path.IndexOf('.', prefix.Length) >= 0)
+        {
+            return false;
+        }
+        using var field = JsonDocument.Parse(value?.ToJsonString() ?? "null");
+        return !IsReadable(path[prefix.Length..], field.RootElement);
+    }
+
+    /// <summary>
     /// Meldungen zu <c>desktop</c> einer fremden Datei (Import, Provisioning), übersetzt und ohne den Wert; leer = in Ordnung. Der
     /// Firmen-Abgleich streicht solche Felder schon vorher (<c>ConfigFields</c>).
     /// </summary>
@@ -74,7 +93,8 @@ internal static class DesktopSection
         ? plan with { Settings = null, Errors = [.. plan.Errors, .. errors], DroppedKeys = [] }
         : plan;
 
-    private static string? NameOf(JsonProperty field)
+    /// <summary>Feldname; null = unlesbar (halbes Zeichenpaar).</summary>
+    internal static string? NameOf(JsonProperty field)
     {
         try
         {
@@ -82,7 +102,7 @@ internal static class DesktopSection
         }
         catch (InvalidOperationException)
         {
-            return null; // halbes Zeichenpaar im Namen
+            return null;
         }
     }
 
@@ -95,9 +115,9 @@ internal static class DesktopSection
         try
         {
             using var strict = JsonDocument.Parse(value.GetRawText(), Strict);
-            // Schreiben scheitert an halben Zeichenpaaren, Lesen am falschen Typ.
+            // Schreiben scheitert an halben Zeichenpaaren, Lesen am falschen Typ, erneutes Schreiben an 1e999 (unendlich).
             var single = new JsonObject { [name] = JsonNode.Parse(value.GetRawText()) }.ToJsonString();
-            return JsonSerializer.Deserialize<DesktopSettings>(single, SettingsStore.DesktopJson) is not null;
+            return JsonSerializer.Serialize(JsonSerializer.Deserialize<DesktopSettings>(single, SettingsStore.DesktopJson), SettingsStore.DesktopJson) != "null";
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException)
         {
