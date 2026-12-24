@@ -203,7 +203,7 @@
   "h.login_konto_gesperrt": "This account is blocked.",
   "h.totp_falsch": "The code is wrong. Please enter the current code.",
   "h.wert": "This value is not allowed.",
-  "h.proxy_adresse": "The app cannot use this address. A valid example is http://proxy.company.local:3128.",
+  "h.proxy_adresse": "This address does not work. A valid example is http://proxy.company.local:3128. Write special characters in the name as xn--….",
   "h.pfad_unbekannt": "Unknown setting.",
   "h.kuerzel_fest": "Keyboard shortcuts cannot be locked.",
   "h.anbieter": "Please choose a provider.",

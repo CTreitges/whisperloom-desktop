@@ -98,7 +98,7 @@ _URL_PFADE = {"stt.baseUrl", "sttFallback.baseUrl", "llm.baseUrl", "llmFallback.
 # Aufbau einer Proxy-Adresse: Zugangsdaten, Host, Port, Rest. Ein „\“ liest .NET wie „/“, ein zweites „@“ macht unklar, was der
 # Host ist; beides lehnt die App ab (ProxyAddress.IsValid).
 _PROXY = re.compile(r"https?://(?:[^\s/?#\\@]*@)?(\[[^\s/?#\\@\]]*\]|[^\s/?#\\@:\[\]]+)(?::([0-9]{1,5}))?(?:[/?#][^\s\\@]*)?")
-_HOSTTEIL = re.compile(r"[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?")
+_HOSTTEIL = re.compile(r"[A-Za-z0-9]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?")
 
 
 class Ungueltig(ValueError):

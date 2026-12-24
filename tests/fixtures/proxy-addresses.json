@@ -10,6 +10,7 @@
   {"address": "http://@proxy.example:3128", "app": true, "portal": true},
   {"address": "http://proxy.example.:3128", "app": true, "portal": true},
   {"address": "http://my_proxy.example:3128", "app": true, "portal": true},
+  {"address": "http://proxy.firma._example:3128", "app": false, "portal": false},
   {"address": "http://xn--mller-kva.example:3128", "app": true, "portal": true},
   {"address": "http://müller.example:3128", "app": true, "portal": false},
   {"address": "http://büro-proxy-.firma.example:3128", "app": false, "portal": false},
