@@ -7,7 +7,11 @@ using WhisperLoom.Core.Local;
 namespace WhisperLoom.App.Platform.Sidecar;
 
 /// <summary>Der Begleitprozess startet nicht oder wird nicht gesund.</summary>
-public sealed class SidecarStartException(string message) : Exception(message);
+/// <param name="code">Fehlercode des Systems beim Start bzw. Exit-Code des Begleitprozesses; null = es gibt keinen.</param>
+public sealed class SidecarStartException(string message, int? code = null) : Exception(message)
+{
+    public int? Code { get; } = code;
+}
 
 /// <summary>
 /// Ein laufender <c>whisper-server</c> auf 127.0.0.1 mit freiem Port: Start mit Health-Check, Backend und Gerät aus dem
@@ -78,7 +82,7 @@ public sealed partial class WhisperServerProcess : IAsyncDisposable
         }
         catch (System.ComponentModel.Win32Exception e)
         {
-            throw new SidecarStartException($"whisper-server startet nicht ({e.NativeErrorCode})");
+            throw new SidecarStartException($"whisper-server startet nicht ({e.NativeErrorCode})", e.NativeErrorCode);
         }
         WhisperServerProcess server;
         try
@@ -130,7 +134,7 @@ public sealed partial class WhisperServerProcess : IAsyncDisposable
         var deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
         while (!await WhisperServerClient.HealthAsync(http, BaseUrl, ct).ConfigureAwait(false))
         {
-            if (_process.HasExited) throw new SidecarStartException($"whisper-server beendet mit Exit {_process.ExitCode}");
+            if (_process.HasExited) throw new SidecarStartException($"whisper-server beendet mit Exit {_process.ExitCode}", _process.ExitCode);
             if (Environment.TickCount64 > deadline) throw new SidecarStartException($"whisper-server nicht bereit nach {timeout.TotalSeconds:0} s");
             await Task.Delay(200, ct).ConfigureAwait(false);
         }
