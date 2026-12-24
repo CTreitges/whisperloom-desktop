@@ -203,7 +203,7 @@
   "h.login_konto_gesperrt": "Dieses Konto ist gesperrt.",
   "h.totp_falsch": "Der Code stimmt nicht. Bitte den aktuellen Code eingeben.",
   "h.wert": "Dieser Wert ist nicht erlaubt.",
-  "h.proxy_adresse": "Mit dieser Adresse kann die App nichts anfangen. Richtig ist zum Beispiel http://proxy.firma.local:3128.",
+  "h.proxy_adresse": "Diese Adresse geht nicht. Richtig ist zum Beispiel http://proxy.firma.local:3128. Umlaute im Namen als xn--… schreiben.",
   "h.pfad_unbekannt": "Unbekannte Einstellung.",
   "h.kuerzel_fest": "Tastenkürzel lassen sich nicht festlegen.",
   "h.anbieter": "Bitte einen Anbieter wählen.",

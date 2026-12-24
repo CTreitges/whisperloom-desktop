@@ -25,8 +25,8 @@ def test_portal_nimmt_nur_adressen_die_die_app_annimmt(zeile):
             katalog.wert_pruefen(e, zeile["address"])
 
 
-@pytest.mark.parametrize("sprache,hinweis", [("de", "Mit dieser Adresse kann die App nichts anfangen"),
-                                             ("en", "The app cannot use this address")])
+@pytest.mark.parametrize("sprache,hinweis", [("de", "Diese Adresse geht nicht"),
+                                             ("en", "This address does not work")])
 @pytest.mark.parametrize("stufe", ["fixed", "default"])
 def test_formular_lehnt_ab_und_behaelt_den_alten_stand(app, einst, uhr, sprache, hinweis, stufe):
     f = neue_firma(einst, "firma-a")
