@@ -70,6 +70,7 @@ public sealed partial class WhisperServerProcess : IAsyncDisposable
         };
         foreach (var a in new[] { "-m", model, "--host", Host, "--port", port.ToString(), "-t", Threads().ToString() }) psi.ArgumentList.Add(a);
         if (noGpu) psi.ArgumentList.Add("--no-gpu");
+        WindowsErrorMode.ReportInsteadOfWindow();
         Process process;
         try
         {

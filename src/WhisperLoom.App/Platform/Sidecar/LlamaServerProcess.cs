@@ -80,6 +80,7 @@ public sealed class LlamaServerProcess : IAsyncDisposable
         foreach (var a in Arguments(model, port, gpu)) psi.ArgumentList.Add(a);
         var apiKey = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
         psi.Environment[ApiKeyVariable] = apiKey;
+        WindowsErrorMode.ReportInsteadOfWindow();
         Process process;
         try
         {
