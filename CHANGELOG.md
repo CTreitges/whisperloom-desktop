@@ -81,6 +81,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   For a refused proxy address, the settings window now names the usual mistake (`@` or `/` in the password, `%40` instead of the
   separating `@`). The message for HTTP 407 no longer shows what follows host and port. Messages about an unknown command or switch no longer
   repeat an address or a company code typed in the wrong place.
+- **The same address elsewhere**: such an address no longer causes a crash in the fields for own servers and providers, in the company
+  server or invitation link, in the access test or during a dictation either; it counts as unusable like any other wrong address.
 - **Import and `provision` name the real target**: a file that only changes the provider leaves the saved server address in
   place, so dictations keep going to that server. Preview, `import` and `provision` now say so and name the host (never user
   name, path or key). How the file is read has not changed.
