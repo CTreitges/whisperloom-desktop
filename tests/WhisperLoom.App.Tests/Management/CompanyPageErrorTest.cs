@@ -5,6 +5,7 @@ using WhisperLoom.App.Management;
 using WhisperLoom.App.Setup;
 using WhisperLoom.App.ViewModels;
 using WhisperLoom.App.ViewModels.Settings;
+using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
 using WhisperLoom.Core.Settings;
 using static WhisperLoom.App.Tests.Management.MalformedKit;
@@ -219,7 +220,10 @@ public sealed class CompanyPageErrorTest
         Assert.Equal((Loc.Instance["Company_SyncOk"], ""), (page.Status, page.Notice));
     }
 
-    /// <summary>„Firma verlassen“, während sich nichts speichern lässt: Meldung statt Ausnahme, der zweite Klick räumt fertig auf.</summary>
+    /// <summary>
+    /// „Firma verlassen“, während sich nichts speichern lässt: Meldung statt Ausnahme, auch auf einer neu gebauten Seite. Der zweite
+    /// Klick räumt fertig auf und lässt den eigenen Key stehen wie ein ungestörtes Verlassen.
+    /// </summary>
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
@@ -228,6 +232,9 @@ public sealed class CompanyPageErrorTest
         Loc.Instance.SetLanguage("de");
         using var r = new ManagementRig(uiThread: true);
         r.Server.AutoApprove = true;
+        r.Server.KeyMode = "distribute";
+        r.Server.Secrets = [];
+        r.User.Values[SecretNames.Stt] = "test-key-not-real-OWN";
         var target = new HeldTarget(r.Target);
         target.Release.SetResult();
         var service = new ManagementService(target, r.User, r.Company, r.Server.Api(), r.Cache, r.F.Log, () => r.F.Now);
@@ -240,11 +247,17 @@ public sealed class CompanyPageErrorTest
         Assert.Equal((Loc.Instance["Company_Err_apply_failed"], "", false), (page.Status, page.Notice, page.Busy));
         Assert.True(page.IsConnected);
         Assert.True(page.LeaveCommand.CanExecute(null));
+        using (var rebuilt = new CompanyPageViewModel(page.Session))
+        {
+            Assert.Equal(page.Status, rebuilt.Notice);
+        }
 
         target.Error = null;
         await page.ConfirmLeaveCommand.ExecuteAsync(null);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal((Loc.Instance["Company_LeftOk"], "", false), (page.Status, page.Notice, page.IsConnected));
+        Assert.Equal("test-key-not-real-OWN", r.User.Values[SecretNames.Stt]);
+        Assert.False(File.Exists(new OwnKeyTargets(r.F.DataDir).FilePath));
     }
 
     /// <summary>Speichern erst nach <see cref="Release"/>, auf Wunsch mit Fehler.</summary>

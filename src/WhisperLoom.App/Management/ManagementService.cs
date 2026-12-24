@@ -133,12 +133,17 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
             {
                 await user.DeleteAsync(name, ct).ConfigureAwait(false);
             }
-            _own.Clear();
             cache.Clear();
             await target.SaveAsync(settings, PolicySettings.None).ConfigureAwait(false);
+            _own.Clear(); // erst jetzt: Scheitert das Speichern, hielte der nächste Versuch die eigenen Keys sonst für fremd und löschte sie
             LastError = null;
             log?.Event("management.leave", ("status", "ok"));
             return LeaveOutcome.Left;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            LastError = ManagementTexts.ApplyFailed; // auch eine neu gebaute Seite „Firma“ zeigt ihn dann als Hinweis
+            throw;
         }
         finally
         {
