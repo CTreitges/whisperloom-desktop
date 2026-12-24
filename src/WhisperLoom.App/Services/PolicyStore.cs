@@ -123,7 +123,7 @@ public sealed class PolicyStore(string dataDir)
         {
             return (changed.Count == 0 ? settings : SettingsMerge.FromJson(tree), broken ? ValueUnreadable : changed.Count, retired);
         }
-        catch (Exception e) when (e is JsonException or NotSupportedException)
+        catch (Exception e) when (e is JsonException or NotSupportedException or InvalidOperationException)
         {
             return (SetReadable(settings, changed), FileUnreadable, retired); // z. B. eine Zahl bei stt.vocabulary
         }
@@ -155,7 +155,7 @@ public sealed class PolicyStore(string dataDir)
             {
                 settings = SettingsMerge.FromJson(tree);
             }
-            catch (Exception e) when (e is JsonException or NotSupportedException)
+            catch (Exception e) when (e is JsonException or NotSupportedException or InvalidOperationException) // Letzteres: über 1000 Ebenen tief
             {
                 // dieser eine nicht
             }

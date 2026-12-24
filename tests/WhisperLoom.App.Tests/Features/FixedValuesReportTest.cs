@@ -35,6 +35,19 @@ public sealed class FixedValuesReportTest : IDisposable
         Assert.Equal("von Hand", settings.Stt.Vocabulary); // den richtigen Wert kennt hier niemand
     }
 
+    /// <summary>Ein Pfad mit zu vielen Teilen (von Hand geschrieben) lässt sich nicht einsetzen; der andere Wert gilt trotzdem.</summary>
+    [Fact]
+    public void A_path_that_is_too_deep_does_not_stop_the_start()
+    {
+        var policy = new PolicySettings { Locked = ["stt.vocabulary", "desktop"] };
+        _policies.Save(policy, With("von der IT"));
+        File.WriteAllText(_policies.FixedPath, $$"""{"desktop{{string.Concat(Enumerable.Repeat(".a", 1200))}}":1,"stt.vocabulary":"von der IT"}""");
+
+        var (settings, changed, _) = _policies.EnforceFixed(With("von Hand"), policy);
+
+        Assert.Equal((PolicyStore.FileUnreadable, "von der IT"), (changed, settings.Stt.Vocabulary));
+    }
+
     /// <summary>Nach einem Update kennt die alte Datei ein neues Feld eines festen Abschnitts nicht; die übrigen Werte gelten weiter.</summary>
     [Fact]
     public void A_new_field_in_a_locked_section_does_not_drop_the_others()

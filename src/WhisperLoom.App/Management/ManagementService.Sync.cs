@@ -15,13 +15,9 @@ public sealed partial class ManagementService
             return SyncOutcome.NotManaged;
         }
         var token = await user.GetAsync(SecretNames.Device, ct).ConfigureAwait(false);
-        if (token is null)
+        if (token is null || IsForeignToken(m))
         {
             return await WithoutTokenAsync(m, ct).ConfigureAwait(false);
-        }
-        if (IsForeignToken(m))
-        {
-            return SyncOutcome.Revoked;
         }
         try
         {
@@ -64,12 +60,12 @@ public sealed partial class ManagementService
     }
 
     /// <summary>
-    /// Nach dem Widerruf gibt es kein Token mehr (<see cref="RevokeAsync"/> löscht es zuerst). Liegt doch eines da, stammt es von einem
-    /// Beitritt, dessen Einstellungen hier noch nicht gelten: <c>join</c> in einem zweiten Prozess vor dem <c>reload</c>, oder das Speichern
-    /// scheiterte. Es kann zu einem anderen Server gehören; an diesen darf es nicht gehen, und löschen darf er es auch nicht. Mit einem
-    /// Firmencode aus dem Provisioning ist es derselbe Server.
+    /// Nicht verbunden oder widerrufen, und das Token hat ein anderer Server ausgestellt: Es stammt von einem Beitritt, dessen
+    /// Einstellungen hier noch nicht gelten (<c>join</c> in einem zweiten Prozess vor dem <c>reload</c>, oder das Speichern scheiterte). An
+    /// diesen Server darf es nicht gehen, und ein Abgleich löscht es auch nicht. Ein eigenes, das nur zeitweise nicht lesbar war (Secret
+    /// Service beim Start), gilt weiter: Sonst bliebe das Gerät widerrufen.
     /// </summary>
-    private static bool IsForeignToken(ManagementSettings m) => m.State == "revoked" && m.Code.Length == 0;
+    private bool IsForeignToken(ManagementSettings m) => m.State is "none" or "revoked" && _server.IsOther(m.ServerUrl);
 
     /// <summary>Ohne Token: Provisioning mit Firmencode → jetzt verbinden; sonst gilt das Gerät als widerrufen.</summary>
     private async Task<SyncOutcome> WithoutTokenAsync(ManagementSettings m, CancellationToken ct)
@@ -104,7 +100,12 @@ public sealed partial class ManagementService
                 return SyncOutcome.Offline;
             }
         }
-        return m.State is "none" ? SyncOutcome.NotManaged : await RevokeAsync(ct).ConfigureAwait(false);
+        return m.State switch
+        {
+            "none" => SyncOutcome.NotManaged,
+            "revoked" => SyncOutcome.Revoked, // nichts mehr löschen: join im zweiten Prozess kann sein Token gerade speichern
+            _ => await RevokeAsync(ct).ConfigureAwait(false),
+        };
     }
 
     /// <summary>
