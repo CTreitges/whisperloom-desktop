@@ -52,16 +52,25 @@ internal static class ParentConsole
     private static void Attach()
     {
         var (input, output, error) = (GetStdHandle(StdInput), GetStdHandle(StdOutput), GetStdHandle(StdError));
-        if ((HasTarget(output) && HasTarget(error)) || !AttachConsole(ParentProcess))
+        var (hasOutput, hasError) = (HasTarget(output), HasTarget(error));
+        if (hasOutput && hasError)
         {
-            return; // beide umgeleitet, der Aufrufer hat keine Konsole (Explorer), oder diese hängt schon
+            return; // beide umgeleitet
+        }
+        // Ohne Ziel erst auf NULL: Git Bash übergibt teils -1 oder ein veraltetes Handle, das ließe AttachConsole stehen und die
+        // Ausgabe bliebe unsichtbar (gemessen 2026-12-24).
+        SetStdHandle(StdOutput, hasOutput ? output : 0);
+        SetStdHandle(StdError, hasError ? error : 0);
+        if (!AttachConsole(ParentProcess))
+        {
+            return; // der Aufrufer hat keine Konsole (Explorer), oder diese hängt schon
         }
         _before = (output, error);
-        if (HasTarget(output))
+        if (hasOutput)
         {
             SetStdHandle(StdOutput, output);
         }
-        if (HasTarget(error))
+        if (hasError)
         {
             SetStdHandle(StdError, error);
         }
