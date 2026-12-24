@@ -165,6 +165,7 @@ public sealed class MalformedConfigTest
     [InlineData("""{"output":{"pressEnter":true,"PressEnter":false},"note":"geheim-1"}""", "field-case-duplicate")]
     [InlineData("""{"output.pressEnter":true,"note":"geheim-1"}""", "field-dotted-name")]
     [InlineData("""{"refine":{"customModes":[null]},"note":"geheim-1"}""", "list-empty-entry")]
+    [InlineData("""{"history":{"size":1e99999999999},"note":"geheim-1"}""", "number-exponent")]
     public async Task Abgleich_loggt_den_Grund_der_Ablehnung_ohne_Inhalte(string settings, string reason)
     {
         using var r = await JoinedAsync();

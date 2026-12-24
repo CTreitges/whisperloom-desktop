@@ -314,7 +314,7 @@ Kein Feld ändert sich: Jede Antwort trägt weiter den vollen Status (`status --
 | Verb | Exit-Codes |
 |---|---|
 | `--version`, `--help`, `-h` | 0 |
-| `key set`, `key delete` | 0 · 1: Key von der IT gesperrt, Name unbekannt, Wert leer, `policy.json` beschädigt bzw. nicht lesbar oder Ablage nicht erreichbar |
+| `key set`, `key delete` | 0 · 1: Key von der IT gesperrt, Name unbekannt, Wert leer, `policy.json` beschädigt bzw. nicht lesbar oder Ablage nicht erreichbar; unter Firmen-Verwaltung bei `key set` auch, wenn der Key gespeichert ist, sein Ziel aber nicht (dann steht `ok set …` auf stdout) |
 | `export`, `import`, `provision` | 0, auch wenn gesperrte Werte ausgelassen wurden (`import`: `locked …` auf stdout; `provision` auf einem Gerät unter Firmen-Verwaltung: `warn …` auf stderr; ebenso bei einer Server-Adresse mit `http://` zu einem anderen Rechner im eigenen Netz) · 1: Datei oder eigene Einstellungen ungültig bzw. nicht lesbar, Ziel nicht schreibbar; bei `import` und bei `provision` unter Firmen-Verwaltung auch `policy.json` ungültig bzw. nicht lesbar; bei `import` und `provision` auch Key-Ablage nicht erreichbar oder ein Verstoß gegen die Richtlinie (`provision`: die der Datei, unter Firmen-Verwaltung auch die der Firma). `import` gibt seine Vorschau (`change …`, `locked …`) auch bei Exit 1 auf stdout aus, sofern sich Datei, eigene Einstellungen und `policy.json` auswerten ließen und die Key-Ablage erreichbar war |
 | `join` | 0: wartet auf Freigabe oder freigegeben, auch wenn der erste Abgleich scheitert (`sync=offline`, `sync=failed` in der Ausgabe); bei `http://` zu einem anderen Rechner im eigenen Netz steht `warn …` auf stderr · 1: Fehler (stderr) oder Gerät gesperrt bzw. widerrufen; dann steht `ok join state=blocked …` bzw. `state=revoked` auf stdout |
 | `update` | 0: aktuell oder Installation gestartet · 1: nicht installiert, `policy.json` beschädigt bzw. nicht lesbar oder Fehler · 4: siehe oben |
@@ -324,6 +324,6 @@ Nach Erfolg schicken `import` (nicht mit `--dry-run`), `provision` und `join` ei
 
 | Lage | Ausgabe |
 |---|---|
-| App antwortet | `reloaded` oder `error` als weitere Zeile auf stdout |
+| App antwortet | `reloaded` oder `error` als weitere Zeile auf stdout. Bei `error` (z. B. `policy.json` gerade nicht lesbar) behält sie ihren alten Stand und kann die Änderung beim nächsten Speichern überschreiben: Befehl wiederholen |
 | Verbindung stand, keine lesbare Antwort | Meldung auf stderr |
 | App läuft nicht oder ist nicht erreichbar, z. B. mit anderer Rechtestufe gestartet | keine. Eine nicht erreichbare App behält ihren alten Stand und kann die Änderung beim nächsten Speichern überschreiben |

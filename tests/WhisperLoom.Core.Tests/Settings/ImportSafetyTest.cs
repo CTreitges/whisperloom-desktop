@@ -140,7 +140,8 @@ public class ImportSafetyTest
         var errors = new List<string>();
         FeatureValidator.Validate(SettingsJson.Deserialize(json), errors);
 
-        Assert.Equal(valid, !errors.Any(e => e.StartsWith("local.ollamaMaxContext", StringComparison.Ordinal)));
+        // Einmal melden, nicht doppelt.
+        Assert.Equal(valid ? 0 : 1, errors.Count(e => e.StartsWith("local.ollamaMaxContext", StringComparison.Ordinal)));
     }
 
     [Theory]
