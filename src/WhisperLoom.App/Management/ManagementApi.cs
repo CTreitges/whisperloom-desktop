@@ -42,6 +42,17 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
 
+    /// <summary>
+    /// Fehlercodes des Vertrags (<c>docs/server-api.md</c> §1.2). Jeder andere Text wird zu <c>http_&lt;status&gt;</c>, denn der
+    /// Code steht im Log, in <c>status --json</c> und in der Ausgabe von <c>join</c>.
+    /// </summary>
+    private static readonly HashSet<string> ContractErrors = new(StringComparer.Ordinal)
+    {
+        "invalid_request", "device_unknown", "code_invalid", "not_found", "device_pending", "device_blocked", "tenant_blocked",
+        "leave_not_allowed", "budget_exhausted", "too_many_pending", "payload_too_large", "client_outdated", "rate_limited",
+        "internal_error", "upstream_error", "service_unavailable", "upstream_timeout",
+    };
+
     public string UserAgent => $"WhisperLoom/{appVersion} ({platform})";
 
     public async Task<EnrollResult> EnrollAsync(string serverUrl, string code, string deviceName, CancellationToken ct)
@@ -117,13 +128,13 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
         using (response)
         {
             var status = response.StatusCode;
-            var json = ServerReply.Parse(reply);
+            var json = ServerReply.Parse(reply) ?? ServerReply.BlockOnly((int)status, reply);
             if (status == HttpStatusCode.NotModified || ((int)status is >= 200 and <= 299))
             {
                 return (status, response.Headers, json);
             }
             var error = Text(json, "error");
-            throw new ManagementException((int)status, error.Length > 0 ? error : $"http_{(int)status}",
+            throw new ManagementException((int)status, ContractErrors.Contains(error) ? error : $"http_{(int)status}",
                 Clip(Text(json, "message"), 200));
         }
     }

@@ -5,6 +5,7 @@ Pfade mit `kuerzel=True` (Tastenkürzel) sind nie Fest. Pfade unter `policy.` si
 Felder des Abschnitts `policy` (historyEnabled, updatesEnabled, allowedProviders).
 """
 
+import ipaddress
 import re
 from dataclasses import dataclass
 
@@ -93,7 +94,11 @@ NACH_PFAD = {e.pfad: e for e in EINTRAEGE}
 # Eigene Anbieter (providers.custom) heißen in Zugängen "custom:<id>" (settings-format.md, W2-C0).
 _ANBIETER_PFADE = {"stt.providerId", "sttFallback.providerId", "llm.providerId", "llmFallback.providerId"}
 _EIGENER_ANBIETER = re.compile(r"custom:[a-z0-9][a-z0-9_-]{0,31}")
-_URL_PFADE = {"stt.baseUrl", "sttFallback.baseUrl", "llm.baseUrl", "llmFallback.baseUrl", "desktop.proxyUrl"}
+_URL_PFADE = {"stt.baseUrl", "sttFallback.baseUrl", "llm.baseUrl", "llmFallback.baseUrl"}
+# Aufbau einer Proxy-Adresse: Zugangsdaten, Host, Port, Rest. Ein „\“ liest .NET wie „/“, ein zweites „@“ macht unklar, was der
+# Host ist; beides lehnt die App ab (ProxyAddress.IsValid).
+_PROXY = re.compile(r"https?://(?:[^\s/?#\\@]*@)?(\[[^\s/?#\\@\]]*\]|[^\s/?#\\@:\[\]]+)(?::([0-9]{1,5}))?(?:[/?#][^\s\\@]*)?")
+_HOSTTEIL = re.compile(r"[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?")
 
 
 class Ungueltig(ValueError):
@@ -115,6 +120,28 @@ def stufen_fuer(e: Eintrag) -> tuple[str, ...]:
     if e.kuerzel:
         return ("default", "free")
     return ("fixed", "default", "free")
+
+
+def proxy_adresse_ok(text: str) -> bool:
+    """Nimmt die App die Adresse an (src/WhisperLoom.Core/Api/ProxyAddress.cs, IsValid)? Sonst lehnte jedes Gerät die ganze
+    Konfiguration ab, auch neue Sperren. Im Zweifel strenger als die App;
+    beide Seiten prüft tests/fixtures/proxy-addresses.json."""
+    treffer = _PROXY.fullmatch(text)
+    if treffer is None:
+        return False
+    host, port = treffer.groups()
+    if port is not None and not 1 <= int(port) <= 65535:
+        return False
+    try:
+        if host.startswith("["):
+            # Ohne Zone (%eth0): Die gilt nur auf einem Rechner, nie für eine ganze Firma.
+            return ipaddress.IPv6Address(host[1:-1]).scope_id is None
+        name = host.encode("idna").decode("ascii").removesuffix(".")
+        if name.rpartition(".")[2].isdigit():
+            ipaddress.IPv4Address(name)
+    except ValueError:  # auch UnicodeError und AddressValueError
+        return False
+    return all(_HOSTTEIL.fullmatch(teil) for teil in name.split("."))
 
 
 def wert_pruefen(e: Eintrag, roh):
@@ -156,6 +183,8 @@ def wert_pruefen(e: Eintrag, roh):
         raise Ungueltig("h.wert")
     if e.pfad in _URL_PFADE and text and not re.fullmatch(r"https?://[^\s]+", text):
         raise Ungueltig("h.wert")
+    if e.pfad == "desktop.proxyUrl" and text and not proxy_adresse_ok(text):
+        raise Ungueltig("h.proxy_adresse")
     if e.kuerzel and e.typ == "text" and text and not _KOMBI.match(text):
         raise Ungueltig("h.wert")
     return text

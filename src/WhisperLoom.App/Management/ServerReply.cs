@@ -54,6 +54,32 @@ internal static class ServerReply
     }
 
     /// <summary>
+    /// Aus einer Antwort, die <see cref="Parse"/> ablehnt, nur die Sperre von Gerät oder Firma (403 mit Fehlercode bzw. Zustand
+    /// <c>blocked</c>). Ein kaputtes Byte in Meldung oder Firmenname darf sie nicht aufhalten, sonst blieben die Zugänge der Firma
+    /// auf dem Gerät. Nur diese Richtung: Freigabe, Widerruf (löscht das Token) und Werte brauchen eine lesbare Antwort.
+    /// </summary>
+    public static JsonObject? BlockOnly(int status, byte[] body)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(Encoding.UTF8.GetString(body).TrimStart('\uFEFF'));
+            string? Field(string name) => json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty(name, out var v)
+                && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+            return status switch
+            {
+                403 when Field("error") is "device_blocked" or "tenant_blocked" => new JsonObject { ["error"] = Field("error") },
+                200 when Field("state") == "blocked" => new JsonObject { ["state"] = "blocked" },
+                _ => null,
+            };
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Ist es eine vollständige Konfiguration (<c>docs/server-api.md</c> §3.3)? Pflicht sind <c>keyMode</c>, <c>settings</c>,
     /// <c>policy.levels</c>, im Proxy-Modus <c>proxy.baseUrl</c> und im Verteilt-Modus <c>secrets</c>: Fehlten sie, fielen still
     /// Sperren, Zugang bzw. Keys der Firma weg. Der Rest darf fehlen (oder <c>null</c> sein), aber keinen anderen Typ haben.

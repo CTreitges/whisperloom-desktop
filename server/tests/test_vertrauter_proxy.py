@@ -153,12 +153,17 @@ def test_serve_warnt_beim_start_und_startet_trotzdem(tmp_path, uhr, capsys, monk
     assert capsys.readouterr().err.startswith("warnung: WL_BASE_URL https://wl.example.com ")
 
 
-def test_warnung_bei_local_only_raet_vom_proxy_ab(tmp_path, uhr, capsys):
-    einst = neue_einst(tmp_path, uhr, anmeldearten=("local_only",), basis_url="https://wl.example.com")
+@pytest.mark.parametrize("proxys", [{}, {"client_ip_proxies": netze_lesen("10.9.9.9/32")},
+                                    {"vertraute_proxies": netze_lesen("10.9.9.9/32")}], ids=["ohne", "client_ip", "vertraut"])
+def test_warnung_bei_local_only_raet_vom_proxy_ab(tmp_path, uhr, capsys, proxys):
+    """Auch mit eingetragenem Proxy (Nr. 109): Ist es der falsche, gilt der wirkliche weiter als lokal."""
+    einst = neue_einst(tmp_path, uhr, anmeldearten=("local_only",), basis_url="https://wl.example.com", **proxys)
     cli.serve_warnen(einst, "127.0.0.1")
     fehler = capsys.readouterr().err
     assert fehler.startswith("warnung: ") and "local_only nie hinter einem Reverse-Proxy" in fehler
     assert "WL_CLIENT_IP_PROXIES" not in fehler
+    # Die lokale Adresse hilft nur ohne Proxy: Mit ihr verschwände die Warnung, die Lücke bliebe.
+    assert "Steht ein Proxy davor, eine andere Anmeldeart wählen; sonst WL_BASE_URL" in fehler
 
 
 @pytest.mark.parametrize("basis", ["http://127.0.0.1:8080", "http://localhost:8080", "http://[::1]:8080"])

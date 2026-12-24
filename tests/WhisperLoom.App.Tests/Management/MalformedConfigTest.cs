@@ -194,6 +194,9 @@ public sealed class MalformedConfigTest
         Assert.Equal(SyncOutcome.Failed, await r.Service.SyncAsync(CancellationToken.None));
         Assert.Equal("config_invalid", r.Service.LastError);
         Assert.Equal(before, State(r));
+        // Nr. 104: Ohne eigene Kennung nennt das Log die Fehlerklasse, sonst bliebe nur „errors=1“.
+        Assert.Matches(" import\\.rejected reason=[A-Za-z]+Exception verb=sync", r.F.LogText);
+        Assert.DoesNotContain("1e99", r.F.LogText, StringComparison.Ordinal);
 
         r.Server.Tamper.Clear();
         Assert.Equal(SyncOutcome.Synced, await r.Service.SyncAsync(CancellationToken.None));
