@@ -29,7 +29,8 @@ public sealed record ConfigPlan(WhisperLoomSettings? Settings, PolicySettings Po
     /// </summary>
     public IReadOnlyList<string> StrippedFields { get; init; } = [];
 
-    /// <summary>Kennung, warum die Antwort schon beim Lesen abgelehnt wurde (<see cref="SyncFormatException.Code"/>), fürs Log; sonst null.</summary>
+    /// <summary>Kennung, warum die Antwort schon beim Lesen abgelehnt wurde (<see cref="SyncFormatException.Code"/>, ohne Kennung die
+    /// Fehlerklasse), fürs Log; sonst null.</summary>
     public string? RejectCode { get; init; }
 
     public override string ToString() => $"ConfigPlan(keyMode={KeyMode}, keys={CompanyKeys.Count}, drops={DroppedKeys.Count}, errors={Errors.Count})";
@@ -108,7 +109,7 @@ public static class ConfigApply
             var reason = e is SyncFormatException or NotSupportedException ? e.Message : e.GetType().Name;
             return new ConfigPlan(null, PolicySettings.None, keyMode, new Dictionary<string, string>(), [reason], [])
             {
-                RejectCode = (e as SyncFormatException)?.Code,
+                RejectCode = (e as SyncFormatException)?.Code ?? e.GetType().Name,
             };
         }
         if (!plan.CanApply)

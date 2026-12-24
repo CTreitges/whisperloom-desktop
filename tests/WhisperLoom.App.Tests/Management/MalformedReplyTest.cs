@@ -79,8 +79,12 @@ public sealed class MalformedReplyTest
 
     [Theory]
     [InlineData("""{"error":"device_unknown","error":"device_unknown"}""")]
-    [InlineData("""{"error":"device_blocked","message":"\ud800"}""")]
-    public async Task Fehlerhafte_Fehlerantwort_sperrt_und_widerruft_nichts(string body)
+    [InlineData("""{"error":"device_unknown","message":"\ud800"}""")]
+    [InlineData("""{"error":["device_blocked"],"message":"\ud800"}""")]
+    [InlineData("""{"state":"blocked","message":"\ud800"}""")]
+    [InlineData("""{"error":"device_blocked","message":""")]
+    [InlineData("""["device_blocked","\ud800"]""")]
+    public async Task Fehlerhafte_Fehlerantwort_widerruft_nichts_und_sperrt_nur_mit_klarem_Code(string body)
     {
         using var r = await JoinedAsync();
         r.Server.TenantBlocked = true; // /config antwortet 403
@@ -90,6 +94,66 @@ public sealed class MalformedReplyTest
         Assert.Equal(SyncOutcome.Failed, await r.Service.SyncAsync(CancellationToken.None));
         Assert.Equal("http_403", r.Service.LastError);
         Assert.Equal(before, State(r));
+    }
+
+    /// <summary>
+    /// Nr. 104: Die Sperre kommt auch an, wenn sonst etwas in der Antwort kaputt ist. Sonst blieben die Zugänge der Firma auf dem
+    /// Gerät, bis der Server wieder sauber antwortet. „ü“ steht hier als einzelnes Latin-1-Byte.
+    /// </summary>
+    [Theory]
+    [InlineData(ConfigPath, """{"error":"device_blocked","message":"Für Müller gesperrt"}""")]
+    [InlineData(ConfigPath, """{"error":"tenant_blocked","message":"\ud800"}""")]
+    [InlineData(ConfigPath, """{"error":"device_blocked","message":"a","message":"b"}""")]
+    [InlineData("/api/v1/device", """{"deviceId":"d_1","state":"blocked","tenantName":"Müller"}""")]
+    public async Task Sperre_kommt_auch_mit_kaputtem_Byte_an(string path, string body)
+    {
+        using var r = await JoinedAsync();
+        Assert.NotEmpty(r.Company.Values);
+        r.Server.TenantBlocked = path == ConfigPath; // /config antwortet 403
+        r.Server.Tamper[path] = _ => new ByteArrayContent(Encoding.Latin1.GetBytes(body));
+
+        Assert.Equal(SyncOutcome.Blocked, await r.Service.SyncAsync(CancellationToken.None));
+
+        Assert.Equal("blocked", r.Settings.Management.State);
+        Assert.Equal("Muster GmbH", r.Settings.Management.TenantName);
+        Assert.Empty(r.Company.Values);
+        Assert.True(r.User.Values.ContainsKey(SecretNames.Device)); // gesperrt, nicht widerrufen
+    }
+
+    /// <summary>Nr. 104: Soll das Gerät zugleich sein Token erneuern und scheitert das, zählt trotzdem die Sperre.</summary>
+    [Fact]
+    public async Task Sperre_geht_vor_dem_Erneuern_des_Tokens()
+    {
+        using var r = await JoinedAsync();
+        var token = r.User.Values[SecretNames.Device];
+        r.Server.Set("blocked");
+        r.Server.Only.Rotate = true;
+        r.Server.Tamper["/api/v1/device/token"] = _ => Json("<html>");
+
+        Assert.Equal(SyncOutcome.Blocked, await r.Service.SyncAsync(CancellationToken.None));
+
+        Assert.Equal("blocked", r.Settings.Management.State);
+        Assert.Empty(r.Company.Values);
+        Assert.Equal(token, r.User.Values[SecretNames.Device]);
+        Assert.DoesNotContain(r.Server.Requests, q => q.Path == "/api/v1/device/token");
+    }
+
+    /// <summary>Nr. 104: Ein Text, den der Vertrag nicht kennt, kommt nicht als Fehlercode ins Log und in <c>status --json</c>.</summary>
+    [Theory]
+    [InlineData("wld_geheim", "http_403")]
+    [InlineData("offline", "http_403")]
+    [InlineData("budget_exhausted", "budget_exhausted")]
+    public async Task Nur_Fehlercodes_des_Vertrags_kommen_ins_Log(string code, string expected)
+    {
+        using var r = await JoinedAsync();
+        r.Server.TenantBlocked = true;
+        r.Server.Tamper[ConfigPath] = _ => Json($$"""{"error":"{{code}}","message":"x"}""");
+
+        Assert.Equal(SyncOutcome.Failed, await r.Service.SyncAsync(CancellationToken.None));
+
+        Assert.Equal(expected, r.Service.LastError);
+        Assert.Contains($"outcome=failed error={expected}", r.F.LogText, StringComparison.Ordinal);
+        Assert.DoesNotContain("geheim", r.F.LogText, StringComparison.Ordinal);
     }
 
     /// <summary>Der Vertrag legt UTF-8 fest (server-api.md §1): der Zeichensatz im Header zählt nicht, auch kein unbekannter.</summary>
