@@ -127,7 +127,12 @@ public sealed partial class CompanyJoinViewModel : ObservableObject
         Status = "";
         try
         {
-            Handle(await _service.JoinAsync(url, code, EnrollInput.DefaultDeviceName(), CancellationToken.None));
+            // Schon bei diesem Server angemeldet, nur die Konfiguration kam nicht an (Antwort unlesbar): neu abgleichen. Ein
+            // zweiter Beitritt endete mit „schon verbunden“.
+            var m = _service.Settings.Management;
+            Handle(m.ServerUrl == url && m.State is "pending" or "approved"
+                ? await _service.SyncAsync(CancellationToken.None)
+                : await _service.JoinAsync(url, code, EnrollInput.DefaultDeviceName(), CancellationToken.None));
         }
         catch (ManagementException e)
         {

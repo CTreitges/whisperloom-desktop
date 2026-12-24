@@ -32,6 +32,7 @@ public static class ManagedDefaults
     /// „Auf Firmenvorgabe zurücksetzen“: setzt die Vorgabe-Werte unter <paramref name="path"/> (null = alle) und entfernt
     /// die Overrides. Gibt neue Einstellungen zurück; <paramref name="settings"/> bleibt unverändert.
     /// </summary>
+    /// <exception cref="JsonException">Eine Vorgabe hat den falschen Typ (policy.json einer älteren App-Version oder von Hand).</exception>
     public static WhisperLoomSettings Reset(WhisperLoomSettings settings, PolicySettings policy, string? path = null)
     {
         var tree = SyncImport.Tree(settings);
