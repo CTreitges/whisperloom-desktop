@@ -117,6 +117,7 @@ public sealed partial class ManagementService
 
     private async Task<SyncOutcome> FetchConfigAsync(string serverUrl, string token, CancellationToken ct)
     {
+        ForgetIfRequested();
         var response = await api.ConfigAsync(serverUrl, token, cache.ETag, ct).ConfigureAwait(false);
         var settings = Copy(target.Settings);
         if (response.NotModified)
