@@ -58,7 +58,7 @@ public sealed record SyncDocument(
 
     /// <summary>
     /// Leerer Eintrag in einer Liste, die die App kennt? Dort wird jeder Eintrag benutzt, ein <c>null</c> führte zum Absturz.
-    /// Listen unbekannter Felder (neuere Version) bleiben ungeprüft.
+    /// Listen mit unbekanntem Namen (neuere Version) bleiben ungeprüft.
     /// </summary>
     private static bool HasEmptyEntry(string name, JsonNode? node) => node switch
     {
