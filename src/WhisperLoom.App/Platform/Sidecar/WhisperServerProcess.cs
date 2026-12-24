@@ -7,7 +7,7 @@ using WhisperLoom.Core.Local;
 namespace WhisperLoom.App.Platform.Sidecar;
 
 /// <summary>Der Begleitprozess startet nicht oder wird nicht gesund.</summary>
-/// <param name="code">Fehlercode des Systems beim Start bzw. Exit-Code des Begleitprozesses; null = es gibt keinen.</param>
+/// <param name="code">Fehlercode des Systems beim Start bzw. Exit-Code des Begleitprozesses; null = nicht bekannt (etwa Zeitgrenze).</param>
 public sealed class SidecarStartException(string message, int? code = null) : Exception(message)
 {
     public int? Code { get; } = code;
