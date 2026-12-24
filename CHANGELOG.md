@@ -72,7 +72,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   instead of treating them as received. On a connected device the sync keeps running after an error instead of stopping
   until the restart, and the Company page shows the error.
 - **Key names** (#91): the tour and the “Process” button show shortcuts in the language of the interface (German “Strg”
-  and “Umschalt”).
+  and “Umschalt”). The other named keys follow as well: Backspace, Insert, Home, End, Page Up/Down, the arrow keys, Caps Lock,
+  Scroll Lock, Print Screen and the menu key. A “Process selection” shortcut that consists only of spaces is switched off; the
+  settings, the tour and the help say so.
 - **Help, tour and Linux guide** (#99) match the new menus and modes; the tour explains switching on “Prompt” before
   “By instruction”.
 - **Company server** (#95): new variable `WL_CLIENT_IP_PROXIES` names a reverse proxy only for the client address (rate
