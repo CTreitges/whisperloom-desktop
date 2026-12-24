@@ -100,7 +100,8 @@ def main() -> int:
     basis = f"http://127.0.0.1:{port}"
     env = {**os.environ, "WL_DATA_DIR": str(daten), "WL_BASE_URL": basis, "WL_AUTH_MODES": "password_totp",
            "PYTHONIOENCODING": "utf-8"}
-    for k in ("WL_MASTER_KEY", "WL_MASTER_KEY_FILE", "WL_CONFIG_FILE", "WL_TRUSTED_PROXIES", "WL_UPSTREAM_ALLOW"):
+    for k in ("WL_MASTER_KEY", "WL_MASTER_KEY_FILE", "WL_CONFIG_FILE", "WL_TRUSTED_PROXIES", "WL_CLIENT_IP_PROXIES",
+              "WL_UPSTREAM_ALLOW"):
         env.pop(k, None)
     fake = None
     if a.proxy:

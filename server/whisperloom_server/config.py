@@ -42,11 +42,11 @@ def anmeldearten_lesen(text: str) -> tuple[str, ...]:
     return arten
 
 
-def netze_lesen(text: str) -> tuple[Netz, ...]:
+def netze_lesen(text: str, name: str = "WL_TRUSTED_PROXIES") -> tuple[Netz, ...]:
     try:
         return tuple(ipaddress.ip_network(t.strip(), strict=False) for t in text.split(",") if t.strip())
     except ValueError as e:
-        raise KonfigFehler(f"WL_TRUSTED_PROXIES: {e}") from e
+        raise KonfigFehler(f"{name}: {e}") from e
 
 
 def upstream_netze_lesen(text: str) -> tuple[ssrf.Freigabe, ...]:
@@ -62,6 +62,9 @@ class Einstellungen:
     basis_url: str = "http://127.0.0.1:8080"
     anmeldearten: tuple[str, ...] = ("password_totp",)
     vertraute_proxies: tuple[Netz, ...] = ()
+    # Nur X-Forwarded-For (Client-IP für Rate-Limits und Sperre), nie der Anmelde-Header: so gibt das Compose-Beispiel
+    # sein Gateway frei, ohne dass die Prüfung unten für trusted_header entfällt.
+    client_ip_proxies: tuple[Netz, ...] = ()
     header_benutzer: str = "Remote-User"
     konfig_datei: Path | None = None
     master_hex: str | None = None
@@ -95,7 +98,8 @@ class Einstellungen:
         if self.datei_modus and self.konfig_datei is None:
             raise KonfigFehler("WL_AUTH_MODES=file braucht WL_CONFIG_FILE")
         if "trusted_header" in self.anmeldearten and not self.vertraute_proxies:
-            raise KonfigFehler("trusted_header braucht WL_TRUSTED_PROXIES (IP-Adressen bzw. Netze des Proxys)")
+            raise KonfigFehler("trusted_header braucht WL_TRUSTED_PROXIES (IP-Adressen bzw. Netze des Proxys); "
+                               "WL_CLIENT_IP_PROXIES reicht dafür nicht")
 
     @classmethod
     def aus_umgebung(cls) -> "Einstellungen":
@@ -108,6 +112,7 @@ class Einstellungen:
             # Standard (Christof-Entscheidung 2026-11-01): Zwei-Faktor optional, beim ersten Login überspringbar.
             anmeldearten=anmeldearten_lesen(env.get("WL_AUTH_MODES", "password_totp,password")),
             vertraute_proxies=netze_lesen(env.get("WL_TRUSTED_PROXIES", "")),
+            client_ip_proxies=netze_lesen(env.get("WL_CLIENT_IP_PROXIES", ""), "WL_CLIENT_IP_PROXIES"),
             header_benutzer=env.get("WL_TRUSTED_HEADER", cls.header_benutzer),
             konfig_datei=Path(datei) if datei else None,
             master_hex=env.get("WL_MASTER_KEY") or None,
