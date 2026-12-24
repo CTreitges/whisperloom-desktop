@@ -20,6 +20,12 @@ internal sealed class IpcServer : IAsyncDisposable
     /// <summary>Pause nach einem Fehlversuch beim Annehmen, damit ein besetzter Name keinen Kern auslastet.</summary>
     internal static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(1);
 
+    /// <summary>
+    /// So lange wartet eine Verbindung auf ihre Anfrage. Die CLI schickt sie sofort; wer nichts schickt, hielte sonst die
+    /// Verbindung offen, bis die App endet. Für den Befehl selbst gilt keine Grenze, <c>stop</c> wartet auf die Pipeline.
+    /// </summary>
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(5);
+
     private readonly InstanceEndpoint _endpoint;
     private readonly Func<IpcRequest, CancellationToken, Task<IpcResponse>> _handler;
     private readonly AppLog? _log;
@@ -29,12 +35,15 @@ internal sealed class IpcServer : IAsyncDisposable
     private NamedPipeServerStream? _nextPipe;
     private Task? _loop;
     private int _acceptFailures;
+    /// <summary>Ein Ende für alle Aufrufer: Ein zweites <c>quit</c> wartet auf das erste, statt an dessen Resten zu scheitern.</summary>
+    private readonly Lazy<Task> _stop;
 
     public IpcServer(InstanceEndpoint endpoint, Func<IpcRequest, CancellationToken, Task<IpcResponse>> handler, AppLog? log = null)
     {
         _endpoint = endpoint;
         _handler = handler;
         _log = log;
+        _stop = new Lazy<Task>(StopAsync);
     }
 
     /// <summary>Fehlversuche beim Annehmen seit dem Start; bei besetztem Namen höchstens einer je <see cref="RetryDelay"/>.</summary>
@@ -144,7 +153,7 @@ internal sealed class IpcServer : IAsyncDisposable
         {
             try
             {
-                var request = await IpcProtocol.ReadAsync<IpcRequest>(stream, ct).ConfigureAwait(false);
+                var request = await ReadRequestAsync(stream, ct).ConfigureAwait(false);
                 if (request is not null && OperatingSystem.IsWindows() && stream is NamedPipeServerStream pipe && !IsOwnUser(pipe))
                 {
                     // Kein Befehl und keine Antwort für einen Aufrufer, dessen Konto nicht feststeht.
@@ -153,13 +162,39 @@ internal sealed class IpcServer : IAsyncDisposable
                 }
                 var response = request is null
                     ? new IpcResponse(false, "Ungültige Anfrage.")
-                    : await _handler(request, ct).ConfigureAwait(false);
+                    : await HandleAsync(request, ct).ConfigureAwait(false);
                 await IpcProtocol.WriteAsync(stream, response, ct).ConfigureAwait(false);
             }
             catch (Exception e) when (e is IOException or SocketException or OperationCanceledException)
             {
                 // Client weg oder Server endet: nichts zu tun.
             }
+        }
+    }
+
+    private static async Task<IpcRequest?> ReadRequestAsync(Stream stream, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(RequestTimeout);
+        return await IpcProtocol.ReadAsync<IpcRequest>(stream, limit.Token).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Führt den Befehl aus. Scheitert er unerwartet, bekommt der Client trotzdem eine Antwort; sie und das Log nennen nur die
+    /// Fehlerklasse, denn die Meldung kann Diktattext enthalten. Endet der Server, endet auch das Warten: Der Handler der App
+    /// beachtet <paramref name="ct"/> nicht, die Verbindung bliebe sonst offen, bis er fertig ist.
+    /// </summary>
+    // Doku: learn.microsoft.com/dotnet/api/system.threading.tasks.task-1.waitasync (abgerufen 2026-12-24)
+    private async Task<IpcResponse> HandleAsync(IpcRequest request, CancellationToken ct)
+    {
+        try
+        {
+            return await _handler(request, ct).WaitAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested && e is not (IOException or SocketException))
+        {
+            _log?.Event("ipc.command.failed", ("error", e.GetType().Name));
+            return new IpcResponse(false, $"Der Befehl ist unerwartet gescheitert ({e.GetType().Name}).");
         }
     }
 
@@ -194,7 +229,10 @@ internal sealed class IpcServer : IAsyncDisposable
         }
     }
 
-    public async ValueTask DisposeAsync()
+    /// <summary>Beendet den Server und räumt auf. Wirft nicht: Danach beendet die App noch die Begleitprozesse und sich selbst.</summary>
+    public ValueTask DisposeAsync() => new(_stop.Value);
+
+    private async Task StopAsync()
     {
         // Erst das Ende der Schleife abwarten, dann den Socket schließen: sonst trifft ein Annehmen, das gerade beginnt, auf
         // einen geschlossenen Socket (ObjectDisposedException). Hängen kann das nicht: die Schleife wartet nur auf das
@@ -202,19 +240,45 @@ internal sealed class IpcServer : IAsyncDisposable
         // Doku: learn.microsoft.com/dotnet/api/system.net.sockets.socket.acceptasync — cancellationToken bricht das Warten
         // mit OperationCanceledException ab (abgerufen 2026-12-24).
         await _cts.CancelAsync().ConfigureAwait(false);
-        if (_loop is not null)
+        try
         {
-            await _loop.ConfigureAwait(false);
+            if (_loop is not null)
+            {
+                await _loop.ConfigureAwait(false);
+            }
         }
-        if (_listener is not null)
+        catch (Exception e)
         {
-            _listener.Dispose();
-            File.Delete(_endpoint.SocketPath);
+            LogStopFailure(e); // Die Schleife war schon vorher gescheitert; aufgeräumt wird trotzdem.
         }
         if (_nextPipe is not null)
         {
             await _nextPipe.DisposeAsync().ConfigureAwait(false);
         }
         _cts.Dispose();
+        if (_listener is not null)
+        {
+            _listener.Dispose();
+            try
+            {
+                File.Delete(_endpoint.SocketPath);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                LogStopFailure(e); // Der nächste Start löscht eine verwaiste Socket-Datei selbst.
+            }
+        }
+    }
+
+    private void LogStopFailure(Exception error)
+    {
+        try
+        {
+            _log?.Event("ipc.stop.failed", ("error", error.GetType().Name));
+        }
+        catch (Exception)
+        {
+            // Das Log selbst kann der Grund sein, warum die Schleife gescheitert ist.
+        }
     }
 }
