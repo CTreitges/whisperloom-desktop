@@ -97,7 +97,7 @@ Einstellungen vorgegeben, entfallen die gesperrten Schritte.
 | Letztes erneut einfügen | Strg+Alt+Umschalt+V oder Tray → Letzte Diktate | `WhisperLoom reinsert` |
 | Markierung umschreiben | Strg+Alt+Umschalt+R, dann Anweisung sprechen | – |
 
-Weitere Befehle: `start`, `stop`, `cancel`, `pause`, `resume`, `show`, `setup`, `settings`, `help`, `status --json`, `reprocess <stufe>`,
+Weitere Befehle: `start`, `stop`, `cancel`, `pause`, `resume`, `show`, `setup`, `settings`, `help`, `status --json`, `reprocess [<modus>]`,
 `recent-insert <n>`, `update`, `--version`, `quit`. Aufrufübersicht aller Befehle: `WhisperLoom --help` (oder `-h`);
 `WhisperLoom help` öffnet dagegen das Hilfefenster.
 
@@ -246,7 +246,7 @@ Skip it any time; run it again from Settings → System → **Setup** or with `W
 | Insert last again | Ctrl+Alt+Shift+V or tray → Recent dictations | `WhisperLoom reinsert` |
 | Rewrite the selection | Ctrl+Alt+Shift+R, then speak the instruction | – |
 
-More verbs: `start`, `stop`, `cancel`, `pause`, `resume`, `show`, `setup`, `settings`, `help`, `status --json`, `reprocess <stage>`,
+More verbs: `start`, `stop`, `cancel`, `pause`, `resume`, `show`, `setup`, `settings`, `help`, `status --json`, `reprocess [<mode>]`,
 `recent-insert <n>`, `update`, `--version`, `quit`. Overview of all commands: `WhisperLoom --help` (or `-h`);
 `WhisperLoom help` opens the help window instead.
 

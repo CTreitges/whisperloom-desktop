@@ -114,7 +114,7 @@ public sealed class ReviewFixRunde2Test
         Assert.Equal(0, Program.RunUsage(output));
 
         var usage = output.ToString();
-        Assert.Contains("reprocess <modus> [<id>]", usage, StringComparison.Ordinal);
+        Assert.Contains("reprocess [<modus> [<id>]]", usage, StringComparison.Ordinal);
         Assert.Contains("process-selection [--stage <modus>]", usage, StringComparison.Ordinal);
         Assert.DoesNotContain("stufe", usage, StringComparison.OrdinalIgnoreCase);
     }

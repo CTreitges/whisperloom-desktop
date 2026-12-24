@@ -44,6 +44,12 @@ Christof 02.11.2026 (Vorfall: das nächste Diktat sollte starten, eingefügt wur
 | Taste während der Verbesserung = Verbesserung überspringen, Rohtext einfügen | Taste (Halten oder Umschalten, Linux `toggle`) startet sofort die nächste Aufnahme; das laufende Diktat wird fertig verbessert und eingefügt. Ausgaben streng in Diktat-Reihenfolge, jedes ins eigene Ziel, eigener Verlaufseintrag | Am Desktop folgt das nächste Diktat oft Sekunden nach dem Stopp; der Druck meint dann „weiter diktieren“, nicht „überspringen“ |
 | — | Überspringen per Doppeldruck (zweiter Druck < 400 ms nach dem Druck, der die neue Aufnahme gestartet hat: Aufnahme verworfen, nichts gesendet) oder Esc (nur Windows, nur solange eine Verbesserung läuft, Esc wird dann geschluckt) | Der Ausweg bleibt, ohne die häufige Bedienung zu stören; Linux hat keinen globalen Hook, dort nur der Doppeldruck über `toggle` |
 
+## Verhalten: Key-Vererbung an die Textverbesserung (WL-SCHLUESSELZIEL)
+
+| Android | Desktop | Begründung |
+|---|---|---|
+| `AccessResolver.resolveLlm`: gleicher Anbieter ohne eigenen Key erbt immer den Key der Erkennung | `AccessResolver.ResolveLlm` erbt ihn bei „Eigener Server“ und Ollama nur bei gleichem Host und Port (oder leerer Adresse), ähnlich den Ersatz-Zugängen auf beiden Plattformen; bei festen Anbietern bleibt es wie auf Android | Stehen Erkennung und Text auf „Eigener Server“ mit verschiedenen Adressen, ging Server As Key an Server B, obwohl das Key-Feld „Kein Key gespeichert“ zeigt. Android sollte nachziehen |
+
 ## Verhalten: Stufen-Auflösung und Ollama-Kontext (TS-WSTUFEN)
 
 Entscheidung Christof 11.11.2026: Das sichtbare Verhalten der App gilt. Android bleibt in einem eigenen Todo.

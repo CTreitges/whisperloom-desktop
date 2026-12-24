@@ -40,13 +40,15 @@ public sealed partial class SettingsViewModel
     /// <summary>
     /// Hinweis unter einem Zugang auf einen Eintrag (W2-ENR): Firmen-Proxy → „läuft über die Firma“, sonst „Key beim Anbieter“.
     /// </summary>
-    public string SttKeyHint => KeyHint(SttProvider.Value);
-    public string SttFallbackKeyHint => KeyHint(SttFallbackProvider.Value);
-    public string LlmKeyHint => LlmProvider.Value == LlmSettings.Same ? SttKeyHint : KeyHint(LlmProvider.Value);
-    public string LlmFallbackKeyHint => KeyHint(LlmFallbackProvider.Value);
+    public string SttKeyHint => KeyHint(SttProvider.Value, SttKey);
+    public string SttFallbackKeyHint => KeyHint(SttFallbackProvider.Value, SttFallbackKey);
+    public string LlmKeyHint => KeyHint(LlmProvider.Value == LlmSettings.Same ? SttProvider.Value : LlmProvider.Value, LlmKey);
+    public string LlmFallbackKeyHint => KeyHint(LlmFallbackProvider.Value, LlmFallbackKey);
 
-    private static string KeyHint(string providerId) =>
-        providerId.StartsWith(CompanyProvider.Prefix, StringComparison.Ordinal) ? "Key_AtCompany" : "Key_AtEntry";
+    /// <summary>Gerade ausgewählt und der Zugang hatte einen eigenen Key: sagen, dass der nicht mitkommt (das Key-Feld ist hier zu).</summary>
+    private static string KeyHint(string providerId, KeyFieldViewModel key) =>
+        key.HasStatus ? "Key_OtherProviderEntry"
+        : providerId.StartsWith(CompanyProvider.Prefix, StringComparison.Ordinal) ? "Key_AtCompany" : "Key_AtEntry";
 
     /// <summary>Anzeige eines Anbieters: Katalogname bzw. „Name · eigener Anbieter / lokaler Server“.</summary>
     internal static string ProviderLabel(ProviderInfo p) =>
@@ -120,6 +122,7 @@ public sealed partial class SettingsViewModel
         OnPropertyChanged(nameof(SttFallbackKeyHint));
         OnPropertyChanged(nameof(LlmKeyHint));
         OnPropertyChanged(nameof(LlmFallbackKeyHint));
+        NotifyAddressHints();
     }
 
     /// <summary>
@@ -128,17 +131,16 @@ public sealed partial class SettingsViewModel
     /// </summary>
     internal async Task<string?> LoadServerModelsAsync(string slot, ModelKind kind, CancellationToken ct = default)
     {
-        BuildResult();
+        var s = BuildResult();
         AccessKeys keys;
         try
         {
-            keys = await SettingsAccess.KeysAsync(_secrets, ct, _s);
+            keys = await ShownKeysAsync(s, ct);
         }
-        catch (IOException)
+        catch (Exception e) when (KeyFieldViewModel.IsStoreError(e))
         {
             return Loc.Instance["Key_StoreError"];
         }
-        var s = SettingsJson.Deserialize(SettingsJson.Serialize(_s));
         s.SttFallback.Enabled = s.LlmFallback.Enabled = true;
         var access = slot switch
         {
@@ -189,20 +191,21 @@ public sealed partial class SettingsViewModel
     /// <summary>Anbieter und Adresse eines Zugangs ohne Keys (für den Cache-Schlüssel).</summary>
     private (string ProviderId, string BaseUrl) SlotTarget(string slot)
     {
-        var s = SettingsJson.Deserialize(SettingsJson.Serialize(_s));
-        s.Stt.ProviderId = SttProvider?.Value ?? s.Stt.ProviderId;
-        s.SttFallback.ProviderId = SttFallbackProvider?.Value ?? s.SttFallback.ProviderId;
-        s.Llm.ProviderId = LlmProvider?.Value ?? s.Llm.ProviderId;
-        s.LlmFallback.ProviderId = LlmFallbackProvider?.Value ?? s.LlmFallback.ProviderId;
-        s.SttFallback.Enabled = s.LlmFallback.Enabled = true;
-        var none = new AccessKeys();
-        var access = slot switch
-        {
-            "sttFallback" => SettingsAccess.SttFallback(s, none)!,
-            "llm" => SettingsAccess.Llm(s, none),
-            "llmFallback" => SettingsAccess.LlmFallback(s, none)!,
-            _ => SettingsAccess.Stt(s, none),
-        };
+        var access = Resolved(_s, slot, new AccessKeys());
         return (access.Provider.Id, access.BaseUrl);
+    }
+
+    /// <summary>Zugang wie beim Diktat aufgelöst; ein abgeschalteter Ersatzanbieter zählt mit.</summary>
+    private static ApiAccess Resolved(WhisperLoomSettings settings, string slot, AccessKeys keys)
+    {
+        var s = SettingsJson.Deserialize(SettingsJson.Serialize(settings));
+        s.SttFallback.Enabled = s.LlmFallback.Enabled = true;
+        return slot switch
+        {
+            "sttFallback" => SettingsAccess.SttFallback(s, keys)!,
+            "llm" => SettingsAccess.Llm(s, keys),
+            "llmFallback" => SettingsAccess.LlmFallback(s, keys)!,
+            _ => SettingsAccess.Stt(s, keys),
+        };
     }
 }

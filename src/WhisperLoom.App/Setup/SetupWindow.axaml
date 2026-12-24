@@ -179,6 +179,8 @@
                      Foreground="{DynamicResource Loom.TextSecondary}" />
           <ds:HintRow x:Name="PolicyHint" Kind="Managed" Text="{Binding SkippedStepsText}"
                       IsVisible="{Binding SkippedStepsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <ds:HintRow x:Name="ReloadHint" Kind="Warning" TextKey="Setup_ReloadDropped" IsVisible="{Binding InputDropped}"
+                      AutomationProperties.LiveSetting="Polite" />
 
           <!-- 1 Wie nutzt du WhisperLoom? -->
           <StackPanel x:Name="UsagePanel" Spacing="{DynamicResource Loom.Space.2}" IsVisible="{Binding ShowUsage}">
@@ -262,7 +264,7 @@
                   <!-- TP-WSETUP: eigener Server braucht Adresse (Pflicht) und ggf. Modell; geprüft wird per „Zugang prüfen“ am Key. -->
                   <StackPanel x:Name="ServerPanel" IsVisible="{Binding ShowServer}">
                     <ds:SettingRow TitleKey="Setup_ServerUrl" DescriptionKey="Setup_ServerUrlDesc" Stacked="True" Error="{Binding ServerError}">
-                      <TextBox x:Name="ServerUrlBox" Classes="wide" Text="{Binding ServerUrl, UpdateSourceTrigger=LostFocus}"
+                      <TextBox x:Name="ServerUrlBox" Classes="wide" IsEnabled="{Binding ServerUrlEditable}" Text="{Binding ServerUrl, UpdateSourceTrigger=LostFocus}"
                                AutomationProperties.Name="{Binding [Setup_ServerUrl], Source={x:Static l:Loc.Instance}}" />
                     </ds:SettingRow>
                     <ds:SettingRow TitleKey="Setup_ServerModel" DescriptionKey="Setup_ServerModelDesc" Stacked="True">
@@ -288,7 +290,7 @@
           <StackPanel x:Name="StagePanel" Spacing="{DynamicResource Loom.Space.2}" IsVisible="{Binding ShowStage}">
             <Border Classes="card">
               <ds:SettingRow Path="refine.stage" Stacked="True" Bare="True">
-                <ds:OptionGroup x:Name="StageBox" ItemsSource="{Binding Settings.Stages}" SelectedItem="{Binding Settings.Stage}" />
+                <ds:OptionGroup x:Name="StageBox" ItemsSource="{Binding Settings.Stages}" SelectedItem="{Binding StageChoice}" />
               </ds:SettingRow>
             </Border>
             <TextBlock x:Name="StageDefaultNote" Classes="foot" TextWrapping="Wrap" Text="{Binding StageDefaultNote}"

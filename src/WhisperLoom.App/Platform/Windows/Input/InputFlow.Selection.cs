@@ -160,7 +160,7 @@ public sealed partial class InputFlow
         return result;
     }
 
-    /// <summary>Taste aus dem Hook an den offenen Wähler (↑/↓, Tab, 1–9, Enter, Esc).</summary>
+    /// <summary>Taste aus dem Hook an den offenen Wähler (↑/↓, Tab, 1–9, Enter, Esc, Kontextmenü-Taste bzw. Umschalt+F10).</summary>
     internal void PickerKey(Hotkey key)
     {
         if (_picker is null)
@@ -174,6 +174,8 @@ public sealed partial class InputFlow
             Hotkey.VkEscape => Avalonia.Input.Key.Escape,
             0x26 => Avalonia.Input.Key.Up,
             0x28 => Avalonia.Input.Key.Down,
+            0x5D => Avalonia.Input.Key.Apps,
+            0x79 => Avalonia.Input.Key.F10,
             >= '1' and <= '9' => Avalonia.Input.Key.D1 + (key.Key - '1'),
             >= 0x61 and <= 0x69 => Avalonia.Input.Key.NumPad1 + (key.Key - 0x61),
             _ => Avalonia.Input.Key.None,

@@ -88,7 +88,7 @@ internal static class DesktopSection
     /// bei einem falschen Typ: Sie zeigte sonst den Wert.
     /// </summary>
     public static ImportPreview Check(ImportPreview preview, SyncDocument file) => Errors(file) is { Count: > 0 } errors
-        ? preview with { Settings = null, Changes = [], Errors = [.. preview.Errors, .. errors], DroppedKeys = [], DictationTargets = [] }
+        ? preview with { Settings = null, Changes = [], Errors = [.. preview.Errors, .. errors], DroppedKeys = [], DictationTargets = [], KeptAddresses = [] }
         : preview;
 
     /// <summary>Wie <see cref="Check(ImportPreview, SyncDocument)"/> für das Provisioning.</summary>

@@ -86,6 +86,25 @@ public sealed class DesktopTypeImportTest : IDisposable
         }
     }
 
+    /// <summary>Eine abgelehnte Datei ändert kein Ziel: Der Hinweis auf die gespeicherte Server-Adresse gehört dann nicht dazu.</summary>
+    [Fact]
+    public async Task Eine_abgelehnte_Datei_meldet_kein_Ziel()
+    {
+        var settings = WithProxy();
+        settings.Stt.ProviderId = "custom";
+        settings.Stt.BaseUrl = "https://speech.example.com/v1";
+        new SettingsStore(_dir).Save(settings);
+        const string file = """{"schemaVersion":1,"stt":{"providerId":"openai"},"desktop":{"stageFontSize":"x"}}""";
+
+        var (code, output, errors) = await Run("import", file);
+
+        Assert.Equal(1, code);
+        Assert.Contains(Loc.Instance.Format("Sync_DesktopType", "desktop.stageFontSize"), errors, StringComparison.Ordinal);
+        Assert.DoesNotContain("speech.example.com", output + errors, StringComparison.Ordinal);
+        // Gegenprobe: Ohne den falschen Typ steht der Hinweis da.
+        Assert.Contains("speech.example.com", (await Run("import", file.Replace("\"x\"", "40"), dryRun: true)).Errors, StringComparison.Ordinal);
+    }
+
     /// <summary>Auch unter Sperre: Vorher schaltete die Datei den gesperrten Proxy ab, obwohl sie ihn gar nicht nannte.</summary>
     [Fact]
     public async Task Ein_gesperrter_Proxy_bleibt()

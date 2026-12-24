@@ -1,4 +1,5 @@
 using WhisperLoom.Core.Contracts;
+using WhisperLoom.Core.Settings;
 
 namespace WhisperLoom.Core.Api;
 
@@ -35,7 +36,8 @@ public static class AccessResolver
 
     /// <summary>
     /// Textverbesserung: <see cref="LlmSame"/> (oder leer) übernimmt den Erkennungs-Zugang. Derselbe Anbieter explizit
-    /// gewählt füllt leere Felder aus der Erkennung; ein anderer Anbieter bekommt seine eigenen Standards.
+    /// gewählt füllt leere Felder aus der Erkennung, den Key nur beim selben Server (<see cref="SameServer"/>, auch bei
+    /// anderem Pfad auf demselben Host und Port); ein anderer Anbieter bekommt seine eigenen Standards.
     /// </summary>
     /// <param name="sttOffline">Erkennung läuft lokal: „wie Erkennung“ hat nichts zu übernehmen (<see cref="RefineBlock.Offline"/>).</param>
     /// <param name="stageModel">Modell der Stufe; Reihenfolge: Stufe → Modell des Zugangs → Empfehlung für <paramref name="stage"/>.
@@ -71,7 +73,7 @@ public static class AccessResolver
         var key = same ? stt.ApiKey
             : provider.IsEntry ? dir.KeyOf(provider)
             : !string.IsNullOrWhiteSpace(apiKey) ? apiKey.Trim()
-            : sameProvider ? stt.ApiKey
+            : sameProvider && (SameServer(baseUrl, stt) || KeyRoutes.Origin(baseUrl) == KeyRoutes.Origin(stt.BaseUrl)) ? stt.ApiKey
             : "";
         return new ApiAccess(url, key, modelId, sameProvider ? stt.ReadTimeoutMs : TimeoutMs(0, provider), provider,
             Option(provider, ModelKind.Llm, url, modelId, serverModels ?? ServerModelLookup.None));
@@ -141,7 +143,7 @@ public static class AccessResolver
         provider.IsEntry ? dir.KeyOf(provider) : apiKey.Trim();
 
     /// <summary>
-    /// Darf ein leerer Key des Fallbacks den von <paramref name="donor"/> erben? Bei fester Adresse ist derselbe Anbieter
+    /// Darf ein leerer Key der Textverbesserung oder eines Fallbacks den von <paramref name="donor"/> erben? Bei fester Adresse ist derselbe Anbieter
     /// derselbe Server; beim eigenen Server und Ollama lokal nur bei leerer oder gleicher Adresse.
     /// </summary>
     private static bool SameServer(string baseUrl, ApiAccess donor) =>

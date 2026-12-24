@@ -165,6 +165,7 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
             : Loc.Instance.Format("Sync_KeyDropWarning", d.Name, d.Target)));
         lines.AddRange(preview.EnterDisabled.Select(p => Loc.Instance.Format("Sync_EnterDisabled", p)));
         lines.AddRange(preview.DictationTargets.Select(t => Loc.Instance.Format("Sync_DictationTarget", t)));
+        lines.AddRange(preview.KeptAddresses.Select(SyncCommands.KeptAddressText));
         return string.Join("\n", [title, .. lines.Select(l => "• " + VisibleText.OneLine(l).Replace('•', '·'))]);
     }
 

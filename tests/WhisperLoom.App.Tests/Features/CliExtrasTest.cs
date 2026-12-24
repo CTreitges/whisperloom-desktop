@@ -18,7 +18,7 @@ public sealed class CliExtrasTest
         Assert.True(CommandLine.Parse(["reinsert"]).NeedsRunningInstance);
         Assert.Equal(["3"], CommandLine.Parse(["recent-insert", "3"]).Args);
 
-        Assert.Throws<UsageException>(() => CommandLine.Parse(["reprocess"]));
+        Assert.Empty(CommandLine.Parse(["reprocess"]).Args); // der Modus, der gerade gilt
         Assert.Throws<UsageException>(() => CommandLine.Parse(["reprocess", "a", "b", "c"]));
         Assert.Throws<UsageException>(() => CommandLine.Parse(["reinsert", "x"]));
         Assert.Throws<UsageException>(() => CommandLine.Parse(["recent-insert"]));

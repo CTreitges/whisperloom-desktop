@@ -191,7 +191,7 @@ public sealed partial class LocalViewModel : ObservableObject
     public IReadOnlyList<Choice> Backends { get; }
     public IReadOnlyList<Choice> Rules { get; }
     public System.Collections.ObjectModel.ObservableCollection<Choice> ModelChoices { get; } = [];
-    public IReadOnlyList<LocalModelViewModel> Models { get; }
+    public IReadOnlyList<LocalModelViewModel> Models { get; private set; }
     public ObservableCollection<string> OllamaModels { get; } = [];
 
     [ObservableProperty] private Choice _engine;
@@ -278,6 +278,18 @@ public sealed partial class LocalViewModel : ObservableObject
             : models.Count == 0 ? Loc.Instance["Local_OllamaEmpty"]
             : string.Format(Loc.Instance["Local_OllamaFound"], models.Count);
         if (string.IsNullOrEmpty(OllamaModel) && models is { Count: > 0 }) OllamaModel = models[0];
+    }
+
+    /// <summary>Neue Arbeitskopie: Zeilen der alten weiterführen, damit ein laufender Download sichtbar und anhaltbar bleibt.</summary>
+    internal void TakeModelRows(LocalViewModel old)
+    {
+        Models = old.Models;
+        foreach (var row in Models)
+        {
+            row.CurrentId = () => SelectedModel.Value;
+            row.Choose = ChooseModel;
+            row.RefreshSelection();
+        }
     }
 
     /// <summary>Übernimmt die Auswahl in die Einstellungs-Kopie (vor dem Speichern).</summary>
