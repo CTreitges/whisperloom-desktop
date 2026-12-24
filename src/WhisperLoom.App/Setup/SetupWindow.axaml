@@ -290,7 +290,7 @@
           <StackPanel x:Name="StagePanel" Spacing="{DynamicResource Loom.Space.2}" IsVisible="{Binding ShowStage}">
             <Border Classes="card">
               <ds:SettingRow Path="refine.stage" Stacked="True" Bare="True">
-                <ds:OptionGroup x:Name="StageBox" ItemsSource="{Binding Settings.Stages}" SelectedItem="{Binding Settings.Stage}" />
+                <ds:OptionGroup x:Name="StageBox" ItemsSource="{Binding Settings.Stages}" SelectedItem="{Binding StageChoice}" />
               </ds:SettingRow>
             </Border>
             <TextBlock x:Name="StageDefaultNote" Classes="foot" TextWrapping="Wrap" Text="{Binding StageDefaultNote}"

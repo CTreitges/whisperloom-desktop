@@ -47,6 +47,13 @@ public sealed partial class SettingsViewModel
 
     internal void UnwatchLiveMode(PropertyChangedEventHandler handler) => _controller.PropertyChanged -= handler;
 
+    /// <summary>Einrichtung: Der Nutzer wählt die Stufe, die schon gespeichert ist, statt des aktiven eigenen Modus.</summary>
+    internal void EndCustomMode()
+    {
+        EndCustomOnStageChange();
+        Touch();
+    }
+
     /// <summary>
     /// Standard-Modus auf der Seite „Modi“ geändert: eine eingebaute Stufe beendet einen aktiven eigenen Modus (N-UI-4, wie
     /// Wähler, Tray und Hotkey), geprüft gegen den Live-Stand (G3). Beim Aufbau der Kopie (noch nicht bereit) bleibt er stehen.

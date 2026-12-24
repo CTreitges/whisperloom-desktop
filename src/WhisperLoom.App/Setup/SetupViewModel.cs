@@ -113,7 +113,13 @@ public sealed partial class SetupViewModel : ObservableObject
     public SettingsViewModel Settings
     {
         get => _settings;
-        private set => SetProperty(ref _settings, value);
+        private set
+        {
+            if (SetProperty(ref _settings, value))
+            {
+                OnPropertyChanged(nameof(StageChoice));
+            }
+        }
     }
 
     private SettingsViewModel _settings;
@@ -381,6 +387,10 @@ public sealed partial class SetupViewModel : ObservableObject
         else if (e.PropertyName is nameof(SettingsViewModel.SttProvider) or nameof(SettingsViewModel.SttBaseUrl))
         {
             RaiseServerFields();
+        }
+        else if (e.PropertyName is nameof(SettingsViewModel.Stage) or nameof(SettingsViewModel.ModesRefine))
+        {
+            OnPropertyChanged(nameof(StageChoice));
         }
     }
 

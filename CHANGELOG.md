@@ -64,6 +64,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Import and `provision` name the real target**: a file that only changes the provider leaves the saved server address in
   place, so dictations keep going to that server. Preview, `import` and `provision` now say so and name the host (never user
   name, path or key). How the file is read has not changed.
+- **First setup keeps an active custom mode**: the preselected “Polish” no longer ends a custom mode that is already active. The
+  step says which custom mode applies; picking any mode there, also “Off”, ends it.
+- **Custom modes in the selection picker by keyboard** (Windows): the menu key or Shift+F10 on “Custom” opens the list, ↑/↓ move
+  inside it, Enter picks the highlighted row of the list (before, it picked the row above it), Esc closes the list only.
 - **Broken import files**: an empty list entry (`null`) in own modes, providers or other lists and half a character pair
   (`"\ud800"`), also in a field name, no longer crash the preview, `import` or `provision`; a message says what is wrong
   and nothing is imported. An answer of the company server with an empty entry in a known list is rejected as a whole.

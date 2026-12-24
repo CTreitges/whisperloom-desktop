@@ -117,6 +117,109 @@ public sealed class ReviewFixSetupStageTest
         Assert.Equal("off", (await FinishAsync(window, again)).Refine.Stage);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)] // schon vorher aktiv (Import, Firmenvorgabe)
+    [InlineData(true)] // erst während der Einrichtung gewählt (Tray, Hotkey)
+    public async Task Active_own_mode_survives_the_preselection(bool activatedLater)
+    {
+        Loc.Instance.SetLanguage("de");
+        var settings = ModesUiKit.Settings(customs: 2);
+        settings.Refine.CustomActive = activatedLater ? "" : "m2";
+        using var s = new SetupFixture(settings: settings);
+        var window = Open(s);
+        if (activatedLater)
+        {
+            s.F.Controller.SelectMode("custom:m2");
+        }
+
+        ClickNextUntil(window, s, () => s.Vm.ShowStage);
+
+        // Der Schritt zeigt, was gilt: keine Stufe, dafür den eigenen Modus beim Namen.
+        Assert.Null(Named<OptionGroup>(window, "StageBox").SelectedItem);
+        Assert.DoesNotContain(Named<OptionGroup>(window, "StageBox").Buttons, b => b.IsChecked == true);
+        var note = Named<TextBlock>(window, "StageDefaultNote");
+        Assert.True(note.IsEffectivelyVisible);
+        Assert.Contains("„Modus 2“", note.Text, StringComparison.Ordinal);
+        var saved = (await FinishAsync(window, s)).Refine;
+        Assert.Equal(("off", "m2"), (saved.Stage, saved.CustomActive));
+    }
+
+    /// <summary>Einstellungen neben der offenen Einrichtung: freigeschaltet, Modus angelegt und aktiviert. Die Kopie kennt beides nicht.</summary>
+    [AvaloniaTheory]
+    [InlineData(null, "off", "neu")]
+    [InlineData("off", "off", "")] // im Schritt selbst gewählt: beendet ihn
+    public async Task An_own_mode_created_while_the_setup_is_open_survives_the_preselection(string? pick, string stage, string active)
+    {
+        Loc.Instance.SetLanguage("de");
+        using var s = new SetupFixture(settings: ModesUiKit.Settings(customs: 0, unlocked: false));
+        var window = Open(s);
+        var live = s.F.Controller.Settings.Refine;
+        live.PromptEnabled = true;
+        live.CustomModes.Add(new CustomMode { Id = "neu", Name = "Neuer Modus", Instruction = "Schreib kurz." });
+        s.F.Controller.SelectMode("custom:neu");
+
+        ClickNextUntil(window, s, () => s.Vm.ShowStage);
+
+        Assert.Null(Named<OptionGroup>(window, "StageBox").SelectedItem);
+        Assert.Contains("„Neuer Modus“", Named<TextBlock>(window, "StageDefaultNote").Text, StringComparison.Ordinal);
+        if (pick is not null)
+        {
+            Pick(window, pick);
+            Assert.Equal(pick, Selected(window));
+        }
+        var saved = (await FinishAsync(window, s)).Refine;
+        Assert.Equal((stage, active, true, 1), (saved.Stage, saved.CustomActive, saved.PromptEnabled, saved.CustomModes.Count));
+    }
+
+    private static void Pick(SetupWindow window, string stage)
+    {
+        var box = Named<OptionGroup>(window, "StageBox");
+        box.Buttons.Single(b => ((ViewModels.Choice)box.ItemFromContainer(b)!).Value == stage).IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("off", "off")] // gespeichert ist schon „Aus“: trotzdem direkt wählbar
+    [InlineData("off", "beautify", "off")]
+    [InlineData("beautify", "beautify")]
+    public async Task Own_choice_ends_the_own_mode_and_stays_after_going_back_and_forth(string expected, params string[] picks)
+    {
+        Loc.Instance.SetLanguage("de");
+        var settings = ModesUiKit.Settings(customs: 2);
+        settings.Refine.CustomActive = "m2";
+        using var s = new SetupFixture(settings: settings);
+        var window = Open(s);
+        ClickNextUntil(window, s, () => s.Vm.ShowStage);
+
+        foreach (var stage in picks)
+        {
+            Pick(window, stage);
+        }
+        Assert.Equal(expected, Selected(window));
+        Assert.False(Named<TextBlock>(window, "StageDefaultNote").IsVisible);
+        ModesUiKit.Click(window, Named<Button>(window, "BackButton"));
+        Dispatcher.UIThread.RunJobs();
+        ClickNextUntil(window, s, () => s.Vm.ShowStage);
+
+        Assert.Equal(expected, Selected(window));
+        var saved = (await FinishAsync(window, s)).Refine;
+        Assert.Equal((expected, ""), (saved.Stage, saved.CustomActive));
+    }
+
+    /// <summary>Nicht freigeschaltet gilt der eigene Modus nicht, also auch keine Ausnahme von der Vorwahl.</summary>
+    [AvaloniaFact]
+    public void A_custom_mode_that_does_not_apply_does_not_stop_the_preselection()
+    {
+        var settings = ModesUiKit.Settings(customs: 2, unlocked: false);
+        settings.Refine.CustomActive = "m2";
+        using var s = new SetupFixture(settings: settings);
+        var window = Open(s);
+
+        ClickNextUntil(window, s, () => s.Vm.ShowStage);
+
+        Assert.Equal("polish", Selected(window));
+    }
+
     [AvaloniaFact]
     public void R19_saved_other_mode_stays_on_first_setup()
     {
