@@ -44,6 +44,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   help window. `build/pack.py` now runs `WhisperLoom --version` on the published binary before packing and stops if it fails.
 
 ### Fixed
+- **Log names the reason when a local engine does not start**: `sidecar.failed` with the program name and the error
+  code of the system or the exit code of the program (`-` if unknown, e.g. after a timeout), also when WhisperLoom then
+  continues with the CPU variant. No path and no user name.
+- **Damaged local engine on Windows**: if the program file of the local recognition or text model is damaged, or one of its
+  libraries is missing, Windows no longer opens an error window that holds up the start. WhisperLoom gets the error within
+  seconds and switches to the CPU variant or reports it. Crashes are still reported by Windows.
 - **Switching the provider** (setup and settings, all four accesses): address and API key now belong to the provider they
   were entered for. Before, switching from an own server to OpenAI kept the hidden server address, so dictations and the
   new key went to the old server, and a key entered during setup was sent to another provider if the server was dropped

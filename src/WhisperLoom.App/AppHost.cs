@@ -325,6 +325,9 @@ public sealed partial class AppHost
             // Vorladen gescheitert: nur Metadaten ins Log (Fehlerklasse), der Nutzer sieht die Meldung erst beim Verbessern.
             var log = host.Log;
             local.Bundled.WarmUpFailed = e => log.Event("warmup.failed", ("engine", "bundled"), ("errorClass", e.GetType().Name));
+            // Startet ein Begleitprogramm nicht: nur sein Name und der Zahlencode, nie der Text der Ausnahme.
+            local.Stt.StartFailed = e => log.Event("sidecar.failed", ("program", "whisper-server"), ("code", e.Code));
+            local.Bundled.StartFailed = e => log.Event("sidecar.failed", ("program", "llama-server"), ("code", e.Code));
         }
         if (local is not null && pipeline is not null)
         {
