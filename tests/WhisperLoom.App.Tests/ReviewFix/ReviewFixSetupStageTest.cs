@@ -144,6 +144,33 @@ public sealed class ReviewFixSetupStageTest
         Assert.Equal(("off", "m2"), (saved.Stage, saved.CustomActive));
     }
 
+    /// <summary>Einstellungen neben der offenen Einrichtung: freigeschaltet, Modus angelegt und aktiviert. Die Kopie kennt beides nicht.</summary>
+    [AvaloniaTheory]
+    [InlineData(null, "off", "neu")]
+    [InlineData("off", "off", "")] // im Schritt selbst gewählt: beendet ihn
+    public async Task An_own_mode_created_while_the_setup_is_open_survives_the_preselection(string? pick, string stage, string active)
+    {
+        Loc.Instance.SetLanguage("de");
+        using var s = new SetupFixture(settings: ModesUiKit.Settings(customs: 0, unlocked: false));
+        var window = Open(s);
+        var live = s.F.Controller.Settings.Refine;
+        live.PromptEnabled = true;
+        live.CustomModes.Add(new CustomMode { Id = "neu", Name = "Neuer Modus", Instruction = "Schreib kurz." });
+        s.F.Controller.SelectMode("custom:neu");
+
+        ClickNextUntil(window, s, () => s.Vm.ShowStage);
+
+        Assert.Null(Named<OptionGroup>(window, "StageBox").SelectedItem);
+        Assert.Contains("„Neuer Modus“", Named<TextBlock>(window, "StageDefaultNote").Text, StringComparison.Ordinal);
+        if (pick is not null)
+        {
+            Pick(window, pick);
+            Assert.Equal(pick, Selected(window));
+        }
+        var saved = (await FinishAsync(window, s)).Refine;
+        Assert.Equal((stage, active, true, 1), (saved.Stage, saved.CustomActive, saved.PromptEnabled, saved.CustomModes.Count));
+    }
+
     private static void Pick(SetupWindow window, string stage)
     {
         var box = Named<OptionGroup>(window, "StageBox");

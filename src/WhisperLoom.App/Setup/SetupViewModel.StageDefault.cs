@@ -19,8 +19,18 @@ public sealed partial class SetupViewModel
     private bool _stageDefaultOpen;
     private string? _stageDefaultSet;
 
-    /// <summary>Eigener Modus, der beim Diktieren gerade gilt; null = es gilt die Stufe.</summary>
-    private CustomMode? OwnMode => CustomModeRules.Active(Settings.ModesRefine);
+    /// <summary>
+    /// Eigener Modus, der beim Diktieren gilt; null = es gilt die Stufe. Freischaltung und Liste der Modi ändert der Assistent
+    /// nicht, sie zählen darum auch aus dem Stand der App: Der Modus kann erst seit dem Öffnen angelegt worden sein (Einstellungen).
+    /// </summary>
+    private CustomMode? OwnMode
+    {
+        get
+        {
+            var (copy, live) = (Settings.ModesRefine, Settings.Current.Refine);
+            return CustomModeRules.Active(copy) ?? (copy.CustomActive == live.CustomActive ? CustomModeRules.Active(live) : null);
+        }
+    }
 
     /// <summary>Auswahl im Schritt „Modus“. Setzen heißt: Der Nutzer hat gewählt.</summary>
     public Choice? StageChoice
