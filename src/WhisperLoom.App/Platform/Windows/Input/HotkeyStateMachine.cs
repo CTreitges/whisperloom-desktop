@@ -177,9 +177,10 @@ public sealed class HotkeyStateMachine
             }
             return HookDecision.Pass;
         }
-        if (PickerKeysActive && !repeat && IsPickerKey(vk, mods))
+        if (PickerKeysActive && !repeat && IsPickerKey(vk, mods) && !(vk is 0x5D or 0x79 && Match(vk, mods) != HotkeyAction.None))
         {
-            // Gehaltene Wiederholungen schluckt _swallowed oben; eine schon vor dem Öffnen gedrückte Taste bleibt der App.
+            // Gehaltene Wiederholungen schluckt _swallowed oben; eine schon vor dem Öffnen gedrückte Taste bleibt der App. Liegt auf
+            // der Kontextmenü-Taste oder Umschalt+F10 ein Kürzel, bleibt es das Kürzel.
             _swallowed.Add(vk);
             return new HookDecision(true, HotkeyAction.PickerKey, PickerKey: new Hotkey(mods, vk));
         }

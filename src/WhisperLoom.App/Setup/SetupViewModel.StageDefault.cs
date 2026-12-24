@@ -1,4 +1,6 @@
 using WhisperLoom.App.Localization;
+using WhisperLoom.App.Services;
+using WhisperLoom.App.ViewModels;
 using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
@@ -9,14 +11,42 @@ namespace WhisperLoom.App.Setup;
 /// R-19 (WD-FIXES): Bei der ersten Einrichtung wählt der Schritt „Modus“ „Glätten“ vor, wenn der gewählte Anbieter ein
 /// Textmodell hat; sonst bleibt „Aus“ mit einem Satz Grund. Eine schon gespeicherte Einrichtung (Marker
 /// <see cref="SetupState.Done"/>), ein gespeicherter anderer Modus oder ein aktiver eigener Modus bleiben unberührt. Ändert
-/// der Nutzer den Modus selbst, bleibt seine Wahl auch nach einem Zurück zum Anbieter.
+/// der Nutzer den Modus selbst, bleibt seine Wahl auch nach einem Zurück zum Anbieter. Gilt ein eigener Modus, ist keine Stufe
+/// gewählt, und ein Satz sagt es: Jede Wahl hier beendet ihn, auch „Aus“.
 /// </summary>
 public sealed partial class SetupViewModel
 {
     private bool _stageDefaultOpen;
     private string? _stageDefaultSet;
 
-    /// <summary>Grund, warum „Aus“ vorgewählt ist; leer = kein Hinweis.</summary>
+    /// <summary>Eigener Modus, der beim Diktieren gerade gilt; null = es gilt die Stufe.</summary>
+    private CustomMode? OwnMode => CustomModeRules.Active(Settings.ModesRefine);
+
+    /// <summary>Auswahl im Schritt „Modus“. Setzen heißt: Der Nutzer hat gewählt.</summary>
+    public Choice? StageChoice
+    {
+        get => OwnMode is null ? Settings.Stage : null;
+        set
+        {
+            if (value is null)
+            {
+                return;
+            }
+            _stageDefaultOpen = false;
+            StageDefaultNote = "";
+            if (value == Settings.Stage)
+            {
+                Settings.EndCustomMode();
+            }
+            else
+            {
+                Settings.Stage = value;
+            }
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Grund, warum „Aus“ vorgewählt ist, bzw. welcher eigene Modus gilt; leer = kein Hinweis.</summary>
     public string StageDefaultNote
     {
         get => _stageDefaultNote;
@@ -29,21 +59,26 @@ public sealed partial class SetupViewModel
 
     private void ApplyStageDefault()
     {
-        if (!_stageDefaultOpen || _state.Done || Current != SetupStep.Stage)
+        if (Current != SetupStep.Stage)
         {
+            return;
+        }
+        Settings.AdoptLiveCustomActive(); // erst während der Einrichtung gewählt (Tray, Hotkey, CLI)
+        OnPropertyChanged(nameof(StageChoice));
+        if (OwnMode is { } own)
+        {
+            // Eine Stufe zu setzen beendet ihn; das darf nur der Nutzer, nicht die Vorwahl.
+            StageDefaultNote = Loc.Instance.Format("Setup_StageOwnMode", ModeSlots.NameOf(own));
+            return;
+        }
+        if (!_stageDefaultOpen || _state.Done)
+        {
+            StageDefaultNote = "";
             return;
         }
         if (Settings.Stage.Value != (_stageDefaultSet ?? RefineMode.Off.Key()))
         {
             _stageDefaultOpen = false; // der Nutzer hat selbst gewählt
-            StageDefaultNote = "";
-            return;
-        }
-        // Eine Stufe zu setzen beendet einen eigenen Modus; das darf nur der Nutzer, nicht die Vorwahl. Auch wenn der Modus erst
-        // während der Einrichtung aktiv wurde (Tray, Hotkey, CLI).
-        Settings.AdoptLiveCustomActive();
-        if (Settings.ModesRefine.CustomActive.Length > 0)
-        {
             StageDefaultNote = "";
             return;
         }

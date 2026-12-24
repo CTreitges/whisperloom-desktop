@@ -9,7 +9,8 @@
        1–9, Enter und Esc hier ankommen; Klick wählt sofort. Markierte Zeile = Auswahlfläche mit 3-px-Akzentbalken, aktuelle
        Stufe = Häkchen-Symbol aus dem eigenen Set; Ziffer und Name stehen in festen Spalten (eine Textkante). -->
   <!-- WD-MODES-UI: gesperrte Zeilen tragen „– gesperrt“ und zeigen bei Wahl den Hinweis; Rechtsklick auf „Eigene“ öffnet
-       darunter die Liste aller eigenen Modi (rollt, filtert beim Tippen, „Bearbeiten …“). -->
+       darunter die Liste aller eigenen Modi (rollt, filtert beim Tippen, „Bearbeiten …“). Auch ihre Zeilen sind nicht
+       fokussierbar: ↑/↓ und Enter gelten der markierten Zeile, der Fokus bleibt im Filterfeld. -->
   <StackPanel>
   <ItemsControl x:Name="List" ItemsSource="{Binding Options}">
     <ItemsControl.ItemTemplate>
@@ -42,7 +43,7 @@
         <ItemsControl x:Name="OwnItems" ItemsSource="{Binding OwnModes}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="ds:StageOption">
-              <Button Classes="stageOption" Classes.highlighted="{Binding IsHighlighted}"
+              <Button Classes="stageOption" Classes.highlighted="{Binding IsHighlighted}" Focusable="False"
                       HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                       Command="{Binding $parent[ItemsControl].((ds:StagePickerViewModel)DataContext).PickOwnCommand}"
                       CommandParameter="{Binding}"

@@ -217,6 +217,13 @@ public sealed class SelectionPartsTest
     }
 
     [Fact]
+    public void Kuerzel_auf_der_Kontextmenue_Taste_bleibt_das_Kuerzel()
+    {
+        var m = new HotkeyStateMachine(null, null, null) { Selection = new Hotkey(HotkeyModifiers.None, 0x5D), PickerKeysActive = true };
+        Assert.Equal(new HookDecision(true, HotkeyAction.Selection), m.OnKey(new KeyInput(0x5D, true)));
+    }
+
+    [Fact]
     public void F10_allein_gehoert_der_App()
     {
         var m = new HotkeyStateMachine(null, null, null) { PickerKeysActive = true };
