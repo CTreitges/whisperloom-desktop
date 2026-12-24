@@ -50,6 +50,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Command line** (W3-FUND): redirected output (scripts, pipes) is now UTF-8 on Windows too; umlauts in `warn`/`error`
   lines no longer arrive as replacement characters.
 
+### Security
+- **Company sync** (security audit F3): the app now takes only the settings the company server offers in its catalog
+  (plus company-defined providers) from a sync. Everything else in the server's answer is dropped and the value on the
+  device stays: the path of a local vocabulary file, own Whisper files, local servers, own modes and which one is
+  active, app profiles, the update channel and unknown sections. The log counts dropped fields
+  (`management.config … strippedFields=n`). A provisioning file applied on the device is not affected.
+
 ## [1.0.0] – 2026-11-02
 
 ### Added
