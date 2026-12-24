@@ -28,13 +28,13 @@ Weitere Befehle für eigene Kürzel:
 | `cancel` | Aufnahme verwerfen |
 | `pause` / `resume` | Pause bzw. weiter |
 | `stage next` | nächster Modus, in der Reihenfolge des Wählers (z. B. Aus → Glätten → Verschönern) |
-| `stage prompt` | fester Modus: `off`, `polish`, `beautify`, `summarize`, `readable`, `prompt` |
+| `stage prompt` | fester Modus: `off`, `polish`, `beautify`, `summarize`, `prompt`, `instruct` („Nach Anweisung“); `prompt` und `instruct` erst nach dem Einschalten von „Prompt“ (Einstellungen › Modi) |
 | `show` | Bühnenansicht öffnen |
 | `setup` | Einrichtungs-Assistent erneut öffnen |
 | `settings` / `help` | Einstellungen bzw. Hilfe öffnen |
 | `status --json` | Zustand ausgeben (für Skripte) |
 | `process-selection` | markierten Text verarbeiten: Modus-Wähler als kleines Fenster, Ergebnis in die Zwischenablage |
-| `process-selection --stage beautify` | markierten Text sofort mit diesem Modus verarbeiten (`polish`, `beautify`, `summarize`, `prompt`) |
+| `process-selection --stage beautify` | markierten Text sofort mit diesem Modus verarbeiten (`polish`, `beautify`, `summarize`, `prompt`); bei `instruct` erst die Anweisung sprechen, dann `toggle` |
 
 „Halten zum Sprechen“ geht über Kürzel der Desktop-Umgebung nicht, weil sie nur beim Drücken auslösen. Nimm
 `toggle`: einmal drücken = Aufnahme, nochmal drücken = fertig.
@@ -130,8 +130,9 @@ your desktop environment to a command instead. This works the same on **Wayland 
 **Command:** `"/path/to/WhisperLoom" toggle` – the setup wizard shows the exact path (step *Shortcuts*). For an AppImage
 use the `.AppImage` file. `toggle` starts or stops-and-processes a recording and starts the app if it is not running. The
 result is on the **clipboard** (paste with Ctrl+V). Other verbs: `start`, `stop`, `cancel`, `pause`, `resume`,
-`stage next`, `stage <off|polish|beautify|summarize|readable|prompt>`, `show`, `setup`, `settings`, `help`, `status --json`. Push-to-talk is
-not possible with desktop shortcuts; use `toggle`.
+`stage next`, `stage <off|polish|beautify|summarize|prompt|instruct>` (`prompt` and `instruct` only after turning on
+“Prompt” under Settings › Modes), `show`, `setup`, `settings`, `help`, `status --json`. Push-to-talk is not possible with
+desktop shortcuts; use `toggle`.
 
 **While the previous dictation is still being improved,** `toggle` starts the next recording right away; the previous
 dictation is still improved and then put on the clipboard (results in dictation order). Running `toggle` twice within

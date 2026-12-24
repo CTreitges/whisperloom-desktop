@@ -251,7 +251,9 @@ ohne `secrets`. Pfade der Sperre vergleichen ohne Rücksicht auf Groß-/Kleinsch
 ## Richtlinie: drei Stufen
 
 Quelle ist eine Provisioning-Datei oder der Firmen-Server (`GET /api/v1/config`, [server-api.md](server-api.md)); beide
-liefern dasselbe Modell (`settings` + `policy`) und laufen durch `Provisioning.Plan`.
+liefern dasselbe Modell (`settings` + `policy`) und laufen durch `Provisioning.Plan`. Vom Firmen-Server übernimmt die App
+aber nur die Felder aus dessen Katalog und eigene Anbieter; alles andere verwirft sie samt Stufe
+([server-api.md](server-api.md), §3.3). Für eine Provisioning-Datei gilt diese Liste nicht.
 
 | Stufe | `levels` | Wirkung |
 |---|---|---|

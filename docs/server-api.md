@@ -154,8 +154,11 @@ Antwort `304 Not Modified` ohne Body, wenn sich nichts geändert hat. Sonst `200
   },
   "policy": {
     "levels": {
-      "stt": "fixed",
-      "llm": "fixed",
+      "stt.providerId": "fixed",
+      "stt.baseUrl": "fixed",
+      "stt.model": "fixed",
+      "llm.providerId": "fixed",
+      "llm.model": "fixed",
       "refine.stage": "default",
       "output.alwaysCopy": "default",
       "selection.floatingButton": "fixed",
@@ -197,7 +200,7 @@ Antwort `304 Not Modified` ohne Body, wenn sich nichts geändert hat. Sonst `200
   Die App legt die Keys im Secret-Store ab; verteilte Keys sind gesperrt (`secrets.<zugang>` gilt als Fest). `proxy`
   fehlt.
   ```json
-  {"configVersion": "c_44", "keyMode": "distribute", "secrets": {"groq": "test-key-not-real-1"}, "settings": {"stt": {"providerId": "groq"}}, "policy": {"levels": {"stt": "fixed"}}}
+  {"configVersion": "c_44", "keyMode": "distribute", "secrets": {"groq": "test-key-not-real-1"}, "settings": {"stt": {"providerId": "groq"}}, "policy": {"levels": {"stt.providerId": "fixed"}}}
   ```
 
 Fehler: `401 device_unknown`, `403 device_pending`, `403 device_blocked`, `403 tenant_blocked`, `429 rate_limited`.
