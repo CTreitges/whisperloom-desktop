@@ -8,6 +8,7 @@ using WhisperLoom.Core.Contracts.Settings;
 namespace WhisperLoom.App.Tests;
 
 /// <summary>Ausgabe von <c>import</c>, Vorschau im Fenster und Meldungen der Befehlszeile bei abgelehnten Dateien und verdeckten Werten.</summary>
+// Alle Fälle im UI-Thread: Der Konstruktor schaltet die Sprache um, und daran hängt evtl. noch ein Fenster aus einem früheren Test.
 public sealed class ImportOutputTest : IDisposable
 {
     private const string EnterFile = """{"desktop":{"profiles":[{"name":"Terminal","process":"cmd.exe","pressEnter":true}],"stageFontSize":SIZE}}""";
@@ -39,7 +40,7 @@ public sealed class ImportOutputTest : IDisposable
     }
 
     /// <summary>Der falsche Typ in <c>desktop</c> fällt erst der App auf, nach dem Core.</summary>
-    [Fact]
+    [AvaloniaFact]
     public async Task A_rejected_file_does_not_claim_that_enter_was_turned_off()
     {
         var accepted = await Import(EnterFile.Replace("SIZE", "40", StringComparison.Ordinal));
@@ -85,7 +86,7 @@ public sealed class ImportOutputTest : IDisposable
         Assert.Equal(row.Replace("{0}", "→", StringComparison.Ordinal) + "  " + note, Assert.Single(sync.Changes, c => c.Path == "stt.baseUrl").Text);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public async Task An_unreadable_server_address_ends_with_a_message()
     {
         var (code, _, errors) = await Import("""{"stt":{"providerId":"custom","baseUrl":"//\u202E"}}""");
@@ -95,7 +96,7 @@ public sealed class ImportOutputTest : IDisposable
     }
 
     /// <summary>Ein vertippter Befehl steht in der Meldung, eine Adresse oder ein Firmencode nicht.</summary>
-    [Theory]
+    [AvaloniaTheory]
     [InlineData("Unbekannter Befehl: togle", "togle")]
     [InlineData("Unbekannter Befehl: stage-next", "stage-next")]
     [InlineData("Unbekannter Befehl: ***", "https://anna:geheim@wl.example.test")]

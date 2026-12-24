@@ -9,15 +9,9 @@ namespace WhisperLoom.App.Tests;
 // Skia statt Headless-Drawing, damit Screenshots echte Pixel haben; Inter als feste Schrift auf jedem OS.
 public static class TestAppBuilder
 {
-    public static AppBuilder BuildAvaloniaApp()
-    {
-        UiThread = Thread.CurrentThread;
-        return AppBuilder.Configure<App>()
+    public static AppBuilder BuildAvaloniaApp() =>
+        AppBuilder.Configure<App>()
             .UseSkia()
             .WithInterFont()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
-    }
-
-    /// <summary>Thread, in dem alle Tests mit Fenster laufen: Die Sitzung ruft <see cref="BuildAvaloniaApp"/> einmal beim Start darin auf.</summary>
-    internal static Thread? UiThread { get; private set; }
 }
