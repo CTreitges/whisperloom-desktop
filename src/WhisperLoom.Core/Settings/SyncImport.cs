@@ -9,7 +9,7 @@ namespace WhisperLoom.Core.Settings;
 /// <param name="Locked">Von IT gesperrt: wird nicht übernommen, <see cref="Old"/> bleibt.</param>
 /// <param name="HiddenDiffers">
 /// Die Werte sind verschieden, <see cref="Old"/> und <see cref="New"/> aber gleich: Der Unterschied steckt im verdeckten Teil einer
-/// Adresse (Zugangsdaten, Abfrage, Pfad). Die Oberfläche sagt das dazu.
+/// Adresse (Zugangsdaten, Abfrage, Pfad) oder in ihrer Schreibweise. Die Oberfläche sagt das dazu.
 /// </param>
 public sealed record SettingsChange(string Path, string? Old, string? New, bool Locked = false, bool HiddenDiffers = false);
 
@@ -82,8 +82,11 @@ public static class SyncImport
     /// <summary>Abschnitt der lokalen Verarbeitung (Desktop, <c>LocalSettings</c> der App).</summary>
     private const string LocalSection = "local";
 
-    /// <summary>Liste der eigenen Anbieter: jeder Eintrag ein Objekt mit Adresse.</summary>
-    private const string OwnProvidersPath = "providers.custom";
+    /// <summary>Listen, deren Einträge Objekte sind. Bloßer Text darin ist ein falscher Typ und erscheint in der Änderungsliste nur als <c>***</c>.</summary>
+    private static readonly HashSet<string> ObjectLists = new(["providers.custom", "refine.customModes", "desktop.profiles"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Abschnitte, die in frischen Einstellungen noch fehlen.</summary>
+    private static readonly HashSet<string> OptionalSections = new([SyncDocument.DesktopSection, LocalSection], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Vorschau eines Imports aus einer fremden Datei. Schutzregeln: <c>stt.vocabularyFile</c> wird nie übernommen;
@@ -355,11 +358,12 @@ public static class SyncImport
     /// </summary>
     /// <param name="expected">
     /// Was an <paramref name="path"/> steht: Bringt die Datei statt eines Abschnitts oder einer Liste etwas anderes, zeigt eine gesperrte
-    /// Zeile nur „…“. Eine Adresse stünde sonst samt Zugangsdaten da. Ohne Sperre gibt es dann keine Liste, sondern einen Fehler.
+    /// Zeile nur „…“. Eine Adresse stünde sonst samt Zugangsdaten da. Ohne Sperre gibt es dann meist keine Liste, sondern einen Fehler.
     /// </param>
     private static SettingsChange Change(string path, JsonNode? old, JsonNode? incoming, bool locked, JsonNode? expected = null)
     {
-        if (path.Equals(OwnProvidersPath, StringComparison.OrdinalIgnoreCase) && incoming is JsonArray entries)
+        expected ??= OptionalSections.Contains(path) ? new JsonObject() : null;
+        if (ObjectLists.Contains(path) && incoming is JsonArray entries)
         {
             incoming = new JsonArray([.. entries.Select(e => e is JsonObject ? e.DeepClone() : JsonValue.Create("***"))]);
         }

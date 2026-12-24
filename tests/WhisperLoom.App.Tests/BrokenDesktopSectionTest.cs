@@ -160,20 +160,31 @@ public sealed class BrokenDesktopSectionTest : IDisposable
         await Stop(host);
     }
 
-    /// <summary>Lässt sich keine Kopie anlegen, startet die App trotzdem und sagt, dass die nächste Änderung die Datei ersetzt.</summary>
+    /// <summary>Lässt sich keine Kopie anlegen, startet die App trotzdem, sagt es und speichert erst, wenn die Kopie liegt.</summary>
     [Theory]
-    [InlineData("""{"desktop":{"stageFontSize":"x"}}""")]
-    [InlineData("""{"language":""")]
-    public void Ohne_Kopie_gibt_es_einen_eigenen_Hinweis(string json)
+    [InlineData("""{"desktop":{"stageFontSize":"x"}}""", "Settings_NoCopy")]
+    [InlineData("""{"language":""", "Settings_ResetNoCopy")]
+    public void Ohne_Kopie_gibt_es_einen_eigenen_Hinweis(string json, string notice)
     {
+        var store = new SettingsStore(_dir);
         Write(json);
         Directory.CreateDirectory(CopyFile);
         Directory.CreateDirectory(Path.Combine(_dir, "settings.broken-20261224-101112.json"));
 
-        var loaded = SettingsRecovery.Load(new SettingsStore(_dir), new AppLog(_dir), new DateTime(2026, 12, 24, 10, 11, 12));
+        var loaded = SettingsRecovery.Load(store, new AppLog(_dir), new DateTime(2026, 12, 24, 10, 11, 12));
 
-        Assert.Equal((true, "Settings_NoCopy"), (loaded.Broken, loaded.Notice));
+        Assert.Equal((true, notice), (loaded.Broken, loaded.Notice));
         Assert.Contains("copy=False", LogText, StringComparison.Ordinal);
+        Assert.Throws<IOException>(() => store.Save(loaded.Settings));
+        Assert.Equal(json, File.ReadAllText(SettingsFile));
+
+        Directory.Delete(CopyFile);
+        store.Save(loaded.Settings);
+        Assert.Equal(json, File.ReadAllText(CopyFile));
+        Assert.NotEqual(json, File.ReadAllText(SettingsFile));
+        File.Delete(CopyFile);
+        store.Save(loaded.Settings); // nur einmal
+        Assert.False(File.Exists(CopyFile));
     }
 
     /// <summary>Der Name der Kopie ist belegt: Dann trägt sie Datum und Uhrzeit, und eine frühere Kopie bleibt.</summary>
@@ -351,8 +362,10 @@ public sealed class BrokenDesktopSectionTest : IDisposable
     [InlineData("en", "Settings_Recovered", "Some settings", "settings.broken")]
     [InlineData("de", "Settings_Reset", "Die Einstellungen waren nicht lesbar, überall", "settings.broken")]
     [InlineData("en", "Settings_Reset", "The settings could not be read, the defaults", "settings.broken")]
-    [InlineData("de", "Settings_NoCopy", "Einstellungen waren nicht lesbar", "settings.json jetzt sichern")]
-    [InlineData("en", "Settings_NoCopy", "Settings could not be read", "save settings.json now")]
+    [InlineData("de", "Settings_NoCopy", "Ein Teil der Einstellungen", "alten Datei")]
+    [InlineData("en", "Settings_NoCopy", "Some settings", "old file")]
+    [InlineData("de", "Settings_ResetNoCopy", "Die Einstellungen waren nicht lesbar, überall", "alten Datei")]
+    [InlineData("en", "Settings_ResetNoCopy", "The settings could not be read, the defaults", "old file")]
     public void Jeder_Hinweis_ist_eine_Warnung_und_sagt_wo_die_alte_Datei_ist(string language, string key, string start, string file)
     {
         try

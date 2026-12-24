@@ -88,7 +88,7 @@ public sealed class LlamaServerProcess : IAsyncDisposable
         }
         catch (System.ComponentModel.Win32Exception e)
         {
-            throw new SidecarStartException($"llama-server startet nicht ({e.NativeErrorCode})");
+            throw new SidecarStartException($"llama-server startet nicht ({e.NativeErrorCode})", e.NativeErrorCode);
         }
         LlamaServerProcess server;
         try
@@ -139,7 +139,7 @@ public sealed class LlamaServerProcess : IAsyncDisposable
         var deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
         while (!await HealthAsync(http, $"http://{Host}:{Port}", ct).ConfigureAwait(false))
         {
-            if (_process.HasExited) throw new SidecarStartException($"llama-server beendet mit Exit {_process.ExitCode}");
+            if (_process.HasExited) throw new SidecarStartException($"llama-server beendet mit Exit {_process.ExitCode}", _process.ExitCode);
             if (Environment.TickCount64 > deadline) throw new SidecarStartException($"llama-server nicht bereit nach {timeout.TotalSeconds:0} s");
             await Task.Delay(200, ct).ConfigureAwait(false);
         }

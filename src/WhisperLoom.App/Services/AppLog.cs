@@ -4,7 +4,7 @@ using System.Text;
 namespace WhisperLoom.App.Services;
 
 /// <summary>
-/// Log nur mit Metadaten (Dauer, Anbieter, Status, Fehlerklasse) in <c>&lt;Datenordner&gt;/logs/whisperloom.log</c>.
+/// Log nur mit Metadaten (zum Beispiel Dauer, Anbieter, Status, Programm, in das eingefügt wird, Fehlerklasse oder -code) in <c>&lt;Datenordner&gt;/logs/whisperloom.log</c>.
 /// Es gibt bewusst keine Methode für freien Text: Werte sind Zahlen oder kurze Kennungen, nie Diktattext, Keys
 /// oder Header. Längere oder mehrzeilige Werte werden verworfen.
 /// </summary>

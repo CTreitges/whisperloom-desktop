@@ -46,7 +46,7 @@ zeigt die Vorschau nur `***`, davor höchstens das Schema (`http://***`). Die Me
 
 Eine IPv6-Adresse mit Zone geht in beiden Schreibweisen, `[fe80::1%5]` und `[fe80::1%255]`. Die Zone zählt nur bei
 Link-Local-Adressen (`fe80::…`), sonst lässt die App sie weg. Erlaubt sind Nummern und Namen wie `eth0` oder `eth0.100`, kein
-zweiter Host.
+zweiter Host. Eine Nummer, die selbst mit 25 beginnt, braucht `%25` davor: `[fe80::1%25251]` ist die Schnittstelle 251.
 
 Per IT-Datei lassen sich beide Felder setzen und sperren (`docs/provisioning.md`, Pfade `desktop.proxyMode`,
 `desktop.proxyUrl`).
@@ -83,7 +83,7 @@ nennen Meldung, Verlauf und Log weder Nutzer noch Passwort. Verlaufseinträge au
 2. Meldet die Prüfung „Netzwerkfehler“ oder HTTP 407 (Proxy-Anmeldung verlangt):
    - Modus **Manuell** mit der Adresse aus der PAC-Datei versuchen;
    - prüfen, ob die IT den Anbieter-Host freigegeben hat (Liste unten);
-   - im Log (`%APPDATA%\WhisperLoom\logs`) steht nur die Fehlerklasse, nie Key oder Text.
+   - im Log (`%APPDATA%\WhisperLoom\logs`) stehen nur Fehlerklasse oder -code, nie Key oder Text.
 
 ## Linux
 
@@ -143,6 +143,7 @@ Auswahl in der App passend einschränken.
   `***` only, at most with its scheme (`http://***`). The message for HTTP 407 is shortened the same way.
 - An IPv6 address with a zone works in both spellings, `[fe80::1%5]` and `[fe80::1%255]`. The zone only counts for link-local
   addresses (`fe80::…`) and is dropped otherwise. Numbers and names such as `eth0` or `eth0.100` are allowed, no second host.
+  A number that itself starts with 25 needs `%25` in front: `[fe80::1%25251]` is interface 251.
 - **Windows, System mode**: environment variables first, otherwise the user's proxy settings, including PAC scripts and
   automatic detection (WPAD). Proxy authentication via **NTLM/Kerberos uses the signed-in Windows account** — no
   password is stored. Basic auth only through `HTTPS_PROXY=http://user:pass@host:port` (plain text, ask your IT). If the

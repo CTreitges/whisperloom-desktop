@@ -23,6 +23,8 @@ def _gruppe(con: sqlite3.Connection, fid: str, gid: str) -> sqlite3.Row | None:
 def _abschnitte(con: sqlite3.Connection, fid: str, gid: str, eingaben: dict | None = None) -> list[dict]:
     eigen = richtlinie.eintraege(con, fid, gid)
     firma = richtlinie.eintraege(con, fid) if gid else {}
+    # Gilt hier eine Adresse, die kein Gerät bekommt? Ohne eigene Zeile zählt in der Gruppe die der Firma.
+    unbrauchbar = richtlinie.adresse_unbrauchbar(eigen if katalog.PROXY_ADRESSE in eigen else firma)
     abschnitte = []
     for gruppe in katalog.GRUPPEN:
         zeilen = []
@@ -31,7 +33,8 @@ def _abschnitte(con: sqlite3.Connection, fid: str, gid: str, eingaben: dict | No
             if eingaben and e.pfad in eingaben:
                 stufe, wert = eingaben[e.pfad]
             stufen = ((ERBEN,) if gid else ()) + katalog.stufen_fuer(e)
-            zeilen.append({"e": e, "stufe": stufe, "wert": wert, "stufen": stufen, "geerbt": firma.get(e.pfad)})
+            zeilen.append({"e": e, "stufe": stufe, "wert": wert, "stufen": stufen, "geerbt": firma.get(e.pfad),
+                           "unbrauchbar": unbrauchbar and e.pfad == katalog.PROXY_ADRESSE})
         abschnitte.append({"name": gruppe, "zeilen": zeilen})
     return abschnitte
 

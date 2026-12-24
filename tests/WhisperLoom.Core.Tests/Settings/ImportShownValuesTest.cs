@@ -19,6 +19,9 @@ public class ImportShownValuesTest
     [InlineData("""{"providers":{"custom":["URL"]}}""", "providers.custom", "providers.custom", """["***"]""")]
     [InlineData("""{"providers":{"custom":["anna:geheim@stt.example"]}}""", "providers.custom", "providers.custom", """["***"]""")]
     [InlineData("""{"stt":["URL"]}""", "stt", "stt.baseUrl", "…")]
+    [InlineData("""{"refine":{"customModes":["URL"]}}""", "refine.customModes", "refine.customModes", """["***"]""")]
+    [InlineData("""{"local":"URL"}""", "local", "local", "…")]
+    [InlineData("""{"desktop":"URL"}""", "desktop", "desktop", "…")]
     [InlineData("""{"providers":{"custom":{"a":"URL"}}}""", "providers.custom", "providers.custom", null)]
     public void An_address_in_place_of_a_section_is_not_spelled_out(string file, string path, string locked, string? shown)
     {

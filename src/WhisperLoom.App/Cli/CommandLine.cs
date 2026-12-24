@@ -121,7 +121,7 @@ internal static class CommandLine
                     {
                         // Ohne den Wert: In „--server=https://nutzer:passwort@…“, „--code=…“ oder "--code …" als einem Argument steht
                         // dort ein Geheimnis.
-                        throw new UsageException($"Unbekannter Schalter: {string.Concat(a.TakeWhile(IsNameChar))}");
+                        throw new UsageException($"Unbekannter Schalter: {a.Split(['=', ':', ' '], 2)[0]}");
                     }
                     positional.Add(a);
                     break;
@@ -178,8 +178,10 @@ internal static class CommandLine
         var verb = positional[0];
         if (!Verbs.Contains(verb))
         {
-            // Nur ein vertippter Befehl steht da (klein geschrieben, ohne Ziffern), keine Adresse und kein Firmencode.
-            throw new UsageException($"Unbekannter Befehl: {(verb.Length is > 0 and <= 20 && verb.All(c => char.IsAsciiLetterLower(c) || c == '-') ? verb : "***")}");
+            // Nur ein vertippter Befehl steht da, keine Adresse und kein Firmencode (16 Zeichen, dazu Bindestriche).
+            var isTypo = Verbs.Contains(verb.ToLowerInvariant()) ||
+                (verb.Length > 0 && verb.All(c => char.IsAsciiLetterLower(c) || c == '-') && verb.Count(char.IsAsciiLetterLower) < 16);
+            throw new UsageException($"Unbekannter Befehl: {(isTypo ? verb : "***")}");
         }
         var rest = positional.Skip(1).ToList();
         var expected = verb switch
@@ -247,9 +249,6 @@ internal static class CommandLine
         }
         return new CliRequest(verb, rest, options, json, dryRun);
     }
-
-    /// <summary>Zeichen in Namen von Schaltern.</summary>
-    private static bool IsNameChar(char c) => char.IsAsciiLetterOrDigit(c) || c is '-' or '_';
 
     /// <summary>localhost bzw. eine Loopback-Adresse (127.0.0.0/8, ::1).</summary>
     private static bool IsLoopbackUrl(string url) =>

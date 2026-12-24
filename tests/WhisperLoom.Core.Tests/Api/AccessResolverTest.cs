@@ -155,6 +155,31 @@ public class AccessResolverTest
         Assert.Equal(Keys.K3, ResolveLlm(sttCustom, "custom", "https://b.example/v1", Keys.K3, "qwen3:8b").ApiKey);
     }
 
+    /// <summary>Anderer Host, Port oder anderes Schema, auch unlesbar oder nur ähnlich: Der Key der Erkennung bleibt bei seinem Server.</summary>
+    [Theory]
+    [InlineData("https://b.example:8000/v1")]
+    [InlineData("https://a.example:9000/v1")]
+    [InlineData("http://a.example:8000/v1")]
+    [InlineData("kein url")]
+    [InlineData("https://a.example.fremd.example/v1")]
+    public void DerKeyEinesEigenenServersGehtNieAnDenAnderen(string url)
+    {
+        var a = ResolveStt("custom", "https://a.example:8000/v1", SttKey, "whisper-1", 0);
+        var llm = ResolveLlm(a, "custom", url, "", "qwen3:8b");
+        Assert.Equal((url, ""), (llm.BaseUrl, llm.ApiKey));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("https://a.example/stt/v1/")]
+    [InlineData("https://A.example/llm/v1")]
+    [InlineData("https://a.example:443/llm/v1")]
+    public void DerselbeEigeneServerErbtDenKeyAuchUnterAnderemPfad(string url)
+    {
+        var a = ResolveStt("custom", "https://a.example/stt/v1", SttKey, "whisper-1", 0);
+        Assert.Equal(SttKey, ResolveLlm(a, "custom", url, "", "m").ApiKey);
+    }
+
     [Fact]
     public void OllamaCloudNutztDenKatalogUndDenEigenenKey()
     {

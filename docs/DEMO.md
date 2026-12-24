@@ -100,8 +100,9 @@ Tray → **Stage view** (or `WhisperLoom show`):
 ## 5. Privacy
 
 Audio stays in memory and is never written to disk. The history keeps text only (raw, result, stage, provider,
-time; on/off and size in **Privacy**). Logs (`~/.config/whisperloom/logs/`) contain metadata only: duration,
-status, stage, error class. Provider and model labels that contain spaces are left out on purpose (logged as
+time; on/off and size in **Privacy**). Logs (`~/.config/whisperloom/logs/`) contain metadata only, for example duration,
+provider, status, stage, the program the text goes into (Windows), error class or code; if a local engine does not start, its
+program name and the error or exit code. Never dictated text. Values that contain spaces are left out on purpose (logged as
 `(verworfen)`): the log never takes free text.
 
 ## Troubleshooting

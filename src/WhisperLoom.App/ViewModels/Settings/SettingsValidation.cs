@@ -18,7 +18,7 @@ public static class SettingsValidation
         {
             return null;
         }
-        if (!(Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" && u.Host.Length > 0))
+        if (!(AbsoluteUri.TryCreate(url, out var u) && u.Scheme is "http" or "https" && u.Host.Length > 0))
         {
             return Loc.Instance["Validation_Url"];
         }
@@ -27,9 +27,14 @@ public static class SettingsValidation
             : null;
     }
 
-    /// <summary>Proxy-Adresse: leer oder http(s)-Adresse mit Host.</summary>
+    /// <summary>
+    /// Proxy-Adresse: leer oder http(s)-Adresse mit Host. Der Text richtet sich nach dem häufigsten Fehler: ein <c>@</c> im Passwort oder
+    /// hinter dem Host, oder <c>%40</c> an der Stelle des trennenden <c>@</c>.
+    /// </summary>
     public static string? ProxyUrl(string url) =>
-        ProxyAddress.IsValid(url) ? null : Loc.Instance[url.Contains('@', StringComparison.Ordinal) ? "Validation_UrlAt" : "Validation_Url"];
+        ProxyAddress.IsValid(url) ? null
+        : Loc.Instance[url.Contains('@', StringComparison.Ordinal) ? "Validation_AtInPassword"
+            : url.Contains("%40", StringComparison.Ordinal) ? "Validation_EncodedAt" : "Validation_Url"];
 
     /// <summary>Ganze Zahl in einem Bereich; <paramref name="zeroAllowed"/> = 0 steht für „Standard“.</summary>
     public static string? Integer(string text, int min, int max, bool zeroAllowed, out int value)

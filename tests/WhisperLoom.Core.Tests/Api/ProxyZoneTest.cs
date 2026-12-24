@@ -41,6 +41,8 @@ public class ProxyZoneTest
     [InlineData("http://[fe80::1%2510.0.0.5]:3128")]
     [InlineData("http://[fe80::1%10.0.0.5]:3128")]
     [InlineData("http://[fe80::1%25a.10.0.0.5]:3128")]
+    [InlineData("http://[fe80::1/64%25proxy.firma.example]:3128")]
+    [InlineData("http://nutzer:geheim@[2001:db8::1/64%25proxy.firma.example]:3128")]
     [InlineData("http://[fe80::1%25%70roxy]:3128")]
     [InlineData("http://[fe80::1%]:3128")]
     [InlineData("socks5://[fe80::1%25proxy.firma.example]:1080")]

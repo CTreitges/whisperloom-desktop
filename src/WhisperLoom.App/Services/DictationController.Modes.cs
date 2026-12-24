@@ -46,7 +46,7 @@ public sealed partial class DictationController
             throw new ArgumentException("Eigener Modus nicht vorhanden", nameof(key));
         }
         refine.CustomActive = id;
-        _saveSettings(Settings);
+        SaveMode();
         OnPropertyChanged(nameof(Stage));
         // Nur Metadaten: dass ein eigener Modus gilt, nicht welcher (Name und Anweisung sind Nutzertext).
         _log.Event("stage.set", ("stage", "custom"));

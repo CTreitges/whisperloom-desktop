@@ -39,7 +39,7 @@ als Hintergrund-App. **[English version below](#english).**
   eine Datei mit Rechten 600) – nie in `settings.json`, nie im Export, nie im Log. In der Oberfläche sind sie immer
   maskiert.
 - **Audio kommt nie auf die Platte.** Diktattext nur im Verlauf, wenn der eingeschaltet ist.
-- Logs enthalten nur Metadaten (Dauer, Anbieter, Status, Fehlerklasse).
+- Logs enthalten nur Metadaten (zum Beispiel Dauer, Anbieter, Status, Programm, in das eingefügt wird, Fehlerklasse oder -code) – nie Diktattext.
 
 ### Installation
 Alle Pakete liegen in den [GitHub-Releases](https://github.com/CTreitges/whisperloom-desktop/releases):
@@ -196,7 +196,7 @@ MIT, siehe [`LICENSE`](LICENSE). Komponenten von Dritten: [`THIRD_PARTY.md`](THI
 - API keys live only in the OS keyring (Windows Credential Manager, Linux Secret Service or a mode-600 file) – never in
   `settings.json`, exports or logs, and always masked in the UI.
 - **Audio never touches the disk.** Dictated text is stored only in the history, if enabled.
-- Logs contain metadata only (duration, provider, status, error class).
+- Logs only contain metadata (for example duration, provider, status, the program the text goes into, error class or code) – never dictated text.
 
 ### Install
 All packages are on [GitHub Releases](https://github.com/CTreitges/whisperloom-desktop/releases):

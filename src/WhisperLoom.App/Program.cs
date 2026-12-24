@@ -199,14 +199,17 @@ internal static class Program
         }
     }
 
+    /// <summary>Key-Ablage des Nutzers wie in der App: Nach dem Verlust aller Einstellungen gilt ein Key erst wieder, wenn er neu kommt.</summary>
+    private static Core.Contracts.ISecretStore UserKeys(AppOptions options) => new LockedSecretStore(
+        SecretStoreFactory.CreateAsync(options.DataDir, options.SecretPrefix, CancellationToken.None).GetAwaiter().GetResult(), new KeyLock(options.DataDir));
+
     /// <summary><c>key set|delete &lt;name&gt;</c> über <see cref="KeyCommand"/>; gesperrte Keys der Richtlinie werden abgelehnt.</summary>
     private static int RunKeyCommand(CliRequest request)
     {
         var (action, name) = (request.Args[0], request.Args[1]);
         try
         {
-            var store = SecretStoreFactory.CreateAsync(request.Options.DataDir, request.Options.SecretPrefix, CancellationToken.None)
-                .GetAwaiter().GetResult();
+            var store = UserKeys(request.Options);
             return KeyCommand.RunAsync(action, name, () => Console.In.ReadToEnd(), store, request.Options.DataDir, Console.Out, Console.Error,
                     CancellationToken.None)
                 .GetAwaiter().GetResult();
@@ -298,7 +301,7 @@ internal static class Program
         try
         {
             var dataDir = request.Options.DataDir;
-            var user = SecretStoreFactory.CreateAsync(dataDir, request.Options.SecretPrefix, CancellationToken.None).GetAwaiter().GetResult();
+            var user = UserKeys(request.Options);
             var company = Management.ManagementFactory.CompanyStoreAsync(dataDir, request.Options.SecretPrefix, CancellationToken.None)
                 .GetAwaiter().GetResult();
             Services.DesktopSettings desktop;
@@ -336,8 +339,7 @@ internal static class Program
         int code;
         try
         {
-            var store = SecretStoreFactory.CreateAsync(request.Options.DataDir, request.Options.SecretPrefix, CancellationToken.None)
-                .GetAwaiter().GetResult();
+            var store = UserKeys(request.Options);
             code = new SyncCommands(request.Options.DataDir, store, Console.Out, Console.Error)
                 .RunAsync(request.Verb!, request.Args[0], request.DryRun, CancellationToken.None).GetAwaiter().GetResult();
         }

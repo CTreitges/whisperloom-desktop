@@ -66,8 +66,8 @@ public sealed class ImportOutputTest : IDisposable
     }
 
     [AvaloniaTheory]
-    [InlineData("de", "(Unterschied nur im verdeckten Teil: Zugangsdaten, Abfrage oder Pfad)")]
-    [InlineData("en", "(differs only in the hidden part: credentials, query or path)")]
+    [InlineData("de", "(sieht gleich aus, unterscheidet sich aber im verdeckten Teil oder in der Schreibweise)")]
+    [InlineData("en", "(looks the same, but the hidden part or the spelling differs)")]
     public async Task A_change_only_in_the_hidden_part_says_so(string language, string note)
     {
         const string file = """{"stt":{"baseUrl":"https://anna:anders@stt.example/v1"}}""";
@@ -102,6 +102,10 @@ public sealed class ImportOutputTest : IDisposable
     [InlineData("Unbekannter Befehl: ***", "anna:geheim@wl.example.test", "join")]
     [InlineData("Unbekannter Befehl: ***", "ABC123")]
     [InlineData("Unbekannter Befehl: ***", "ABCD-EFGH")]
+    [InlineData("Unbekannter Befehl: ***", "abcd-efgh-jkmn-pqrs")]
+    [InlineData("Unbekannter Befehl: ***", "abcdefghjkmnpqrs")]
+    [InlineData("Unbekannter Befehl: Toggle", "Toggle")]
+    [InlineData("Unbekannter Schalter: --Büß", "--Büß=geheim")]
     [InlineData("Unbekannter Befehl: ***", "")]
     [InlineData("Unbekannter Schalter: --code", "join", "--code geheim")]
     [InlineData("Unbekannter Schalter: --server", "--server https://anna:geheim@wl.example.test")]
