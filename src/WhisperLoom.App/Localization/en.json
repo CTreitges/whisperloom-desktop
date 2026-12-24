@@ -752,7 +752,6 @@
   "Validation_AtInPassword": "Leave empty or enter an http:// or https:// address. In the password, write @ as %40 and / as %2F; no @ after the host. Not saved.",
   "Validation_EncodedAt": "Leave empty or enter an http:// or https:// address. Between password and host, write @, not %40. Not saved.",
   "Validation_Url": "Leave empty or enter an http:// or https:// address. Not saved.",
-  "Validation_UrlAt": "Leave empty or enter an http:// or https:// address without @ after the host. Not saved.",
   "Channel_stable": "Stable",
   "Channel_beta": "Beta",
   "Channel_test": "Test",

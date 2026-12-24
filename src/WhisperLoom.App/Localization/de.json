@@ -752,7 +752,6 @@
   "Validation_AtInPassword": "Leer lassen oder eine Adresse mit http:// bzw. https://. Im Passwort @ als %40 und / als %2F schreiben, hinter dem Host kein @. Nicht gespeichert.",
   "Validation_EncodedAt": "Leer lassen oder eine Adresse mit http:// bzw. https://. Zwischen Passwort und Host steht @, nicht %40. Nicht gespeichert.",
   "Validation_Url": "Leer lassen oder eine Adresse mit http:// bzw. https://. Nicht gespeichert.",
-  "Validation_UrlAt": "Leer lassen oder eine Adresse mit http:// bzw. https:// und ohne @ hinter dem Host. Nicht gespeichert.",
   "Channel_stable": "Stabil",
   "Channel_beta": "Beta",
   "Channel_test": "Test",
