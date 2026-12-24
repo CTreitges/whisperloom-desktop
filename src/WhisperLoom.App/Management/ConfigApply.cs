@@ -54,7 +54,8 @@ public static class ConfigApply
     /// <summary>
     /// Entfernt aus <c>policy.levels</c> und der Liste <c>policy.lockSettings</c> jeden Pfad, der nur noch auf Gestrichenes
     /// zeigt: ein gestrichenes Feld, etwas darunter oder einen Abschnitt, von dem nach dem Streichen nichts übrig ist.
-    /// Verglichen wird wie in der Richtlinie ohne Groß-/Kleinschreibung (<see cref="ManagedPaths"/>).
+    /// Verglichen wird wie in der Richtlinie ohne Groß-/Kleinschreibung (<see cref="ManagedPaths"/>), in der Liste ohne
+    /// Leerraum am Rand (den kürzt <see cref="PolicySettings"/> später auch).
     /// </summary>
     private static void DropFromPolicy(SyncDocument file, IReadOnlyList<string> stripped)
     {
@@ -70,7 +71,7 @@ public static class ConfigApply
         }
         if (file.Policy?["lockSettings"] is JsonArray locks)
         {
-            foreach (var entry in locks.Where(n => n is JsonValue v && v.TryGetValue<string>(out var path) && Gone(path)).ToList())
+            foreach (var entry in locks.Where(n => n is JsonValue v && v.TryGetValue<string>(out var path) && Gone(path.Trim())).ToList())
             {
                 locks.Remove(entry);
             }
