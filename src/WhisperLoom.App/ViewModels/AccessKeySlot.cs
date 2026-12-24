@@ -102,6 +102,11 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
         if (IsSaved(target) || (atOnce && waiting is null))
         {
             var kept = await Own.GetAsync(name, CancellationToken.None);
+            if (home is not null && !saved!().Matches(home) && !IsSaved(target) && IsOutdated)
+            {
+                _held.Remove(target.Choice);
+                return (waiting, KeyDeletion.Done); // inzwischen kam von außen ein anderes Ziel samt Key: Dem galt der Klick nicht
+            }
             if (waiting is not null && kept is not null && kept != waiting && _held.Remove(target.Choice, out var dropped))
             {
                 _droppedNew = (target.Choice, dropped);
@@ -333,10 +338,30 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
         return (held.Key is null ? !(held.NewOnly && home == true) : home != false) ? held : null;
     }
 
-    private async Task<string?> ReadAsync(AccessTarget target) =>
-        HeldFor(target) is { } held ? held.Key
-        : IsStored(target.Choice) && (IsSaved(target) || !IsOutdated) ? await store.GetAsync(name, CancellationToken.None)
-        : null;
+    /// <summary>
+    /// Was die Ablage liefert, gilt nur, wenn sich währenddessen nichts geändert hat: Kam von außen ein anderes Ziel, gehört der Key
+    /// dorthin; ein Key, der inzwischen hier wartet, und eine vorgemerkte Löschung gehen vor. Dann noch einmal entscheiden.
+    /// </summary>
+    private async Task<string?> ReadAsync(AccessTarget target)
+    {
+        while (true)
+        {
+            if (HeldFor(target) is { } held)
+            {
+                return held.Key;
+            }
+            if (!IsStored(target.Choice) || (!IsSaved(target) && IsOutdated))
+            {
+                return null;
+            }
+            var home = saved?.Invoke();
+            var key = await store.GetAsync(name, CancellationToken.None);
+            if (HeldFor(target) is null && (home is null || saved!().Matches(home)))
+            {
+                return key;
+            }
+        }
+    }
 
     private async Task<bool> PutAsync(string value, AccessTarget target)
     {

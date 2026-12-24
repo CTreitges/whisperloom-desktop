@@ -33,7 +33,17 @@ public sealed record HistoryRow(HistoryEntry Entry, bool FirstOfDay, string DayL
         }
     }
 
-    public string StageLabel => Loc.Instance["Stage_" + HistoryVersions.MainKey(Entry)];
+    /// <summary>Stufe der damaligen Fassung; „Glätten · ohne KI“, wenn die KI dabei ausgefallen oder übersprungen ist.</summary>
+    public string StageLabel
+    {
+        get
+        {
+            var key = HistoryVersions.MainKey(Entry);
+            var stage = Loc.Instance["Stage_" + key];
+            return Entry.Refinement.Mode != RefineMode.Off && HistoryVersions.Find(Entry, key) is { Model: null }
+                ? Loc.Instance.Format("Stage_ResultBadgeRaw", stage) : stage;
+        }
+    }
 
     /// <summary>Metazeile der Liste (UX-3): Stufe · Uhrzeit · Dauer · Anbieter.</summary>
     public string MetaLine => StageLabel + " · " + Meta;

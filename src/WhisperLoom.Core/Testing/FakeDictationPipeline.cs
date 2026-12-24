@@ -41,6 +41,9 @@ public sealed class FakeDictationPipeline : IDictationPipeline
     /// <summary>Fehler für alle folgenden Aufträge, bis wieder <see cref="FakeFailure.None"/> gesetzt wird.</summary>
     public FakeFailure Failure { get; set; }
 
+    /// <summary>Die Verbesserung gibt den Rohtext unverändert zurück.</summary>
+    public bool Unchanged { get; set; }
+
     /// <summary>Künstliche Verarbeitungszeit (für Lade-Anzeigen und Abbruch-Tests).</summary>
     public TimeSpan Delay { get; set; } = TimeSpan.Zero;
 
@@ -90,6 +93,10 @@ public sealed class FakeDictationPipeline : IDictationPipeline
         if (Failure == FakeFailure.Refine)
         {
             return new RefinedText(refinement, raw, Skipped: "Fake-Verbesserung gescheitert");
+        }
+        if (Unchanged)
+        {
+            return new RefinedText(refinement, raw, Model: ModelLabel, Unchanged: true);
         }
         return new RefinedText(refinement, $"[{refinement.Mode.Key()}] {raw}", Model: ModelLabel);
     }

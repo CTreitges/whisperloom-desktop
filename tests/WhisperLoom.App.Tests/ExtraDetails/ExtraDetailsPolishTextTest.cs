@@ -16,8 +16,8 @@ namespace WhisperLoom.App.Tests.ExtraDetails;
 public sealed class ExtraDetailsPolishTextTest
 {
     [AvaloniaTheory]
-    [InlineData("de", "Korrigiert Zeichensetzung und Tippfehler, behält deine Worte")]
-    [InlineData("en", "Fixes punctuation and typos, keeps your words")]
+    [InlineData("de", "Setzt Satzzeichen und Groß-/Kleinschreibung, behält deine Worte")]
+    [InlineData("en", "Sets punctuation and capitalisation, keeps your words")]
     public async Task Einrichtung_Glaetten_ohne_Verweis_nach_unten(string language, string expected)
     {
         Loc.Instance.SetLanguage(language);

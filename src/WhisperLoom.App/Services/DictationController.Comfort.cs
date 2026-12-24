@@ -85,15 +85,18 @@ public sealed partial class DictationController
 
     /// <summary>Das gemerkte Audio des gescheiterten Diktats erneut senden (Erkennung + Verbesserung + Ausgabe + Verlauf).</summary>
     /// <returns>"done", "error", "busy" oder "nothing".</returns>
-    public async Task<string> RetryAsync()
+    public async Task<string> RetryAsync() => (await RetryDictationAsync()).Code;
+
+    /// <summary>Wie <see cref="RetryAsync"/>, mit Fehler und Ergebnis genau dieses Diktats.</summary>
+    public async Task<StopOutcome> RetryDictationAsync()
     {
         if (_retryAudio is not { } audio)
         {
-            return "nothing";
+            return new StopOutcome("nothing");
         }
         if (State != DictationState.Idle)
         {
-            return "busy";
+            return new StopOutcome("busy");
         }
         _retryAudio = null;
         LastErrorKey = null;
@@ -101,7 +104,7 @@ public sealed partial class DictationController
         var job = StartJob(audio);
         await job.Done;
         _log.Event("dictation.retry", ("status", job.ErrorClass is null ? "ok" : "error"));
-        return job.ErrorClass is null ? "done" : "error";
+        return new StopOutcome(job.ErrorClass is null ? "done" : "error", job.ErrorKey, job.Refined);
     }
 
     /// <summary>
