@@ -53,8 +53,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   the settings window is open, the window reloads. Imported own modes, slots, app profiles and own providers are no
   longer lost with the next change, and a new policy applies at once.
 - **Company sync after a write error** (#98): if saving the company's settings fails, the next sync fetches them again
-  instead of treating them as received; the sync keeps running after an error instead of stopping until the restart,
-  and the Company page shows the error.
+  instead of treating them as received. On a connected device the sync keeps running after an error instead of stopping
+  until the restart, and the Company page shows the error.
 - **Key names** (#91): the tour and the “Process” button show shortcuts in the language of the interface (German “Strg”
   and “Umschalt”).
 - **Help, tour and Linux guide** (#99) match the new menus and modes; the tour explains switching on “Prompt” before
