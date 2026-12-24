@@ -83,14 +83,17 @@ internal static class DesktopSection
             Loc.Instance.Format("Sync_DesktopType", name.Length == 0 ? DesktopSettings.SectionName : $"{DesktopSettings.SectionName}.{name}"))];
     }
 
-    /// <summary>Lehnt die Vorschau ab, wenn <paramref name="file"/> einen falschen Typ in <c>desktop</c> mitbringt.</summary>
+    /// <summary>
+    /// Lehnt die Vorschau ab, wenn <paramref name="file"/> einen falschen Typ in <c>desktop</c> mitbringt. Ohne Änderungsliste, wie der Core
+    /// bei einem falschen Typ: Sie zeigte sonst den Wert.
+    /// </summary>
     public static ImportPreview Check(ImportPreview preview, SyncDocument file) => Errors(file) is { Count: > 0 } errors
-        ? preview with { Settings = null, Errors = [.. preview.Errors, .. errors], DroppedKeys = [], DictationTargets = [] }
+        ? preview with { Settings = null, Changes = [], Errors = [.. preview.Errors, .. errors], DroppedKeys = [], DictationTargets = [] }
         : preview;
 
     /// <summary>Wie <see cref="Check(ImportPreview, SyncDocument)"/> für das Provisioning.</summary>
     public static ProvisioningPlan Check(ProvisioningPlan plan, SyncDocument file) => Errors(file) is { Count: > 0 } errors
-        ? plan with { Settings = null, Errors = [.. plan.Errors, .. errors], DroppedKeys = [] }
+        ? plan with { Settings = null, Changes = [], Errors = [.. plan.Errors, .. errors], DroppedKeys = [] }
         : plan;
 
     /// <summary>Feldname; null = unlesbar (halbes Zeichenpaar).</summary>

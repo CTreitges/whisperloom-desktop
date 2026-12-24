@@ -32,6 +32,8 @@ public sealed class DesktopTypeImportTest : IDisposable
     {
         { "{\"stageFontSize\":\"geheim\"}", "desktop.stageFontSize" },
         { "{\"stageFontSize\":null}", "desktop.stageFontSize" },
+        { "{\"stageFontSize\":1e999}", "desktop.stageFontSize" },
+        { "{\"stageFontSize\":\"NaN\"}", "desktop.stageFontSize" },
         { "{\"tourSeenVersion\":99999999999}", "desktop.tourSeenVersion" },
         { "{\"hotkeysEnabled\":\"true\"}", "desktop.hotkeysEnabled" },
         { "{\"proxyMode\":null}", "desktop.proxyMode" },
@@ -74,11 +76,11 @@ public sealed class DesktopTypeImportTest : IDisposable
         var before = File.ReadAllBytes(Path.Combine(_dir, "settings.json"));
         foreach (var (verb, dryRun) in new[] { ("import", true), ("import", false), ("provision", false) })
         {
-            var (code, _, errors) = await Run(verb, FileWith(section), dryRun);
+            var (code, output, errors) = await Run(verb, FileWith(section), dryRun);
 
             Assert.Equal(1, code);
             Assert.Contains(Loc.Instance.Format("Sync_DesktopType", path), errors, StringComparison.Ordinal);
-            Assert.DoesNotContain("geheim", errors, StringComparison.Ordinal);
+            Assert.DoesNotContain("geheim", output + errors, StringComparison.Ordinal);
             Assert.Equal(before, File.ReadAllBytes(Path.Combine(_dir, "settings.json")));
             Assert.False(File.Exists(Path.Combine(_dir, "policy.json")));
         }
@@ -139,6 +141,7 @@ public sealed class DesktopTypeImportTest : IDisposable
 
             Assert.Contains(expected, sync.Status, StringComparison.Ordinal);
             Assert.DoesNotContain("geheim", sync.Status, StringComparison.Ordinal);
+            Assert.Empty(sync.Changes);
             Assert.False(sync.ApplyCommand.CanExecute(null));
             Assert.Equal(Proxy, SettingsStore.Desktop(f.Controller.Settings).ProxyUrl);
         }
