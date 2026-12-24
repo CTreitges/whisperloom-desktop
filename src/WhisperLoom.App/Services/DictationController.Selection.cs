@@ -117,7 +117,7 @@ public sealed partial class DictationController
             {
                 await AddSelectionHistoryAsync(selection, text, language, refined);
             }
-            _log.Event("selection", ("status", LastErrorClass is null ? "ok" : "error"), ("stage", LogStage(stage)), ("model", refined.Model),
+            _log.Event("selection", ("status", LastErrorClass is null ? "ok" : "error"), ("stage", LogStage(stage)), ("model", AppLog.ModelName(refined.Model)),
                 ("selectionChars", selection.Length), ("processingMs", watch.ElapsedMilliseconds), ("output", _output.Kind));
             return LastErrorClass is null ? "done" : "error";
         }

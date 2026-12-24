@@ -42,6 +42,22 @@ public sealed class AppLog
         }
     }
 
+    /// <summary>
+    /// Modellname fürs Log. Manche lokalen Server melden den Pfad der Modelldatei, darin steht oft der Benutzername: Dann bleibt nur
+    /// der Teil nach dem letzten Trennzeichen. „Hersteller/Modell“ ist kein Pfad und bleibt ganz.
+    /// </summary>
+    internal static string? ModelName(string? model)
+    {
+        if (model is null)
+        {
+            return null;
+        }
+        var parts = model.Split('/', '\\');
+        var vendorAndModel = parts.Length == 2 && parts[0].Length > 0 && parts[0][0] is not ('.' or '~') && !parts[0].EndsWith(':')
+            && !model.Contains('\\') && !model.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase);
+        return parts.Length == 1 || vendorAndModel ? model : parts.LastOrDefault(p => p.Length > 0) ?? "";
+    }
+
     internal static string Format(object? value)
     {
         var text = value switch

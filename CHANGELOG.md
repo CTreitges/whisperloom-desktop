@@ -51,6 +51,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Privacy note names the program in the log**: help, settings and README now say that the log contains the name of the program
   the text goes into (Windows). It was already logged before; the text did not mention it. No window title and no path.
   The list is now marked as examples: the log also contains e.g. the mode, the model and character counts.
+- **Log no longer contains the path of a model file**: some local text servers report the path of the model file as its name, which
+  often includes the user name. The log now only contains the file name.
 - **Log names the reason when a local engine does not start**: `sidecar.failed` with the program name and the error
   code of the system or the exit code of the program (`-` if unknown, e.g. after a timeout), also when WhisperLoom then
   continues with the CPU variant. No path and no user name.

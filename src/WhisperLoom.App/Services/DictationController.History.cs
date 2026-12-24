@@ -94,7 +94,7 @@ public sealed partial class DictationController
         }
         var updated = HistoryVersions.With(current, new HistoryVersion(stage, refined.Text, _now(), refined.Model, refined.Skipped));
         await SaveEntryAsync(updated);
-        _log.Event("reprocess", ("status", "ok"), ("stage", stage), ("model", refined.Model), ("refineErrorClass", refined.SkippedClass),
+        _log.Event("reprocess", ("status", "ok"), ("stage", stage), ("model", AppLog.ModelName(refined.Model)), ("refineErrorClass", refined.SkippedClass),
             ("refineUnchanged", refined.Unchanged),
             ("background", true));
         return new ReprocessOutcome("saved", updated);
