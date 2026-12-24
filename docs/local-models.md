@@ -70,7 +70,7 @@ Text → Bei lokaler Erkennung „Ollama“ wählen. Adresse unter „Erweitert�
 ### Eigene Anbieter
 
 Ein eigener Anbieter (`providers.custom`) hat Name, Protokoll (OpenAI-kompatibel: Erkennung und Text; Ollama und
-Anthropic: Text; ElevenLabs: Erkennung), Adresse, optional Modell-IDs (leer = „Modellliste aktualisieren“) und „Ohne
+Anthropic: Text; ElevenLabs: Erkennung), Adresse, optional Modell-IDs (leer = Liste vom Server) und „Ohne
 Key erlaubt“. Sein **Key gehört zum Eintrag** und geht nur an dessen Adresse; ein Zugang mit diesem Anbieter nutzt nie
 den Key eines Cloud-Anbieters. Ein Import, der die Adresse auf einen anderen Host ändert, löscht den gespeicherten Key
 (Warnung in der Vorschau).

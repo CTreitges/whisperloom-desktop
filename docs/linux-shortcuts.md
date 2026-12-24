@@ -34,7 +34,7 @@ Weitere Befehle für eigene Kürzel:
 | `settings` / `help` | Einstellungen bzw. Hilfe öffnen |
 | `status --json` | Zustand ausgeben (für Skripte) |
 | `process-selection` | markierten Text verarbeiten: Modus-Wähler als kleines Fenster, Ergebnis in die Zwischenablage |
-| `process-selection --stage beautify` | markierten Text sofort mit diesem Modus verarbeiten (`polish`, `beautify`, `summarize`, `prompt`, `instruct`) |
+| `process-selection --stage beautify` | markierten Text sofort mit diesem Modus verarbeiten (`polish`, `beautify`, `summarize`, `prompt`); bei `instruct` erst die Anweisung sprechen, dann `toggle` |
 
 „Halten zum Sprechen“ geht über Kürzel der Desktop-Umgebung nicht, weil sie nur beim Drücken auslösen. Nimm
 `toggle`: einmal drücken = Aufnahme, nochmal drücken = fertig.
