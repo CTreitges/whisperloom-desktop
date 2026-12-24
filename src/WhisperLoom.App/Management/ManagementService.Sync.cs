@@ -23,7 +23,7 @@ public sealed partial class ManagementService
         {
             var device = await api.DeviceAsync(m.ServerUrl, token, ct).ConfigureAwait(false);
             PollAfterSec = device.PollAfterSec;
-            if (device.RotateToken)
+            if (device.RotateToken && device.State != "blocked") // erst die Sperre: Scheiterte das Erneuern, käme sie nicht an
             {
                 token = await RotateAsync(m.ServerUrl, token, ct).ConfigureAwait(false);
             }
