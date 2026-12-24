@@ -244,7 +244,8 @@ Gespeichert wird die Richtlinie getrennt in `<Datenordner>/policy.json` (Felder 
 `historyEnabled`, `updatesEnabled`, `allowedProviders`; W2: `defaults` = Blatt-Pfad → Firmenwert); `status --json`
 zeigt sie unter `policy`. W2-ENR: Daneben `<Datenordner>/policy-fixed.json` (Blatt-Pfad → Wert der festen Pfade zum
 Zeitpunkt von Provisioning bzw. Abgleich); Start und Neuladen setzen diese Werte wieder ein, solange der Pfad Fest ist
-(lokal geänderte `settings.json`). `management-cache.json` hält ETag, Proxy-Adresse und die letzte Server-Konfiguration
+(lokal geänderte `settings.json`). Fehlt die Datei oder ist sie nicht lesbar, behält die laufende App beim Neuladen ihren bisherigen
+Stand; beim Start gilt dann `settings.json`, bis ein Abgleich oder `provision` die Datei neu schreibt. `management-cache.json` hält ETag, Proxy-Adresse und die letzte Server-Konfiguration
 ohne `secrets`. Pfade der Sperre vergleichen ohne Rücksicht auf Groß-/Kleinschreibung (W2-C0: vorher umging
 `desktop.ProxyMode` die Sperre `desktop.proxyMode`).
 

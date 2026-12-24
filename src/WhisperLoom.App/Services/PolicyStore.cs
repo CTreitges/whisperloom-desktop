@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisperLoom.Core.Contracts.Settings;
@@ -18,6 +19,9 @@ public sealed class PolicyStore(string dataDir)
 
     /// <summary>Werte der festen Pfade: Blatt-Pfad → Wert.</summary>
     public string FixedPath { get; } = Path.Combine(dataDir, "policy-fixed.json");
+
+    /// <summary>So lange wartet <see cref="WaitForFixedAsync"/> höchstens.</summary>
+    private static readonly TimeSpan FixedWait = TimeSpan.FromSeconds(1);
 
     /// <exception cref="JsonException">Datei ist kein gültiges JSON.</exception>
     /// <exception cref="UnauthorizedAccessException">Kein Zugriff auf Datei oder Datenordner.</exception>
@@ -92,6 +96,34 @@ public sealed class PolicyStore(string dataDir)
             }
         }
         return changed == 0 ? (settings, 0, retired) : (SettingsMerge.FromJson(tree), changed, retired);
+    }
+
+    /// <summary>
+    /// Sperrt ein anderes Programm <c>policy-fixed.json</c> gerade (Virenscanner, Sicherung), liest ein Hintergrund-Thread kurz
+    /// weiter, bis sie frei ist oder die Zeit um ist. Sonst kehrt der Aufruf sofort zurück: Eine kaputte oder fehlende Datei heilt
+    /// nicht durch Warten. Ob die Werte gelten, sagt danach <see cref="EnforceFixed"/>.
+    /// </summary>
+    public Task WaitForFixedAsync() => IsFixedBlocked() ? Task.Run(async () =>
+    {
+        var start = Stopwatch.GetTimestamp();
+        do
+        {
+            await Task.Delay(50).ConfigureAwait(false);
+        }
+        while (IsFixedBlocked() && Stopwatch.GetElapsedTime(start) < FixedWait);
+    }) : Task.CompletedTask;
+
+    private bool IsFixedBlocked()
+    {
+        try
+        {
+            DataFile.ReadOrNull(FixedPath);
+            return false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     /// <summary>
