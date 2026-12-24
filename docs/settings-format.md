@@ -33,7 +33,8 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
   den Pfad, z. B. `history.size: eine von 10, 25, 50, 100, 250, 500`.
 - **„Übernehmen“ schreibt nur, was die Vorschau gezeigt hat.** Ergibt der Import inzwischen etwas anderes (Modus aktiviert,
   Key gespeichert, Einstellung oder Richtlinie geändert), erscheint zuerst die neue Vorschau; geschrieben wird erst beim
-  nächsten Klick, frühestens nach einer Sekunde. Eine gehaltene Eingabetaste zählt nur einmal.
+  nächsten Klick, frühestens nach einer Sekunde. Eine gehaltene Eingabetaste zählt nur einmal. Lädt die App ihre
+  Einstellungen von außen neu (Befehl, Firmen-Abgleich mit neuer Richtlinie), verfällt die Vorschau.
 - **Text aus der Datei** (Namen, Feldnamen, Anweisungen) erzeugt in Vorschau und Warnungen keine eigene Zeile: Umbrüche und
   verborgene Zeichen fallen weg, Leerraum am Stück wird ein Leerzeichen, jede Meldung der App beginnt mit „•“. Namen von Modi und Profilen sind dort auf 64 Zeichen
   gekürzt, die erste Zeile einer Anweisung auf 200. In der Liste der Änderungen steht ein langer Name ganz, wenn er sich erst

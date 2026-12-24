@@ -47,18 +47,19 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Switching the provider** (setup and settings, all four accesses): address and API key now belong to the provider they
   were entered for. Before, switching from an own server to OpenAI kept the hidden server address, so dictations and the
   new key went to the old server, and a key entered during setup was sent to another provider if the server was dropped
-  or setup was skipped. Switching back brings both back while the window is open and nothing changes from outside. An own
-  address you enter for a fixed provider (company proxy) still works; the pages now show where an access goes, also when
-  it uses the address of another access. Deleting a key beside an unsaved address removes the saved one at once in the
+  or setup was skipped. Switching back brings both back until the window closes or reloads. An own address you enter for
+  a fixed provider (company proxy) still works; the pages now show where an access goes, also when it uses the address of
+  another access. Deleting a key beside an unsaved address removes the saved one at once in the
   settings window (a newly entered key that still waits goes first); setup says that it only goes when you finish. Saved
   settings are not rewritten. Text improvement on a second own server (other host or port) without a key no longer gets
   the key of the recognition server: enter it there if both servers share one.
 - **Import preview**: “Apply changes” writes only what the preview has shown; if the result differs by then (mode activated,
-  key stored, setting or policy changed), the new preview appears first, and holding Enter does not apply it. Names from
+  key stored, setting or policy changed), the new preview appears first, and holding Enter does not apply it. If the
+  app reloads its settings from outside, the preview expires and the file has to be chosen again. Names from
   the file can no longer add lines to the preview and are shortened there; they are stored unchanged. Differences in spaces
   only are visible in the list of changes.
 - **Company server over `http://`**: `WhisperLoom join` and `WhisperLoom provision` now print the same warning as the setup
-  wizard; both still go through. The example logon script no longer stops at `warn` lines in Windows PowerShell 5.1.
+  wizard when the address is on a private network; both still go through. The example logon script no longer stops at `warn` lines in Windows PowerShell 5.1.
 - **Settings window** (W3-PERF): Tab right after ↑/↓ in the sidebar no longer leaves nothing focused (focus returns to
   the sidebar); pre-built pages are no longer exposed to screen readers (UIA/AT-SPI) and never inherit the window's
   data for a moment; the Providers page reads its keys once instead of on every visit.
@@ -69,7 +70,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   longer lost with the next change, and a new policy applies at once.
 - **Setup after an import by command**: when `provision`, `import`, `join` or a company sync changes settings or locks
   while setup is open, setup rebuilds itself. “Finish” and “Continue later” no longer write locked values or an old list;
-  what you already entered stays unless it is locked, and a hint says that something was dropped. A key saved for a server
+  what you already entered stays unless it is locked or no longer fits, and a hint says so. A key saved for a server
   that is dropped no longer reaches another provider, a key that came with the new settings does not go to an address you
   typed, and a key locked by IT is neither replaced nor used for another provider or address (also in the settings window).
 - **Company sync after a write error** (#98): if saving the company's settings fails, the next sync fetches them again
