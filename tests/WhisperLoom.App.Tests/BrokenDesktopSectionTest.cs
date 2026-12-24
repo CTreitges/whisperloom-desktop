@@ -198,12 +198,23 @@ public sealed class BrokenDesktopSectionTest : IDisposable
         Assert.Equal(before, File.ReadAllBytes(Assert.Single(Directory.GetFiles(_dir, "settings.broken-*.json"))));
         Assert.Equal(folder, !File.Exists(CopyFile));
         await Stop(host);
+    }
 
-        // Noch nichts gespeichert: Der nächste Start legt keine zweite gleiche Kopie an.
-        var again = await Start();
-        Assert.Equal("Settings_Recovered", again.StartNotice);
-        Assert.Single(Directory.GetFiles(_dir, "settings.broken-*.json"));
-        await Stop(again);
+    /// <summary>Solange die App nichts speichert, liest jeder Start dieselbe kaputte Datei: Es bleibt bei einer Kopie, auch neben einer früheren.</summary>
+    [Fact]
+    public void Mehrere_Starts_ohne_Speichern_legen_nur_eine_Kopie_an()
+    {
+        File.WriteAllText(CopyFile, "frühere Kopie");
+        var before = Write("""{"desktop":{"stageFontSize":"x"}}""");
+
+        for (var minute = 1; minute <= 3; minute++)
+        {
+            var loaded = SettingsRecovery.Load(new SettingsStore(_dir), new AppLog(_dir), new DateTime(2026, 12, 24, 10, minute, 0));
+            Assert.Equal("Settings_Recovered", loaded.Notice);
+        }
+
+        Assert.Equal(before, File.ReadAllBytes(Assert.Single(Directory.GetFiles(_dir, "settings.broken-*.json"))));
+        Assert.Equal("frühere Kopie", File.ReadAllText(CopyFile));
     }
 
     /// <summary>Feste Werte der Firma, die selbst unlesbar sind, kommen nicht bei jedem Start zurück und werden nicht neu festgehalten.</summary>
