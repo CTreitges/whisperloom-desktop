@@ -26,9 +26,11 @@ public sealed partial class AppHost
         ISecretStore secrets,
         Func<Func<WhisperLoomSettings>, IDictationPipeline> pipeline,
         IAudioRecorder recorder,
-        IOutputSink output)
+        IOutputSink output,
+        KeyLock? keys = null)
     {
         Options = options;
+        Keys = keys ?? new KeyLock(options.DataDir);
         Secrets = secrets;
         Output = output;
         Store = new SettingsStore(options.DataDir);
@@ -41,7 +43,7 @@ public sealed partial class AppHost
         policy.Enforce(settings);
         History = new FileHistoryStore(Path.Combine(options.DataDir, "history"), () => Controller!.Settings.History);
         // Beim Aufbau der Pipeline gibt es den Controller noch nicht: Dann gilt der eben geladene Stand mit den festen Werten.
-        var dictation = pipeline(() => Controller?.Settings ?? settings);
+        var dictation = pipeline(() => WithEngine(Controller?.Settings ?? settings));
         Controller = new DictationController(recorder, dictation, output, History, Log, settings, Store.Save)
         {
             Policy = policy,
@@ -254,10 +256,13 @@ public sealed partial class AppHost
     /// <param name="onUiThread">Führt Änderungen der Firmen-Anbindung auf dem UI-Thread aus (Controller, Fenster).</param>
     internal static async Task<AppHost> CreateAsync(AppOptions options, Func<Func<Task>, Task> onUiThread, CancellationToken ct)
     {
-        var userSecrets = await SecretStoreFactory.CreateAsync(options.DataDir, options.SecretPrefix, ct).ConfigureAwait(false);
+        AppHost? host = null;
+        var keys = new KeyLock(options.DataDir);
+        ISecretStore userSecrets = new LockedSecretStore(
+            await SecretStoreFactory.CreateAsync(options.DataDir, options.SecretPrefix, ct).ConfigureAwait(false), keys,
+            () => host is not null && CompanySecretStore.IsManaged(host.Controller.Settings.Management));
         var companySecrets = await ManagementFactory.CompanyStoreAsync(options.DataDir, options.SecretPrefix, ct).ConfigureAwait(false);
         ManagementService? management = null;
-        AppHost? host = null;
         var ownTargets = new OwnKeyTargets(options.DataDir);
         // Firmen-Zugänge (W2-ENR): Geräte-Token für den Proxy bzw. verteilte Keys statt eigener Keys, wo die Firma das Ziel festlegt.
         ISecretStore secrets = new CompanySecretStore(userSecrets, companySecrets,
@@ -281,7 +286,7 @@ public sealed partial class AppHost
         {
             local = new LocalParts(options, settings, SettingsStore.Desktop(settings()));
             return pipeline = new AppPipeline(settings, secrets, cache, local.Stt, local.Text);
-        }, recorder, output);
+        }, recorder, output, keys);
         ownTargets.TryUpgrade(host.Controller.Settings, host.Log); // bevor Fenster oder Abgleich die Proxy-Adresse ändern können
         host.Clipboard = clipboard;
         host.Local = local;

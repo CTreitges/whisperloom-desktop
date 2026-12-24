@@ -162,6 +162,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Tour**: the picture of the first step shows the tray icon and its menu instead of the Windows taskbar, so it fits Linux too.
 
 ### Security
+- **Saved keys after unreadable settings**: if settings.json is damaged outside the `desktop` section, the defaults apply and the app
+  no longer knows which server a saved key was entered for. It now locks all saved keys, also after saving and restarting, until
+  you enter each one again; until then no dictation leaves the device. Before, the key went to the default provider after the next
+  save and restart. A section that appears twice now counts as damaged too.
 - **Command channel on Linux**: the app uses `XDG_RUNTIME_DIR` for its socket only if the folder is private (own folder, rights
   700, no symlink). It never changes the rights of that folder; otherwise it uses its own fallback folder.
 - **Command channel on Windows** (security audit F5, #90): the app creates its named pipe only if the name does not exist

@@ -91,14 +91,16 @@ public sealed class SettingsStore
     /// </summary>
     /// <exception cref="JsonException">Datei ist kein gültiges JSON, oder ein Feld steht doppelt bzw. ein Text ist unvollständig.</exception>
     /// <exception cref="UnauthorizedAccessException">Kein Zugriff auf Datei oder Datenordner.</exception>
-    public WhisperLoomSettings Load() => Complete(DataFile.ReadOrNull(FilePath));
+    public WhisperLoomSettings Load() => Complete(DataFile.ReadOrNull(FilePath),
+        new Secrets.KeyLock(Path.GetDirectoryName(FilePath)!).Holds(Core.Contracts.SecretNames.Stt));
 
     /// <summary>Einstellungen aus dem Dateiinhalt samt Umstellungen; null = keine Datei.</summary>
-    internal static WhisperLoomSettings Complete(string? json)
+    /// <param name="locked">Nach dem Verlust aller Einstellungen hat der Nutzer das Ziel der Erkennung noch nicht bestätigt: Sie bleibt ungewählt.</param>
+    internal static WhisperLoomSettings Complete(string? json, bool locked = false)
     {
         try
         {
-            return Migrate(json is null ? new WhisperLoomSettings() : Read(json));
+            return Migrate(json is null ? new WhisperLoomSettings() : Read(json), locked);
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException)
         {
@@ -107,9 +109,9 @@ public sealed class SettingsStore
         }
     }
 
-    private static WhisperLoomSettings Migrate(WhisperLoomSettings settings)
+    private static WhisperLoomSettings Migrate(WhisperLoomSettings settings, bool locked)
     {
-        settings.Engine ??= "online";
+        settings.Engine ??= locked ? null : "online";
         // W2-SEL: „Markierung umschreiben“ geht in „Markierung verarbeiten“ auf (desktop.hotkeyRewrite → selection.hotkeyCombo).
         Features.Selection.SelectionMigration.Apply(settings, combo => Platform.Windows.Input.Hotkey.Parse(combo) is not null);
         return settings;

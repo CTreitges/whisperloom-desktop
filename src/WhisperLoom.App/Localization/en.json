@@ -586,7 +586,7 @@
   "Settings_HistoryClearError": "Saved, but the history could not be deleted",
   "Settings_NoCopy": "Settings could not be read and use the default. A copy could not be created: save settings.json now, the next change replaces it.",
   "Settings_Recovered": "Some settings could not be read and use the default. A copy of the old file is in the data folder (settings.broken…).",
-  "Settings_Reset": "The settings could not be read, the defaults apply everywhere. A copy of the old file is in the data folder (settings.broken…).",
+  "Settings_Reset": "The settings could not be read, the defaults apply everywhere. Saved keys are not used until you enter them again. A copy of the old file is in the data folder (settings.broken…).",
   "Settings_HistoryEnabled": "Keep history (text only; turning it off deletes it)",
   "Settings_HistorySize": "Number of entries",
   "Settings_Hotkeys": "Hotkeys",

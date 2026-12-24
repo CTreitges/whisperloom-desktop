@@ -586,7 +586,7 @@
   "Settings_HistoryClearError": "Gespeichert, aber der Verlauf ließ sich nicht löschen",
   "Settings_NoCopy": "Einstellungen waren nicht lesbar, dort gilt der Standard. Eine Kopie ließ sich nicht anlegen: settings.json jetzt sichern, die nächste Änderung ersetzt sie.",
   "Settings_Recovered": "Ein Teil der Einstellungen war nicht lesbar, dort gilt der Standard. Die alte Datei liegt als Kopie im Datenordner (settings.broken…).",
-  "Settings_Reset": "Die Einstellungen waren nicht lesbar, überall gilt der Standard. Die alte Datei liegt als Kopie im Datenordner (settings.broken…).",
+  "Settings_Reset": "Die Einstellungen waren nicht lesbar, überall gilt der Standard. Gespeicherte Keys nutzt die App erst, wenn du sie neu eingibst. Die alte Datei liegt als Kopie im Datenordner (settings.broken…).",
   "Settings_HistoryEnabled": "Verlauf speichern (nur Text; Ausschalten löscht ihn)",
   "Settings_HistorySize": "Anzahl Einträge",
   "Settings_Hotkeys": "Tastenkürzel",

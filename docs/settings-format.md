@@ -39,6 +39,12 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
   Uhrzeit im Namen, und zeigt einen Hinweis. Die Kopie enthält alles aus der alten Datei, auch Zugangsdaten in
   `desktop.proxyUrl`; die App löscht sie nicht. `import`, `provision`, `export` und `join` brechen bei einem doppelten Feld in
   `desktop` oder einem unvollständigen Zeichen mit einer Meldung ab und lassen die Datei, wie sie ist.
+- **Gelten nach einer unlesbaren Datei überall die Standardwerte** (auch bei einem doppelten Abschnitt), sperrt die App alle
+  gespeicherten Keys samt Geräte-Token: Für welches Ziel sie eingegeben wurden, weiß sie dann nicht mehr. Jeder Key gilt erst wieder,
+  wenn er neu kommt (Key-Feld, `key set`, `provision` mit `secrets`); bis dahin zeigt die App „kein Key“, und ohne gewählte Erkennung
+  verlässt kein Diktat das Gerät. Die Sperre steht in `key-lock.json` im Datenordner, nur mit Namen, und gilt über Neustarts hinweg. Wer
+  `settings.json` aus der Kopie repariert zurücklegt und die Ziele geprüft hat, löscht `key-lock.json` bei beendeter App: Dann gelten die
+  alten Keys wieder. Einen von IT festgelegten Key bringt nur ein neues `provision` zurück.
 - **„Übernehmen“ schreibt nur, was die Vorschau gezeigt hat.** Ergibt der Import inzwischen etwas anderes (Modus aktiviert,
   Key gespeichert, Einstellung oder Richtlinie geändert), erscheint zuerst die neue Vorschau; geschrieben wird erst beim
   nächsten Klick, frühestens nach einer Sekunde. Eine gehaltene Eingabetaste zählt nur einmal. Lädt die App ihre
