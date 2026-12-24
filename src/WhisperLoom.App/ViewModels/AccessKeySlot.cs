@@ -203,8 +203,9 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
     }
 
     /// <summary>Nach dem Speichern: den wartenden Key der jetzt gespeicherten Auswahl ablegen, den der alten nur noch merken.</summary>
+    /// <param name="deletions">false = vorgemerkte Löschungen bleiben vorgemerkt (Assistent: Sie gelten erst mit „Fertig“).</param>
     /// <returns>true = die Anzeige „gesetzt“ kann sich geändert haben.</returns>
-    public async Task<bool> StoreHeldAsync()
+    public async Task<bool> StoreHeldAsync(bool deletions = true)
     {
         var changed = _switched;
         _switched = false;
@@ -219,7 +220,8 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
             return true;
         }
         // Eine Vormerkung gilt auch, wenn die IT die gezeigte Adresse nicht zuließ: Gemeint war der Key des noch gespeicherten Ziels.
-        if (HeldFor(target) is { } held && (IsSaved(target) || (held is { Key: null, NewOnly: false, Home: { } home } && saved!().Matches(home))))
+        if (HeldFor(target) is { } held && (deletions || held.Key is not null)
+            && (IsSaved(target) || (held is { Key: null, NewOnly: false, Home: { } home } && saved!().Matches(home))))
         {
             if (held.Key is { } key)
             {

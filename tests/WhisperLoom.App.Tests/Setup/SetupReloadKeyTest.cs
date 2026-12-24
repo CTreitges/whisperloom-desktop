@@ -362,9 +362,12 @@ public sealed class SetupReloadKeyTest
     public async Task A_key_still_being_saved_during_the_rebuild_is_taken_back_too()
     {
         var gate = new TaskCompletionSource();
-        using var rig = new SetupReloadRig(store: s => new GatedStore(s) { BeforeSet = () => gate.Task });
+        GatedStore? store = null;
+        using var rig = new SetupReloadRig(store: s => store = new GatedStore(s));
         Choose(rig, "groq");
+        store!.BeforeGet = () => gate.Task;
         var saving = SaveKeyAsync(rig.Vm, TypedKey);
+        Assert.False(saving.IsCompleted);
 
         await rig.ProvisionAsync(OnlyOpenAi);
         gate.SetResult();
@@ -372,7 +375,47 @@ public sealed class SetupReloadKeyTest
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(rig.Secrets.Values.ContainsKey(SecretNames.Stt)); // schon jetzt, nicht erst mit „Fertig“
+        Assert.False(rig.Vm.Settings.SttKey.Slot.IsHeld);
+        Assert.True(rig.Vm.InputDropped);
+        Assert.NotEqual(Loc.Instance["Key_Held"], rig.Vm.Settings.SttKey.Status);
         Assert.Equal((OpenAi, ""), await DictationAsync(await rig.FinishAsync(), rig.Secrets));
+    }
+
+    /// <summary>„Key speichern“ liest noch die Ablage (Secret Service), da kommt ein reload, der mit dem Server nichts zu tun hat.</summary>
+    [AvaloniaTheory]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)] // „Fertig“, bevor die Ablage antwortet
+    public async Task A_key_still_being_saved_during_an_unrelated_rebuild_arrives_with_its_server(int reloads, bool finishFirst)
+    {
+        var gate = new TaskCompletionSource();
+        GatedStore? store = null;
+        using var rig = new SetupReloadRig(store: s => store = new GatedStore(s));
+        Choose(rig, "groq");
+        store!.BeforeGet = () => gate.Task;
+        var saving = SaveKeyAsync(rig.Vm, TypedKey);
+        Assert.False(saving.IsCompleted);
+
+        for (var i = 0; i < reloads; i++)
+        {
+            await rig.ProvisionAsync(Unrelated);
+        }
+        var finishing = finishFirst ? rig.FinishAsync() : null;
+        gate.SetResult();
+        await saving;
+        if (finishing is null)
+        {
+            for (var i = 0; i < 20 && !rig.Vm.Settings.SttKey.Slot.IsHeld; i++)
+            {
+                Dispatcher.UIThread.RunJobs();
+                await Task.Yield();
+            }
+            Assert.True(rig.Vm.Settings.SttKey.Slot.IsHeld);
+            Assert.False(rig.Vm.InputDropped);
+        }
+
+        var saved = await (finishing ?? rig.FinishAsync());
+        Assert.Equal((ProviderCatalog.Find("groq")!.BaseUrl, TypedKey), await DictationAsync(saved, rig.Secrets));
     }
 
     [AvaloniaFact]
@@ -413,22 +456,22 @@ public sealed class SetupReloadKeyTest
         Assert.Equal((OpenAi, ""), await DictationAsync(rig.Settings, rig.Secrets));
     }
 
-    /// <summary>Key-Ablage, die auf Wunsch erst später schreibt oder nicht erreichbar ist.</summary>
+    /// <summary>Key-Ablage, die auf Wunsch erst später antwortet oder nicht erreichbar ist.</summary>
     private sealed class GatedStore(MemorySecretStore inner) : ISecretStore
     {
-        public Func<Task> BeforeSet { get; init; } = () => Task.CompletedTask;
+        public Func<Task> BeforeGet { get; set; } = () => Task.CompletedTask;
 
         public bool Broken { get; set; }
 
         public string Kind => inner.Kind;
 
-        public Task<string?> GetAsync(string name, CancellationToken ct) => Reachable().GetAsync(name, ct);
-
-        public async Task SetAsync(string name, string value, CancellationToken ct)
+        public async Task<string?> GetAsync(string name, CancellationToken ct)
         {
-            await BeforeSet();
-            await Reachable().SetAsync(name, value, ct);
+            await BeforeGet();
+            return await Reachable().GetAsync(name, ct);
         }
+
+        public Task SetAsync(string name, string value, CancellationToken ct) => Reachable().SetAsync(name, value, ct);
 
         public Task DeleteAsync(string name, CancellationToken ct) => Reachable().DeleteAsync(name, ct);
 

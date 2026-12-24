@@ -280,7 +280,8 @@ public sealed partial class SettingsViewModel
     }
 
     /// <summary>Nach dem Speichern: wartende Keys ablegen und die Key-Felder auffrischen. false = Ablage nicht erreichbar.</summary>
-    private async Task<bool> StoreHeldKeysAsync()
+    /// <param name="deletions">Auch vorgemerkte Löschungen ausführen (<see cref="AccessKeySlot.StoreHeldAsync"/>).</param>
+    private async Task<bool> StoreHeldKeysAsync(bool deletions)
     {
         var stored = true;
         foreach (var field in AccessKeyFields)
@@ -288,9 +289,9 @@ public sealed partial class SettingsViewModel
             try
             {
                 var deleting = field.Slot.IsDeletePending;
-                if (await field.Slot.StoreHeldAsync())
+                if (await field.Slot.StoreHeldAsync(deletions))
                 {
-                    await (deleting ? field.EndDeleteAsync() : field.LoadAsync());
+                    await (deleting && !field.Slot.IsDeletePending ? field.EndDeleteAsync() : field.LoadAsync());
                 }
             }
             catch (Exception e) when (KeyFieldViewModel.IsStoreError(e))

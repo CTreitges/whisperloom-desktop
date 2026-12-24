@@ -247,7 +247,8 @@ public sealed partial class SettingsViewModel
         {
             Loc.Instance.SetLanguage(uiLanguage);
         }
-        if (!await StoreHeldKeysAsync())
+        // Zurücksetzen im Assistenten speichert nur diese Zeile: Ein dort gelöschter Key geht wie zugesagt erst mit „Fertig“.
+        if (!await StoreHeldKeysAsync(deletions: reset is null or { InWindow: true }))
         {
             status = "Key_StoreError";
         }

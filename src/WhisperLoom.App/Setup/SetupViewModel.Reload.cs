@@ -123,7 +123,7 @@ public sealed partial class SetupViewModel
         Attach(fresh);
         Hotkey.Clear();
         _uiLanguageBefore = SettingsStore.Desktop(fresh.Current).UiLanguage;
-        _ = LoadKeysAsync(old, fresh);
+        _keysMoving = Task.WhenAll(_keysMoving, LoadKeysAsync(old, fresh));
         Steps = BuildSteps();
         if (addressChanged)
         {

@@ -17,11 +17,11 @@ public sealed partial class SettingsViewModel
     /// <summary>„Auf Firmenvorgabe zurücksetzen“ (Quelle: <see cref="Design.IManagedSource.Reset"/>) und sofort speichern.</summary>
     public async Task ResetToDefaultAsync(string path, Design.IManagedSource source)
     {
+        var reset = new ResetKeys(_secrets, AutoSave); // jetzt lesen: Ein Neuladen des Fensters schaltet AutoSave der alten Kopie ab
         await Pending;
-        var reset = new ResetKeys(_secrets);
         try
         {
-            await ApplyAsync(() => ResetAddresses(_controller.Settings, source.Reset(_controller.Settings, path), source), reset);
+            await ApplyAsync(() => ResetAddresses(_controller.Settings, source.Reset(_controller.Settings, path), source, reset.InWindow), reset);
         }
         catch (Exception e)
         {
@@ -40,7 +40,7 @@ public sealed partial class SettingsViewModel
     /// Adresse bleibt stehen (wie in <see cref="SwitchProvider"/>). Im Assistenten geht das Modell mit, denn dort ist es nur beim
     /// eigenen Server zu sehen.
     /// </summary>
-    private WhisperLoomSettings ResetAddresses(WhisperLoomSettings before, WhisperLoomSettings after, Design.IManagedSource source)
+    private WhisperLoomSettings ResetAddresses(WhisperLoomSettings before, WhisperLoomSettings after, Design.IManagedSource source, bool inWindow)
     {
         foreach (var section in SecretNames.All.Select(ConfigApply.Section))
         {
@@ -54,7 +54,7 @@ public sealed partial class SettingsViewModel
                 set(providerId, "");
                 after = source.Reset(after, section + ".baseUrl");
             }
-            if (!AutoSave && section == "stt" && !LivePolicy.IsLocked("stt.model"))
+            if (!inWindow && section == "stt" && !LivePolicy.IsLocked("stt.model"))
             {
                 after.Stt.Model = "";
                 after = source.Reset(after, "stt.model");
@@ -90,7 +90,7 @@ public sealed partial class SettingsViewModel
         }
         catch (Exception e) when (KeyFieldViewModel.IsStoreError(e))
         {
-            key = "Key_StoreError";
+            key = reset.IsUnrestored ? "Key_ResetLost" : "Key_StoreError";
         }
         return key is null || text == Loc.Instance[key] ? text : text + Environment.NewLine + Loc.Instance[key];
     }
@@ -108,8 +108,15 @@ public sealed partial class SettingsViewModel
     /// Keys, die beim Zurücksetzen die Ablage verlassen, auch die eigener Anbieter (dafür gibt es keinen <see cref="AccessKeySlot"/>).
     /// Die Werte stehen nur in diesem Objekt und nur, bis das Speichern entschieden ist.
     /// </summary>
-    private sealed class ResetKeys(ISecretStore store)
+    /// <param name="store">Key-Ablage der Arbeitskopie.</param>
+    /// <param name="inWindow">Einstellungsfenster (true) oder Assistent.</param>
+    private sealed class ResetKeys(ISecretStore store, bool inWindow)
     {
+        public bool InWindow { get; } = inWindow;
+
+        /// <summary>Ein Key ließ sich nicht zurücklegen, weil die Ablage nicht antwortete. Ob er fehlt, weiß dann nur sie.</summary>
+        public bool IsUnrestored { get; private set; }
+
         /// <summary>Was wirklich gespeichert ist, nie ein Key der Firma (<see cref="CompanySecretStore"/>).</summary>
         private readonly ISecretStore _own = (store as CompanySecretStore)?.UserStore ?? store;
         private readonly Dictionary<string, string> _taken = new(StringComparer.Ordinal);
@@ -165,7 +172,7 @@ public sealed partial class SettingsViewModel
                 }
                 catch (Exception e) when (KeyFieldViewModel.IsStoreError(e))
                 {
-                    // Ablage weg: Die Meldung sagt, dass der Key fehlt. Die übrigen kommen trotzdem zurück.
+                    IsUnrestored = true; // Die Meldung sagt, dass der Key fehlt. Die übrigen kommen trotzdem zurück.
                 }
             }
         }

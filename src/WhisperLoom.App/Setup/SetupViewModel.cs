@@ -287,6 +287,10 @@ public sealed partial class SetupViewModel : ObservableObject
             Status = ServerError; // eigener Server ohne gültige Adresse: nichts speichern
             return;
         }
+        if (!await KeysMovedAsync())
+        {
+            return;
+        }
         DropHiddenAddress();
         if (NeedsPromptEnabled(Settings))
         {

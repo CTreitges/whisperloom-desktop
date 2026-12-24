@@ -167,6 +167,10 @@ public sealed partial class SetupViewModel : IDisposable
             Status = ServerError; // das Speichern lehnte ab und ersetzte den Hinweis am Feld durch einen allgemeinen
             return;
         }
+        if (!await KeysMovedAsync())
+        {
+            return;
+        }
         DropHiddenAddress();
         var settings = Settings; // wie in Finish
         await settings.Save();

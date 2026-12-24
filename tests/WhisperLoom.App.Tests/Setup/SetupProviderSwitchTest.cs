@@ -240,6 +240,42 @@ public sealed class SetupProviderSwitchTest
         Assert.Empty(s.Secrets.Values);
     }
 
+    /// <summary>Zugesagt ist: Der Key geht erst mit „Fertig“. Das Zurücksetzen einer anderen Zeile speichert vorher.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Resetting_another_row_does_not_carry_out_a_pending_deletion(bool skip)
+    {
+        var policy = new PolicySettings
+        {
+            Defaults = new Dictionary<string, System.Text.Json.JsonElement>
+            {
+                ["language"] = System.Text.Json.JsonSerializer.SerializeToElement("fr"),
+            },
+        };
+        using var s = Fixture(Saved(ProviderCatalog.CustomId, Server), policy);
+        s.Secrets.Values[SecretNames.Stt] = ServerKey;
+        await s.Settings.LoadKeysAsync();
+        s.Vm.ServerUrl = "https://neu.example.test/v1";
+        await s.Settings.SttKey.DeleteCommand.ExecuteAsync(null);
+
+        await s.Vm.Managed.ResetToDefaultAsync("language");
+
+        Assert.Equal(("fr", ""), (s.F.Controller.Settings.Language, s.Vm.Status)); // nicht „Key … gelöscht“
+        Assert.Equal((Server, ServerKey), await Target(s));
+        Assert.True(s.Settings.SttKey.Slot.IsDeletePending);
+        if (skip)
+        {
+            s.Vm.Skip();
+            Assert.Equal((Server, ServerKey), await Target(s));
+            return;
+        }
+        ToEnd(s);
+        await s.Vm.FinishCommand.ExecuteAsync(null);
+        Assert.Equal(("https://neu.example.test/v1", ""), await Target(s));
+        Assert.Empty(s.Secrets.Values);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

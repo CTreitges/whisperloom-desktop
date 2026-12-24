@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.Management;
 using WhisperLoom.App.Services;
@@ -29,10 +30,12 @@ public sealed class ResetKeepsKeyTest
         public Dictionary<string, string> Values { get; } = [];
         public Func<string, Task>? OnDelete { get; set; }
         public bool FailSet { get; set; }
+        public bool FailGet { get; set; }
         public List<string> Deleted { get; } = [];
         public string Kind => "Test";
 
-        public Task<string?> GetAsync(string name, CancellationToken ct) => Task.FromResult(Values.GetValueOrDefault(name));
+        public Task<string?> GetAsync(string name, CancellationToken ct) =>
+            FailGet ? throw new IOException("Test: Ablage weg") : Task.FromResult(Values.GetValueOrDefault(name));
 
         public Task SetAsync(string name, string value, CancellationToken ct)
         {
@@ -215,6 +218,55 @@ public sealed class ResetKeepsKeyTest
 
         Assert.Empty(r.Store.Values);
         Assert.Equal(Lines("Settings_ResetFailed", "Key_ResetLost"), r.Notice);
+    }
+
+    /// <summary>Die Ablage fällt nach dem ersten Löschen ganz aus: Auch dann sagt die Meldung, dass der Key fehlt.</summary>
+    [AvaloniaFact]
+    public async Task If_the_store_stays_away_after_a_removal_the_message_says_the_key_is_gone()
+    {
+        var policy = new PolicySettings { Defaults = Defaults(("stt.baseUrl", "https://firma.example.test/v1")) };
+        using var r = new Rig(OwnServer(), policy);
+        r.Store.Values[SecretNames.Stt] = ServerKey;
+        r.Store.Values[SecretNames.Llm] = OtherKey;
+        var calls = 0;
+        r.Store.OnDelete = _ =>
+        {
+            if (++calls == 1)
+            {
+                return Task.CompletedTask;
+            }
+            r.Store.FailGet = r.Store.FailSet = true;
+            throw new IOException("Test: Ablage weg");
+        };
+
+        await r.ResetAsync("stt.baseUrl");
+
+        Assert.Equal(Server, r.Controller.Settings.Stt.BaseUrl);
+        Assert.Single(r.Store.Values); // einer von beiden ist verloren
+        Assert.Equal(Lines("Key_StoreError", "Key_ResetLost"), r.Notice);
+    }
+
+    /// <summary>Kommt während des Zurücksetzens ein <c>reload</c>, ist das Fenster noch immer das Fenster: Das Modell bleibt.</summary>
+    [AvaloniaFact]
+    public async Task A_reload_during_the_reset_does_not_clear_the_model_in_the_settings_window()
+    {
+        var settings = OwnServer();
+        settings.Stt.Model = "Systran/faster-whisper-small";
+        using var r = new Rig(settings, OpenAiDefault);
+        r.Store.Values[SecretNames.Stt] = ServerKey;
+        r.Store.OnDelete = async _ =>
+        {
+            r.Store.OnDelete = null;
+            var next = OwnServer();
+            (next.Stt.Model, next.History.Size) = ("Systran/faster-whisper-small", 250);
+            await r.Controller.ReloadSettingsAsync(next);
+            Dispatcher.UIThread.RunJobs(); // das Fenster baut sich jetzt neu auf
+        };
+
+        await r.ResetAsync("stt.providerId");
+
+        var stt = r.Controller.Settings.Stt;
+        Assert.Equal(("openai", "", "Systran/faster-whisper-small", 250), (stt.ProviderId, stt.BaseUrl, stt.Model, r.Controller.Settings.History.Size));
     }
 
     [AvaloniaFact]

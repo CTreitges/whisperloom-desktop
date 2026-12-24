@@ -131,11 +131,49 @@ public sealed partial class SetupViewModel
         return done;
     }
 
+    /// <summary>Neuaufbau, der noch auf die Key-Ablage wartet; „Fertig“ und „Später fortsetzen“ warten darauf.</summary>
+    private Task _keysMoving = Task.CompletedTask;
+
+    /// <returns>false = der Assistent ist inzwischen zu; nichts mehr speichern.</returns>
+    private async Task<bool> KeysMovedAsync()
+    {
+        while (!_keysMoving.IsCompleted)
+        {
+            await Task.WhenAny(_keysMoving); // währenddessen kann der nächste Neuaufbau kommen
+        }
+        return !_disposed;
+    }
+
     /// <summary>Key-Felder der neuen Arbeitskopie füllen, nachdem der Key eines weggefallenen Servers aus der Ablage ist.</summary>
     private async Task LoadKeysAsync(SettingsViewModel old, SettingsViewModel fresh)
     {
+        var saving = old.SttKey.SaveKeyCommand.ExecutionTask is { IsCompleted: false };
         await TakeBackKeyAsync(old, KeyTargets(fresh)); // Ablage nicht erreichbar: LoadKeysAsync meldet es, der Abschluss holt es nach
+        if (saving && !_disposed)
+        {
+            TakeLateKey(old.SttKey);
+            await Settings.LoadKeysAsync(); // nach einem weiteren Neuaufbau nicht mehr „fresh“
+        }
         await fresh.LoadKeysAsync();
+    }
+
+    /// <summary>
+    /// Beim Neuaufbau las „Key speichern“ noch die Ablage (Secret Service), der Key wartete also noch nicht und kam nicht mit. Jetzt
+    /// nachholen, außer in der neuen Kopie liegt schon ein neuerer.
+    /// </summary>
+    private void TakeLateKey(KeyFieldViewModel from)
+    {
+        var to = Settings.SttKey;
+        if (!from.Slot.IsHeld || to.Slot.IsHeld || to.SaveKeyCommand.ExecutionTask is not null)
+        {
+            return;
+        }
+        to.Slot.TakeHeld(from.Slot);
+        if (!to.Slot.IsHeld)
+        {
+            InputDropped = true; // anderer Server oder jetzt gesperrt
+            to.Status = ""; // „Key übernommen“ stimmt nicht mehr
+        }
     }
 
     /// <summary>Ziele des Keys der Erkennung mit dem Server, den die Arbeitskopie zeigt.</summary>
