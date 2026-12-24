@@ -263,7 +263,7 @@ internal static class Program
         {
             preferences = UpdatePreferences.From(Services.SettingsStore.Desktop(new Services.SettingsStore(request.Options.DataDir).Load()));
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is JsonException or NotSupportedException or IOException or UnauthorizedAccessException)
         {
             // Stabil bleibt.
         }
