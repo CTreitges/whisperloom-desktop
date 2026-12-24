@@ -86,11 +86,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Command line output**: names and field names from a foreign file can no longer write control characters to the
   terminal, not even through characters such as “←” that some console code pages turn into a control byte (shown as “?”).
   Redirected output stays UTF-8, and `--json` is unchanged.
-- **Malformed answers of the company server**: the app rejects an answer with duplicate fields, wrong types (except in
-  fields it drops anyway) or missing required parts as a whole before it writes anything, and the next sync continues
-  normally. Before, such an answer
-  could stop the sync until the restart or leave a half-written state; status 200 without a readable body counted as
-  “unchanged”.
+- **Malformed answers of the company server**: the app rejects an answer with duplicate fields, wrong types or missing
+  required parts as a whole before it writes anything, and the next sync continues normally. Exceptions are fields it
+  drops, including permitted `desktop` fields and whole sections of the wrong type. Before, such an answer could stop the
+  sync until the restart or leave a half-written state; status 200 without a readable body counted as “unchanged”.
 - **Company sync** (security audit F3): the app now takes only the settings the company server offers in its catalog
   (plus company-defined providers) from a sync. Everything else in the server's answer is dropped and the value on the
   device stays: the path of a local vocabulary file, own Whisper files, local servers, own modes and which one is
