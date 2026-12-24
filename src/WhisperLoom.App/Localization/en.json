@@ -1225,5 +1225,7 @@
   "Folge_SyncSaveFailedKeysDropped": "Not imported: the settings file could not be written. The settings are unchanged, but these keys were already deleted: {0}. Check that the data folder is writable and import the file again. Then enter the keys again under \"Connections\" if you trust the target.",
   "Fix_SyncFieldCase": "The file contains a field name in a second spelling (only upper/lower case differs, e.g. \"CustomModes\" next to \"customModes\"). Such a file can bypass protection rules; nothing was imported. Choose a file created with \"Export\".",
   "Fix_SyncFieldDot": "The file contains a field name with a dot (e.g. \"output.pressEnter\" as a field of its own). Such a name can hide lines of the preview; nothing was imported. Choose a file created with \"Export\".",
+  "Fix_SyncEmptyEntry": "The file contains a list with an empty entry (null), e.g. in own modes or providers. Nothing was imported. Remove the entry or choose a file created with \"Export\".",
+  "Fix_SyncBrokenText": "The file contains a text with an incomplete character (e.g. half an emoji). Nothing was imported. Choose a file created with \"Export\".",
   "Folge_SyncModeActiveEnded": "This import ends the custom mode “{0}”; no custom mode is active."
 }

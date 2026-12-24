@@ -49,6 +49,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   app reloads its settings from outside, the preview expires and the file has to be chosen again. Names from
   the file can no longer add lines to the preview and are shortened there; they are stored unchanged. Differences in spaces
   only are visible in the list of changes.
+- **Broken import files**: an empty list entry (`null`) in own modes, providers or other lists and half a character pair
+  (`"\ud800"`), also in a field name, no longer crash the preview, `import` or `provision`; a message says what is wrong
+  and nothing is imported.
 - **Company server over `http://`**: `WhisperLoom join` and `WhisperLoom provision` now print the same warning as the setup
   wizard when the address is on a private network; both still go through. The example logon script no longer stops at `warn` lines in Windows PowerShell 5.1.
 - **Settings window** (W3-PERF): Tab right after ↑/↓ in the sidebar no longer leaves nothing focused (focus returns to
