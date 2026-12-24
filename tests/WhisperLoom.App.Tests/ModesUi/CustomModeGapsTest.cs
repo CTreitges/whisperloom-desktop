@@ -213,6 +213,11 @@ public sealed class CustomModeGapsTest : IDisposable
 
         Assert.Equal(("", false), (page.Active!.Value, page.Modes.Any(m => m.IsActive)));
         Assert.EndsWith("gilt wieder „Modus 1“.", page.ActiveLockedText, StringComparison.Ordinal);
+        var raised = new List<string?>();
+        page.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        Loc.Instance.SetLanguage("en");
+        Assert.Contains(nameof(page.ActiveLockedText), raised);
+        Loc.Instance.SetLanguage("de");
 
         page.Dispose();
         Assert.Equal((false, true, ""), await ChooseAsync(f, "m2"));

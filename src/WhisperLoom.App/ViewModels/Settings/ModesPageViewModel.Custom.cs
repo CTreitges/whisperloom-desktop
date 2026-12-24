@@ -57,6 +57,12 @@ public sealed partial class ModesPageViewModel
         }
     }
 
+    protected override void OnLanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnLanguageChanged(sender, e);
+        OnPropertyChanged(nameof(ActiveLockedText));
+    }
+
     private bool _rebuilding;
 
     [ObservableProperty]
