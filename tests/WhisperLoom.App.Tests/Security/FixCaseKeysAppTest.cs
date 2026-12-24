@@ -174,7 +174,7 @@ public sealed class FixCaseKeysAppTest : IDisposable
     [Fact]
     public void Company_config_with_a_decoy_is_rejected_by_the_same_boundary()
     {
-        // Firmen-Abgleich: ConfigApply.Plan liest die Server-Antwort über SyncDocument.Parse (ManagementService.Sync bleibt unverändert).
+        // Firmen-Abgleich: ConfigApply.Plan liest die Server-Antwort über SyncDocument.Parse.
         var config = System.Text.Json.Nodes.JsonNode.Parse("""
             {"settings":{"schemaVersion":1,"output":{"pressEnter":true,"PressEnter":false}},"policy":{}}
             """)!.AsObject();

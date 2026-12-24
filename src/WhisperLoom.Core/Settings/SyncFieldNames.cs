@@ -76,12 +76,16 @@ public static class SyncFieldNames
     }
 
     /// <summary>
-    /// Trifft <see cref="HasCaseVariant"/> einen Pfad der Richtlinie? Nur für die Meldung: Abgelehnt wird die Datei so oder so, aber
-    /// „Feldname in zweiter Schreibweise“ führte hier in die Irre.
+    /// Trifft <see cref="HasCaseVariant"/> nur Pfade in <c>policy.levels</c>? Nur für die Meldung: Abgelehnt wird die Datei so oder so,
+    /// aber „Feldname in zweiter Schreibweise“ führte hier in die Irre. Steckt anderswo noch ein Köder, geht dessen Meldung vor.
     /// </summary>
-    public static bool HasPolicyPathVariant(JsonObject root) =>
-        root[SyncDocument.PolicySection] is JsonObject policy && policy[PolicyLevels.LevelsField] is JsonObject levels
-        && levels.Any(l => Folded.Contains(l.Key) && !Exact.Contains(l.Key));
+    /// <param name="root">Datei, für die <see cref="HasCaseVariant"/> schon gilt.</param>
+    public static bool OnlyPolicyPaths(JsonObject root)
+    {
+        var rest = root.DeepClone().AsObject();
+        return rest[SyncDocument.PolicySection] is JsonObject policy && policy[PolicyLevels.LevelsField] is JsonObject
+            && policy.Remove(PolicyLevels.LevelsField) && !HasCaseVariant(rest);
+    }
 
     /// <summary>
     /// Trägt ein Name (auf jeder Ebene, außer unter <c>policy</c>, <c>secrets</c>, <c>android</c>) einen Punkt? Die Vorschau

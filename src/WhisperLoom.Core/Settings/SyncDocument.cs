@@ -107,7 +107,7 @@ public sealed record SyncDocument(
         // FIX-CASE-KEYS: vor Migration, Regeln und Merge, damit Regel, Binder und App dieselben Felder sehen.
         if (checkFieldNames && SyncFieldNames.HasCaseVariant(root))
         {
-            if (SyncFieldNames.HasPolicyPathVariant(root))
+            if (SyncFieldNames.OnlyPolicyPaths(root))
             {
                 throw new SyncFormatException(
                     "policy.levels nennt einen Pfad in anderer Groß-/Kleinschreibung als das Feld (z. B. „Language“ statt „language“). Nichts übernommen; Pfade wie die Feldnamen schreiben.",

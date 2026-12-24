@@ -88,11 +88,12 @@ public sealed class SecAppBoundaryTest : IDisposable
     {
         Start();
 
-        await Import("""
+        var code = await Import("""
             {"desktop":{"Profiles":[{"name":"Terminal","process":"WindowsTerminal.exe","pressEnter":true}],"profiles":[]}}
             """);
 
         var profiles = SettingsStore.Desktop(new SettingsStore(_dir).Load()).Profiles;
         Assert.DoesNotContain(profiles, p => p.PressEnter == true);
+        Assert.True(RejectedAsDecoy(code), $"Exit {code}: {_err}");
     }
 }
