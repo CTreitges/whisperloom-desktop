@@ -136,29 +136,44 @@ public sealed class BrokenDesktopSectionTest : IDisposable
     }
 
     /// <summary>
-    /// Ein unlesbares Feld in einem anderen Abschnitt: Firmen-Anbindung, „Verlauf aus“ und der eigene Proxy bleiben. Ohne die
-    /// Anbindung gäbe die App einen unter Verwaltung zurückgehaltenen eigenen Key heraus.
+    /// Ist außerhalb von <c>desktop</c> etwas unlesbar, wird nichts einzeln gerettet: Der Key ginge sonst z. B. an den
+    /// Standard-Anbieter statt an den eigenen Server. Ohne gewählte Erkennung (<c>engine</c> leer) startet kein Diktat.
     /// </summary>
     [AvaloniaTheory]
     [InlineData("\"language\":\"\\ud800\"")]
-    [InlineData("\"stt\":{\"vocabulary\":\"\\ud800\",\"model\":\"whisper-1\"}")]
-    [InlineData("\"history\":{\"enabled\":false,\"size\":\"x\"}")]
+    [InlineData("\"stt\":{\"providerId\":\"\\ud800\",\"baseUrl\":\"https://mein.example\"}")]
+    [InlineData("\"engine\":5")]
+    [InlineData("\"management\":{\"serverUrl\":\"http://localhost:1\",\"state\":5}")]
     [InlineData("\"\\ud800\":1")]
-    public async Task Andere_Abschnitte_verlieren_nur_das_unlesbare_Feld(string broken)
+    public async Task Ein_anderer_kaputter_Abschnitt_setzt_alles_zurueck_und_sperrt_das_Diktat(string broken)
     {
-        var history = broken.Contains("history", StringComparison.Ordinal) ? "" : "\"history\":{\"enabled\":false},";
-        var before = Write($$$"""
-            {{{{broken}}},{{{history}}}"management":{"serverUrl":"http://localhost:1","state":"approved"},"desktop":{"proxyMode":"manual","proxyUrl":"{{{Proxy}}}"}}
-            """);
+        var before = Write($$$"""{{{{broken}}},"desktop":{"proxyMode":"manual","proxyUrl":"{{{Proxy}}}"}}""");
 
         var host = await Start();
 
         var settings = host.Controller.Settings;
-        Assert.Equal(("http://localhost:1", "approved", false), (settings.Management.ServerUrl, settings.Management.State, settings.History.Enabled));
-        Assert.Equal(ProxyMode.Manual, HttpClients.Proxy(SettingsStore.Desktop(settings)).Mode);
-        Assert.Equal("Settings_Recovered", host.StartNotice);
+        Assert.Null(settings.Engine);
+        Assert.Equal((new WhisperLoomSettings().Stt.ProviderId, "", ""), (settings.Stt.ProviderId, settings.Stt.BaseUrl, settings.Management.ServerUrl));
+        Assert.Equal(ProxyMode.System, HttpClients.Proxy(SettingsStore.Desktop(settings)).Mode);
+        Assert.Equal("Settings_Reset", host.StartNotice);
         Assert.Equal(before, File.ReadAllBytes(CopyFile));
         await Stop(host);
+    }
+
+    /// <summary>Lässt sich keine Kopie anlegen, startet die App trotzdem und sagt, dass die nächste Änderung die Datei ersetzt.</summary>
+    [Theory]
+    [InlineData("""{"desktop":{"stageFontSize":"x"}}""")]
+    [InlineData("""{"language":""")]
+    public void Ohne_Kopie_gibt_es_einen_eigenen_Hinweis(string json)
+    {
+        Write(json);
+        Directory.CreateDirectory(CopyFile);
+        Directory.CreateDirectory(Path.Combine(_dir, "settings.broken-20261224-101112.json"));
+
+        var loaded = SettingsRecovery.Load(new SettingsStore(_dir), new AppLog(_dir), new DateTime(2026, 12, 24, 10, 11, 12));
+
+        Assert.Equal((true, "Settings_NoCopy"), (loaded.Broken, loaded.Notice));
+        Assert.Contains("copy=False", LogText, StringComparison.Ordinal);
     }
 
     /// <summary>Der Name der Kopie ist belegt: Dann trägt sie Datum und Uhrzeit, und eine frühere Kopie bleibt.</summary>
@@ -183,6 +198,12 @@ public sealed class BrokenDesktopSectionTest : IDisposable
         Assert.Equal(before, File.ReadAllBytes(Assert.Single(Directory.GetFiles(_dir, "settings.broken-*.json"))));
         Assert.Equal(folder, !File.Exists(CopyFile));
         await Stop(host);
+
+        // Noch nichts gespeichert: Der nächste Start legt keine zweite gleiche Kopie an.
+        var again = await Start();
+        Assert.Equal("Settings_Recovered", again.StartNotice);
+        Assert.Single(Directory.GetFiles(_dir, "settings.broken-*.json"));
+        await Stop(again);
     }
 
     /// <summary>Feste Werte der Firma, die selbst unlesbar sind, kommen nicht bei jedem Start zurück und werden nicht neu festgehalten.</summary>
@@ -199,6 +220,7 @@ public sealed class BrokenDesktopSectionTest : IDisposable
         var used = HttpClients.Proxy(SettingsStore.Desktop(host.Controller.Settings));
         Assert.Equal((ProxyMode.Manual, Proxy), (used.Mode, used.Address));
         Assert.DoesNotContain("stageFontSize", SettingsJson.Serialize(host.Controller.Settings), StringComparison.Ordinal);
+        Assert.Contains("policy.fixed restored=-1", LogText, StringComparison.Ordinal);
         await Stop(host);
 
         var broken = SettingsJson.Deserialize($$$"""{"desktop":{"proxyMode":"manual","proxyUrl":"{{{Proxy}}}","stageFontSize":"x"}}""");

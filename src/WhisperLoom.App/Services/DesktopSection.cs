@@ -94,7 +94,7 @@ internal static class DesktopSection
         : plan;
 
     /// <summary>Feldname; null = unlesbar (halbes Zeichenpaar).</summary>
-    internal static string? NameOf(JsonProperty field)
+    private static string? NameOf(JsonProperty field)
     {
         try
         {
