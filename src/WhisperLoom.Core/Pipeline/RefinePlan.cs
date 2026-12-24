@@ -51,7 +51,7 @@ public sealed class RefinePlan
 
     public RefineRoute Route { get; }
 
-    /// <summary>Steuerzeichen in allen bisherigen Antworten, auch in verworfenen; nur die Zahl, fürs Log (Audit F7).</summary>
+    /// <summary>Steuerzeichen in allen Antworten, die durch <see cref="Clean"/> gingen; nur die Zahl, fürs Log (Audit F7).</summary>
     public int ControlChars => Volatile.Read(ref _controlChars);
 
     /// <summary>Kein Ausfall, nur zur Info: der KI-Zugang ist gescheitert, der Fallback hat verbessert.</summary>

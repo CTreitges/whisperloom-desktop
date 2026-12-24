@@ -187,9 +187,10 @@ public sealed partial class DictationController
         var watch = Stopwatch.StartNew();
         try
         {
-            // Alter Eintrag: der Rohtext geht bereinigt auf die Bühne und in den neuen Eintrag, wie nach der Erkennung (F7).
-            var raw = OutputText.Clean(entry.Raw);
-            var refined = await _pipeline.RefineAsync(raw, entry.Language, RefinementOf(WithStage(Settings.Refine, stage)), ct);
+            // Alter Eintrag: der Rohtext geht bereinigt auf die Bühne und in den neuen Eintrag (F7). Wie an der Ausgabe werden
+            // Zeilentrenner zum Leerzeichen: Ein neuer Umbruch führte beim Einfügen des Ursprungs in eine Konsole die erste Zeile aus.
+            var raw = OutputText.CleanForOutput(entry.Raw);
+            var refined = await _pipeline.RefineAsync(entry.Raw, entry.Language, RefinementOf(WithStage(Settings.Refine, stage)), ct);
             LastRaw = raw;
             LastResult = refined.Text;
             LastResultCustom = false;

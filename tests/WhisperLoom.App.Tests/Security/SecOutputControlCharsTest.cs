@@ -169,15 +169,16 @@ public sealed class SecOutputControlCharsTest
     public async Task Neu_verarbeiten_uebernimmt_den_alten_Rohtext_bereinigt()
     {
         using var f = new ControllerFixture(new WhisperLoomSettings { Refine = new RefineSettings { Stage = "off" } });
-        var old = new HistoryEntry(FileHistoryStore.NewId(f.Now), f.Now, "de", 1000, Dirty, Dirty, Refinement.Off, "Fake-STT");
+        const string raw = Dirty + "\u2028dir"; // der Zeilentrenner wird kein Umbruch: eingefügt in eine Konsole liefe sonst die erste Zeile
+        var old = new HistoryEntry(FileHistoryStore.NewId(f.Now), f.Now, "de", 1000, raw, raw, Refinement.Off, "Fake-STT");
         await f.History.AddAsync(old, CancellationToken.None);
         f.Now = f.Now.AddMinutes(1);
 
         Assert.Equal("done", await f.Controller.ReprocessAsync("polish", old.Id));
 
-        Assert.Equal("echo ab", f.Controller.LastRaw);
+        Assert.Equal("echo ab dir", f.Controller.LastRaw);
         var history = await f.History.ListAsync(CancellationToken.None);
-        Assert.Equal(["echo ab", Dirty], history.Select(e => e.Raw)); // der alte Eintrag bleibt, wie er ist
+        Assert.Equal(["echo ab dir", raw], history.Select(e => e.Raw)); // der alte Eintrag bleibt, wie er ist
     }
 
     [AvaloniaFact]

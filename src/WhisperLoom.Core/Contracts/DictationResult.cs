@@ -19,8 +19,8 @@ public sealed record TranscriptResult(string Text, string? DetectedLanguage = nu
 /// null = nicht an einem Fehler gescheitert.
 /// </param>
 /// <param name="ControlChars">
-/// Audit F7 (additiv): wie viele Steuerzeichen aus den KI-Antworten entfernt oder ersetzt wurden, auch aus verworfenen; bei
-/// einem Diktat dazu die aus der Erkennung. Nur fürs Log.
+/// Audit F7 (additiv): wie viele Steuerzeichen aus den KI-Antworten entfernt oder ersetzt wurden, bei einem Diktat dazu die
+/// aus der Erkennung. Gezählt wird nach <c>TextCleanup</c>; was dort abgelehnt wird (zu lang, abgeschnitten), fehlt. Nur fürs Log.
 /// </param>
 public sealed record RefinedText(
     Refinement Refinement,
