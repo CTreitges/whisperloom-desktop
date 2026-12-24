@@ -42,6 +42,8 @@ public class ServerUrlCheckTest
     [InlineData("https://name:wort@fremd.example:8443/v1?x=1", "https://fremd.example:8443")]
     [InlineData("https://b\u00fccher.example/v1", "https://xn--bcher-kva.example")]
     [InlineData("http://[::1]:8000/v1", "http://[::1]:8000")]
+    [InlineData("http://[fe80::1%25text]:8000/v1", "http://[fe80::1]:8000")]
+    [InlineData("https://_.api.\u043Epenai.com/v1", "")]
     [InlineData("a.example/v1", "")]
     [InlineData("file:///C:/x", "")]
     [InlineData("///\u202E", "")]

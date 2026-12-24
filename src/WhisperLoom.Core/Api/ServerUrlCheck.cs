@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using WhisperLoom.Core.Contracts;
 
 namespace WhisperLoom.Core.Api;
@@ -85,22 +86,23 @@ public static class ServerUrlCheck
 
     /// <summary>
     /// Der Server, zu dem <paramref name="baseUrl"/> wirklich führt: Schema, Host und ein eigener Port. Ohne Nutzerteil
-    /// (<c>https://api.openai.com@fremd.example</c> ist <c>fremd.example</c>), fremde Schriftzeichen als <c>xn--…</c>. "" = keine Adresse.
+    /// (<c>https://api.openai.com@fremd.example</c> ist <c>fremd.example</c>), fremde Schriftzeichen als <c>xn--…</c>.
+    /// "" = keine Adresse oder ein Name, den .NET nicht umwandelt (<c>https://_.beispiel</c> in fremder Schrift): Dorthin geht auch keine Anfrage.
     /// </summary>
     public static string ShownServer(string baseUrl)
     {
         try
         {
-            if (!Uri.TryCreate(baseUrl.Trim(), UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+            if (!AbsoluteUri.TryCreate(baseUrl.Trim(), out var u) || u.Scheme is not ("http" or "https"))
             {
                 return "";
             }
             var host = u.HostNameType == UriHostNameType.IPv6 ? $"[{u.IdnHost.Split('%')[0]}]" : u.IdnHost; // die Zone ist freier Text
-            return $"{u.Scheme}://{host}{(u.IsDefaultPort ? "" : $":{u.Port}")}";
+            return !Ascii.IsValid(host) ? "" : $"{u.Scheme}://{host}{(u.IsDefaultPort ? "" : $":{u.Port}")}";
         }
-        catch (Exception e) when (e is IndexOutOfRangeException or UriFormatException)
+        catch (UriFormatException)
         {
-            return ""; // Fehler in .NET an „///\u202E“, siehe WithoutCredentials; IdnHost wirft an manchen Namen
+            return ""; // IdnHost wirft an manchen Namen
         }
     }
 
