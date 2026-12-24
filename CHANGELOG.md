@@ -114,6 +114,20 @@ versions follow [Semantic Versioning](https://semver.org/).
   and `join` report a duplicate field in `desktop` or half a character pair and change nothing.
 - **Import and provisioning** reject a file with a wrong type in `desktop` (e.g. text for `stageFontSize`) and name the field.
   Before, such a file was applied and silently switched the app to the system proxy, even if the proxy was locked.
+- **Company server portal**: rejects a proxy address the app cannot use, e.g. with a `/` in the password, and says so next to
+  the field. Before, every device rejected the whole configuration, including new locks. This also applies to the
+  configuration file: a server with such an address in it reports the field and does not start. If a device rejects a
+  configuration, its log now names the fields (`management.invalid_field`), never their values.
+- **Company page**: shows when a background sync received an unusable configuration. After a failed “Connect” the form stays
+  open with its message, also on the second attempt. Missing write access is reported instead of leaving the form busy. A
+  company code that did not register the device itself no longer counts as the code of the registration.
+- **Blocked device**: the block now also arrives if another part of the server's answer is damaged or the device is due for a
+  new token at the same time. Error codes the contract does not define appear as `http_<status>` in the log and in `join`.
+- **Command channel**: a command that fails unexpectedly gets an answer (exit 1) instead of a closed connection. A client that
+  sends nothing is disconnected after 5 seconds. Quitting closes the connection of a command that is still running, and a
+  second `quit` or an earlier error in the channel no longer keeps the app from exiting.
+- **Company server with `local_only`**: the startup warning about a non-local `WL_BASE_URL` now also appears if a proxy is
+  configured, and no longer suggests changing the address if a proxy is in front.
 - **Tour**: the picture of the first step shows the tray icon and its menu instead of the Windows taskbar, so it fits Linux too.
 
 ### Security
@@ -135,7 +149,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   default of the wrong type is now rejected even if you changed that setting yourself; “Reset to company default” no
   longer fails on one that is already stored. If the first configuration after joining is unreadable, “Connect” with
   the same company code tries the sync again while the window is still open, instead of reporting that the device is
-  already connected.
+  already connected. After reopening it, leave the code field empty for that.
 - **Company sync** (security audit F3): the app now takes only the settings the company server offers in its catalog
   (plus company-defined providers) from a sync. Everything else in the server's answer is dropped and the value on the
   device stays: the path of a local vocabulary file, own Whisper files, local servers, own modes and which one is
