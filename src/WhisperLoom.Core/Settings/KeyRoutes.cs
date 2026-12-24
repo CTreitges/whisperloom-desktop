@@ -143,7 +143,8 @@ public static class KeyRoutes
             // Ohne eigene Adresse erbt ein Zugang die eines anderen mit demselben Anbieter.
             var stays = a.BaseUrl.Length > 0 ? a.BaseUrl == was.BaseUrl : saved.Contains(access.BaseUrl.Trim());
             var origin = Origin(access.BaseUrl);
-            var changed = a.ProviderId != was.ProviderId || was.Access is not { } earlier || Origin(earlier.BaseUrl) != origin;
+            // Erst jetzt eingeschaltet: neu ist nur eine geerbte Adresse, die eigene stand schon da.
+            var changed = a.ProviderId != was.ProviderId || (was.Access is { } earlier ? Origin(earlier.BaseUrl) != origin : a.BaseUrl.Length == 0);
             if (stays && changed && origin != Origin(access.Provider.BaseUrl) && Host(access.BaseUrl) is { Length: > 0 } host)
             {
                 kept.Add(new KeptAddress(a.Section, access.Provider.Id, host));

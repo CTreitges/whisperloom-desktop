@@ -93,6 +93,15 @@ public class KeptAddressTest
     }
 
     [Fact]
+    public void Fallback_switched_on_with_its_own_provider_and_address_is_no_surprise()
+    {
+        var current = OwnServer();
+        (current.SttFallback.ProviderId, current.SttFallback.BaseUrl) = ("custom", "https://ersatz.example/v1");
+
+        Assert.Empty(Kept("""{"sttFallback":{"enabled":true}}""", current));
+    }
+
+    [Fact]
     public void Zone_of_an_ipv6_address_is_left_out()
     {
         var current = OwnServer();

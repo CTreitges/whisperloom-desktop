@@ -73,7 +73,8 @@ ihn als System-Proxy setzen (Interneteinstellungen bzw. PAC per Gruppenrichtlini
 
 **Anbieter wechseln:** Setzt die Datei nur `providerId`, bleibt eine auf dem Gerät gespeicherte `baseUrl` stehen, und die
 Diktate gehen weiter dorthin. `import` und `provision` warnen dann und nennen den Host. Für den Server des Anbieters
-`"baseUrl": ""` mitgeben.
+`"baseUrl": ""` mitgeben. Textverbesserung und Fallbacks übernehmen damit die eigene Adresse eines anderen Zugangs mit
+demselben Anbieter; dann die volle Adresse angeben.
 
 ### Beispielskript (PowerShell, z. B. als Anmeldeskript oder per Softwareverteilung)
 
@@ -239,6 +240,8 @@ policy) and keep WhisperLoom on "System".
 
 **Changing the provider:** if the file sets only `providerId`, a `baseUrl` saved on the device stays and dictations keep
 going there. `import` and `provision` then warn and name the host. For the provider's own server, include `"baseUrl": ""`.
+With that, text improvement and the fallbacks take over the own address of another access with the same provider; in that
+case give the full address.
 
 On Linux the same command stores keys in the Secret Service (via `secret-tool`) or, if none is available, in
 `~/.config/whisperloom/secrets.json` with mode 600.

@@ -282,7 +282,8 @@ public sealed class SetupReloadInputTest
         await rig.ProvisionAsync(Unrelated);
 
         Assert.Null(Named<OptionGroup>(window, "StageBox").SelectedItem);
-        Assert.Contains("„Modus 2“", rig.Vm.StageDefaultNote, StringComparison.Ordinal);
+        // Die Sprache stellt der Neuaufbau auf die des Systems: den erwarteten Text erst jetzt lesen.
+        Assert.Equal(Loc.Instance.Format("Setup_StageOwnMode", "Modus 2"), rig.Vm.StageDefaultNote);
         Assert.Equal(("off", "m2"), ((await rig.FinishAsync()).Refine.Stage, rig.Live.Refine.CustomActive));
     }
 

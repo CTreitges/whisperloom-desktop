@@ -340,6 +340,50 @@ public sealed class KeyHomeTest
         Assert.Empty(store.Values);
     }
 
+    /// <summary>
+    /// Wie oben, aber für Server B wartet schon Key B: Fällt die Ablage aus, ist Server B nicht gespeichert, sonst gälte dort Key A.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(true)] // Key A erst gelöscht, dann Key B eingegeben: Die Eingabe ersetzt die Vormerkung
+    [InlineData(false)] // Key B ohne „Löschen“ eingegeben
+    public async Task The_old_key_does_not_reach_the_new_address_while_a_new_one_waits(bool deletedFirst)
+    {
+        using var f = new ControllerFixture(Stt.Saved("custom", ServerA));
+        var store = new GatedStore();
+        var vm = await Open(f.Controller, store, autoSave: false);
+        vm.SttBaseUrl = ServerB;
+        if (deletedFirst)
+        {
+            await vm.SttKey.DeleteCommand.ExecuteAsync(null);
+        }
+        await TypeKey(vm.SttKey, KeyB);
+        store.FailDelete = true;
+
+        await vm.Save();
+        Assert.Equal((ServerA, KeyA), await Stt.TargetAsync(f.Controller.Settings, store));
+        Assert.Equal(Loc.Instance["Key_StoreError"], vm.SaveStatus);
+
+        store.FailDelete = false;
+        await vm.Save();
+        Assert.Equal((ServerB, KeyB), await Stt.TargetAsync(f.Controller.Settings, store));
+    }
+
+    /// <summary>Scheitert das Schreiben der Einstellungen, kommt Key A zurück, und Key B wartet weiter.</summary>
+    [AvaloniaFact]
+    public async Task A_failed_save_keeps_the_old_key_while_a_new_one_waits()
+    {
+        var store = Store(KeyA);
+        using var w = await new UnsavedWindow(Stt.Saved("custom", ServerA)).OpenAsync(store, ServerB);
+        await TypeKey(w.Vm.SttKey, KeyB);
+
+        await w.Vm.Save();
+        Assert.Equal((ServerA, KeyA), await Stt.TargetAsync(w.Controller.Settings, store));
+
+        w.Fail = false;
+        await w.Vm.Save();
+        Assert.Equal((ServerB, KeyB), await Stt.TargetAsync(w.Controller.Settings, store));
+    }
+
     /// <summary>Befund 7: Die Adresse geht zurück, während das Löschen noch auf die Ablage wartet.</summary>
     [AvaloniaFact]
     public async Task Back_at_the_stored_address_while_the_delete_still_runs()

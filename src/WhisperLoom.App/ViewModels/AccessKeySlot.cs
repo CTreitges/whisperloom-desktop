@@ -172,8 +172,8 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
 
     /// <summary>
     /// Vor dem Speichern: Wechselt die Auswahl, verlässt der Key der alten die Ablage. Ebenso ein Key, der von außen mit einem
-    /// anderen Ziel kam, wenn das Fenster jetzt seine eigene Adresse darüber schreibt, und einer mit vorgemerkter Löschung, wenn die
-    /// Adresse wechselt: Scheiterte die Ablage erst nach dem Speichern, ginge er sonst an die neue.
+    /// anderen Ziel kam, wenn das Fenster jetzt seine eigene Adresse darüber schreibt, und einer mit vorgemerkter Löschung oder
+    /// wartendem Nachfolger, wenn die Adresse wechselt: Scheiterte die Ablage erst nach dem Speichern, ginge er sonst an die neue.
     /// </summary>
     /// <param name="fits">Der gespeicherte Key war schon für <paramref name="next"/> gedacht (Firmen-Verwaltung): Er bleibt.</param>
     /// <param name="pinned">Die IT hat den gespeicherten Key gesperrt: Er bleibt, und damit auch sein Ziel.</param>
@@ -188,7 +188,9 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
         // Vor dem Speichern prüfen: Danach ist das gezeigte Ziel das gespeicherte, und der Key der IT ginge mit der Vormerkung.
         var dropped = _held.TryGetValue(next.Choice, out var held) && IsForeignDelete(held, old) && _held.Remove(next.Choice);
         var deleting = _held.TryGetValue(next.Choice, out held) && held is { Key: null, Home: { } home } && home.Matches(old);
-        var leaves = old.Choice != next.Choice || ((IsOutdated || deleting) && !old.Matches(next));
+        // Nur, wenn gespeichert wird, was das Fenster zeigt: Sonst (Zurücksetzen, neue Sperre) wartet der neue Key weiter.
+        var replacing = IsShown(next) && HeldFor(next) is { Key: not null };
+        var leaves = old.Choice != next.Choice || ((IsOutdated || deleting || replacing) && !old.Matches(next));
         _switched = leaves || dropped;
         if (leaves && !fits && await Own.GetAsync(name, CancellationToken.None) is { } key)
         {
