@@ -47,4 +47,23 @@ public sealed class IpcServerShutdownTest
             }
         }
     }
+
+    [Fact]
+    public async Task Stops_cleanly_while_the_accept_loop_is_starting()
+    {
+        // Unter Windows gibt es den lauschenden Socket nicht, um dessen Schließen es hier geht.
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix-Socket: nur Linux");
+        const int Rounds = 3000;
+        for (var round = 0; round < Rounds; round++)
+        {
+            var endpoint = Endpoint("socket");
+            var server = new IpcServer(endpoint, (_, _) => Task.FromResult(new IpcResponse(true, "app")));
+            server.Start();
+
+            // Ohne die richtige Reihenfolge wirft das hier manchmal ObjectDisposedException; TimeoutException = hängt.
+            await server.DisposeAsync().AsTask().WaitAsync(Hang);
+
+            Assert.False(File.Exists(endpoint.SocketPath), $"Runde {round}: Die Socket-Datei ist noch da.");
+        }
+    }
 }

@@ -196,14 +196,19 @@ internal sealed class IpcServer : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        // Erst das Ende der Schleife abwarten, dann den Socket schließen: sonst trifft ein Annehmen, das gerade beginnt, auf
+        // einen geschlossenen Socket (ObjectDisposedException). Hängen kann das nicht: die Schleife wartet nur auf das
+        // Annehmen und die Pause, und beide enden mit dem Abbruch; eine laufende Verbindung wartet sie nie ab.
+        // Doku: learn.microsoft.com/dotnet/api/system.net.sockets.socket.acceptasync — cancellationToken bricht das Warten
+        // mit OperationCanceledException ab (abgerufen 2026-12-24).
         await _cts.CancelAsync().ConfigureAwait(false);
-        _listener?.Dispose();
         if (_loop is not null)
         {
             await _loop.ConfigureAwait(false);
         }
         if (_listener is not null)
         {
+            _listener.Dispose();
             File.Delete(_endpoint.SocketPath);
         }
         if (_nextPipe is not null)
