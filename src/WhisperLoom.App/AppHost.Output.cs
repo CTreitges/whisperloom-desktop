@@ -1,4 +1,5 @@
 using WhisperLoom.App.Output;
+using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Output;
 
 namespace WhisperLoom.App;
@@ -9,8 +10,8 @@ public sealed partial class AppHost
     /// <summary>Die Zwischenablage ohne Einfügen und ohne Hinweis (Verlauf „Kopieren“); null = <see cref="Output"/>.</summary>
     public IOutputSink? Clipboard { get; internal set; }
 
-    /// <summary>Zeigt einen Hinweis (Windows: Toast über die Eingabe-Fenster, Linux: notify-send); null = nur merken.</summary>
-    public Action<OutputHint>? HintPresenter { get; set; }
+    /// <summary>Zeigt einen Hinweis (Windows: Toast über die Eingabe-Fenster, Linux: notify-send); null = nur merken. Dazu, was die KI getan hat.</summary>
+    public Action<OutputHint, RefineNotice>? HintPresenter { get; set; }
 
     /// <summary>
     /// <c>focus-probe</c>: Fokus-Klasse und UIA-Control-Type des Elements mit Tastaturfokus (Windows, nur lesen; Messung der
@@ -30,7 +31,7 @@ public sealed partial class AppHost
         RecordHint(hint);
         if (hint != OutputHint.None)
         {
-            HintPresenter?.Invoke(hint);
+            HintPresenter?.Invoke(hint, Controller.Delivering?.Notice ?? RefineNotice.None);
         }
     }
 

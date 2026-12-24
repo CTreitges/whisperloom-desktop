@@ -210,7 +210,7 @@ public partial class App : Application
         if (OperatingSystem.IsLinux() && host.Options.OutputFile is null)
         {
             // Linux: Hinweis „Kopiert – Strg+V“ als Desktop-Benachrichtigung (W2-OUT); fehlt notify-send, bleibt es beim Status.
-            host.HintPresenter = hint => _ = Output.DesktopNotify.ShowAsync(Localization.Loc.Instance[Output.OutputHints.Key(hint)]);
+            host.HintPresenter = (hint, notice) => _ = Output.DesktopNotify.ShowAsync(Localization.Loc.Instance[Output.OutputHints.Key(hint, notice)]);
         }
     }
 
@@ -245,7 +245,7 @@ public partial class App : Application
             host.Reinsert = input.Flow.ReinsertAsync;
             // Hinweise (W2-OUT): Einfügen per Tastenkürzel zeigt seinen Toast selbst, hier nur merken; Tray/CLI zeigen ihn hier.
             sink.Inserted += outcome => host.RecordHint(Platform.Windows.TextOutput.InsertModes.Hint(outcome));
-            host.HintPresenter = hint => Dispatcher.UIThread.Post(() => input.Flow.ShowHint(hint));
+            host.HintPresenter = (hint, notice) => Dispatcher.UIThread.Post(() => input.Flow.ShowHint(hint, notice));
         }
     }
 

@@ -291,6 +291,26 @@ public sealed class SetupLateKeyTest
         Assert.Equal((OpenAi, ""), await DictationAsync(rig));
     }
 
+    /// <summary>
+    /// Ohne Neuaufbau: Der Nutzer speichert einen Key für Groq und geht zurück zum gespeicherten OpenAI, bevor die Ablage antwortet.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_key_belongs_to_the_provider_shown_when_it_was_saved()
+    {
+        var (rig, store) = Open("openai");
+        using var _ = rig;
+        Choose(rig, "groq");
+        var gate = store.HoldGet();
+        var saving = SaveKeyAsync(rig, FirstKey);
+        Assert.False(saving.IsCompleted);
+        Choose(rig, "openai");
+
+        await AnswerAsync(gate, saving);
+
+        Assert.Empty(rig.Secrets.Values);
+        Assert.Equal((OpenAi, ""), await DictationAsync(rig));
+    }
+
     /// <summary>Key-Ablage, die auf Wunsch erst später antwortet.</summary>
     private sealed class SlowStore(MemorySecretStore inner) : ISecretStore
     {

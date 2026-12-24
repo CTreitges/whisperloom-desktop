@@ -192,7 +192,7 @@
         <DockPanel>
           <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Loom.Space.3}" Margin="0,0,0,12">
             <TextBlock Classes="panelTitle" Text="{Binding [Stage_Result], Source={x:Static l:Loc.Instance}}" />
-            <Border Grid.Column="1" Classes="pill good" HorizontalAlignment="Left" IsVisible="{Binding HasResultBadge}">
+            <Border Grid.Column="1" Classes="pill" Classes.good="{Binding ResultUsedAi}" HorizontalAlignment="Left" IsVisible="{Binding HasResultBadge}">
               <TextBlock x:Name="ResultBadge" Text="{Binding ResultBadge}" />
             </Border>
             <Button x:Name="CopyResultButton" Grid.Column="2" Classes="text" Click="OnCopyResult"

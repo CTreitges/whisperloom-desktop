@@ -51,7 +51,11 @@ public sealed class WindowsInput : IDisposable
                 LastExternal = () => _lastExternal,
             },
         };
-        Flow.FallbackToast += outcome => Dispatcher.UIThread.Post(() => Flow.ShowFallback(outcome));
+        Flow.FallbackToast += outcome =>
+        {
+            var notice = controller.Delivering?.Notice ?? Core.Contracts.RefineNotice.None; // jetzt, noch während der Ausgabe
+            Dispatcher.UIThread.Post(() => Flow.ShowFallback(outcome, notice));
+        };
         sink.Inserted += outcome => Dispatcher.UIThread.Post(() => InsertLog.Write(_log, outcome, sink.LastReport, sink.LastControlChars));
         // Escape überspringt nur, solange eine Verbesserung läuft (W3-NEXT); abgefragt im Hook-Thread.
         _machine.SkipKeyActive = () => controller.IsRefining;

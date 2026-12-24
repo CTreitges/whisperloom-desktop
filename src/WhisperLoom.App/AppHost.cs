@@ -86,7 +86,7 @@ public sealed partial class AppHost
 
     /// <summary>Werte fester Pfade aus policy-fixed.json wieder einsetzen (lokal geänderte settings.json, auch offline).</summary>
     /// <returns>
-    /// Lost = Es gibt feste Pfade, aber ihre Datei fehlt oder ist nicht lesbar. Ein einzelner unlesbarer Wert zählt nicht: Ohne
+    /// Lost = Es gibt feste Pfade, aber ihre Datei fehlt oder ist nicht lesbar. Ein einzelner unlesbarer Wert in „desktop“ zählt nicht: Ohne
     /// Firmen-Server scheiterte sonst jedes weitere Neuladen daran.
     /// </returns>
     private (WhisperLoomSettings Settings, bool Lost) EnforceFixed(WhisperLoomSettings settings, PolicySettings policy)

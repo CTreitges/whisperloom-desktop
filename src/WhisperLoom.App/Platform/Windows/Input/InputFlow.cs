@@ -92,6 +92,10 @@ public sealed partial class InputFlow
         controller.PropertyChanged += OnControllerChanged;
         sink.Inserted += outcome =>
         {
+            if (controller.Delivering is { } refined)
+            {
+                _delivered.AddOrUpdate(refined, outcome.Hint());
+            }
             if (outcome.Hint() != Core.Output.OutputHint.None)
             {
                 FallbackToast?.Invoke(outcome);
@@ -304,7 +308,7 @@ public sealed partial class InputFlow
         _ui.HideOverlay();
         if (!rewrite && outcome.Code == "done")
         {
-            HintIfRawOnly(outcome.Refined);
+            HintAfterRefine(outcome.Refined);
         }
     }
 
