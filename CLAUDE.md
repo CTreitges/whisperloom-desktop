@@ -27,7 +27,7 @@ Port des WhisperLoom-Kerns (Android) als Hintergrund-App für Windows und Linux:
 - Core bleibt OS-frei: keine `using Avalonia|System.Windows|Microsoft.Win32` in `src/WhisperLoom.Core`.
 - Verträge (`src/WhisperLoom.Core/Contracts/`, `docs/contracts.md`) nur additiv ändern.
 - Keine Keys in Code, Tests, Fixtures, Logs, Commits. Fake-Keys: `test-key-not-real-<n>`. Tests nur gegen lokale Fakes.
-- Logs nur Metadaten (Dauer, Anbieter, Status, Fehlerklasse), nie Diktattext, Keys oder Header. Audio nie auf die Platte.
+- Logs nur Metadaten (Dauer, Anbieter, Status, Programm, in das eingefügt wird, Fehlerklasse oder -code), nie Diktattext, Keys oder Header. Audio nie auf die Platte.
 - Prompts aus `RefinePrompt.kt` nur portieren, nicht verbessern; Abweichungen nur über `docs/parity-exceptions.md`.
 - Dateien ≤ ~400 Zeilen, ein Zweck je Datei. Warnungen sind Fehler (`Directory.Build.props`).
 - Bibliotheks-Doku per Context7 bzw. offizieller Doku, Quelle als Kommentar `// Doku: <quelle> (abgerufen <datum>)`.

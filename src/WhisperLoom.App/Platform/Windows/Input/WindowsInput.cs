@@ -52,15 +52,7 @@ public sealed class WindowsInput : IDisposable
             },
         };
         Flow.FallbackToast += outcome => Dispatcher.UIThread.Post(() => Flow.ShowFallback(outcome));
-        // Log nur Metadaten: Ergebnis, Prozess und Fokus-Klasse des Fensters, das die Eingabe bekam, dazu die Zahl der entfernten
-        // Steuerzeichen — nie Text.
-        sink.Inserted += outcome => Dispatcher.UIThread.Post(() => _log.Event(
-            "insert",
-            ("status", outcome.ToString()),
-            ("process", sink.LastReport?.Process),
-            ("sameTarget", sink.LastReport?.SameTarget),
-            ("focusClass", sink.LastReport?.FocusClass),
-            ("controlChars", sink.LastControlChars)));
+        sink.Inserted += outcome => Dispatcher.UIThread.Post(() => InsertLog.Write(_log, outcome, sink.LastReport, sink.LastControlChars));
         // Escape überspringt nur, solange eine Verbesserung läuft (W3-NEXT); abgefragt im Hook-Thread.
         _machine.SkipKeyActive = () => controller.IsRefining;
         _hook = new KeyboardHook(_machine, OnHookAction);

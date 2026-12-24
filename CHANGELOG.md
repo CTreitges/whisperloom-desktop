@@ -44,6 +44,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   help window. `build/pack.py` now runs `WhisperLoom --version` on the published binary before packing and stops if it fails.
 
 ### Fixed
+- **Privacy note names the program in the log**: help, settings and README now say that the log contains the name of the program
+  the text goes into (Windows). It was already logged before; the text did not mention it. No window title and no path.
 - **Log names the reason when a local engine does not start**: `sidecar.failed` with the program name and the error
   code of the system or the exit code of the program (`-` if unknown, e.g. after a timeout), also when WhisperLoom then
   continues with the CPU variant. No path and no user name.
