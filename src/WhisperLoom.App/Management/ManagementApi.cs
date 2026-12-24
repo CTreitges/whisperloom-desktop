@@ -46,13 +46,7 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
             body["deviceName"] = Clip(deviceName.Trim(), 64);
         }
         var (_, _, json) = await SendAsync(HttpMethod.Post, serverUrl, "/enroll", null, body, null, ct).ConfigureAwait(false);
-        // 2xx ohne Token (Wartungsseite, Zwischenserver) ist keine Anmeldung: wie bei der Token-Rotation später erneut versuchen.
-        var token = Text(json, "deviceToken");
-        if (token.Length == 0)
-        {
-            throw new ManagementException(500, "internal_error", "Antwort ohne deviceToken");
-        }
-        return new EnrollResult(Text(json, "deviceId"), token, Text(json, "state"), Text(json, "tenantName"),
+        return new EnrollResult(Text(json, "deviceId"), Text(json, "deviceToken"), Text(json, "state"), Text(json, "tenantName"),
             Number(json, "pollAfterSec", 10));
     }
 

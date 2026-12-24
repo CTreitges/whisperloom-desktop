@@ -39,9 +39,6 @@ internal sealed class FakeManagementServer : HttpMessageHandler
 
     public bool TenantBlocked { get; set; }
 
-    /// <summary>Die Anmeldung antwortet mit 200 ohne Inhalt der API (Wartungsseite, Zwischenserver); kein Gerät entsteht.</summary>
-    public bool EnrollWithoutToken { get; set; }
-
     public string TenantName { get; set; } = "Muster GmbH";
 
     public string KeyMode { get; set; } = "proxy";
@@ -107,10 +104,6 @@ internal sealed class FakeManagementServer : HttpMessageHandler
         if (TenantBlocked)
         {
             return Error(403, "tenant_blocked");
-        }
-        if (EnrollWithoutToken)
-        {
-            return Json(200, []);
         }
         var device = new Device { Id = $"d_{Devices.Count:D12}", Token = NewToken(), State = AutoApprove ? "approved" : "pending", Name = (string?)body["deviceName"] ?? "" };
         Devices.Add(device);

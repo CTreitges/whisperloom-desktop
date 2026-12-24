@@ -137,86 +137,27 @@ public sealed class SyncWriteFailureTest
     }
 
     /// <summary>
-    /// Review-Fund: Die Schleife läuft nach einem Fehler weiter. Lässt sich das Token nicht speichern, darf sie das Gerät nicht
-    /// in jedem Intervall neu anmelden (die Warteplätze der Firma wären nach Stunden voll).
-    /// </summary>
-    [Fact]
-    public async Task Token_nicht_speicherbar_meldet_das_Geraet_nur_einmal_an()
-    {
-        var provisioned = new WhisperLoomSettings();
-        provisioned.Management.ServerUrl = FakeManagementServer.Url;
-        provisioned.Management.Code = FakeManagementServer.Code;
-        using var r = new ManagementRig(provisioned);
-        var store = new FailingStore(r.User) { Fail = true };
-        var service = new ManagementService(r.Target, store, r.Company, r.Server.Api(), r.Cache, r.F.Log, () => r.F.Now);
-        r.Server.AutoApprove = true;
-
-        for (var i = 0; i < 3; i++)
-        {
-            await Assert.ThrowsAsync<IOException>(() => service.SyncAsync(CancellationToken.None));
-        }
-        Assert.Single(r.Server.Devices);
-
-        store.Fail = false;
-        Assert.Equal(SyncOutcome.Synced, await service.SyncAsync(CancellationToken.None));
-        Assert.Equal(r.Server.Only.Token, r.User.Values[SecretNames.Device]);
-        Assert.Equal("approved", r.Settings.Management.State);
-    }
-
-    /// <summary>
-    /// Review-Fund: Eine Antwort ohne Token (Wartungsseite mit 200) darf nicht als Anmeldung gemerkt werden; der nächste Versuch
-    /// mit demselben Code fragt den Server wieder.
-    /// </summary>
-    [Fact]
-    public async Task Antwort_ohne_Token_sperrt_den_naechsten_Beitritt_nicht()
-    {
-        using var r = new ManagementRig();
-        r.Server.AutoApprove = true;
-        r.Server.EnrollWithoutToken = true;
-        await Assert.ThrowsAsync<ManagementException>(() => r.JoinAsync());
-        Assert.False(r.User.Values.ContainsKey(SecretNames.Device));
-
-        r.Server.EnrollWithoutToken = false;
-        Assert.Equal(SyncOutcome.Synced, await r.JoinAsync());
-        Assert.Single(r.Server.Devices);
-    }
-
-    /// <summary>
-    /// Review-Fund: Solange sich die Einstellungen nicht schreiben lassen, stehen Zustand „none“ und Firmencode noch da. Löscht
-    /// die IT das Gerät, darf die Schleife es damit nicht wieder anmelden, auch nicht, sobald das Schreiben wieder geht.
+    /// Review-Fund: Scheitert schon der erste Beitritt am Speichern (Token oder Einstellungen), endet die Schleife wie früher.
+    /// Liefe sie weiter, meldete sie das Gerät in jedem Intervall neu an und holte ein von der IT gelöschtes zurück.
     /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Von_der_IT_geloeschtes_Geraet_meldet_sich_nicht_von_selbst_neu_an(bool autoApprove)
+    public async Task Abgleich_Schleife_endet_wenn_der_erste_Beitritt_nicht_gespeichert_werden_kann(bool tokenFails)
     {
         var provisioned = new WhisperLoomSettings();
         provisioned.Management.ServerUrl = FakeManagementServer.Url;
         provisioned.Management.Code = FakeManagementServer.Code;
         using var r = new ManagementRig(provisioned);
-        var target = new FailingTarget(r.Target) { Fail = true, FailState = true };
-        var service = new ManagementService(target, r.User, r.Company, r.Server.Api(), r.Cache, r.F.Log, () => r.F.Now);
-        r.Server.AutoApprove = autoApprove;
+        var store = new FailingStore(r.User) { Fail = tokenFails };
+        var target = new FailingTarget(r.Target) { Fail = !tokenFails };
+        var service = new ManagementService(target, store, r.Company, r.Server.Api(), r.Cache, r.F.Log, () => r.F.Now);
+        r.Server.AutoApprove = true;
 
-        await Assert.ThrowsAsync<IOException>(() => service.SyncAsync(CancellationToken.None));
+        await service.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+
         Assert.Single(r.Server.Devices);
-        r.Server.Devices.Clear();
-        for (var i = 0; i < 3; i++)
-        {
-            await Assert.ThrowsAsync<IOException>(() => service.SyncAsync(CancellationToken.None));
-        }
-
-        target.Fail = target.FailState = false;
-        await service.SyncAsync(CancellationToken.None);
-        await service.SyncAsync(CancellationToken.None);
-
-        Assert.Equal(1, r.Server.Requests.Count(q => q.Path == "/api/v1/enroll"));
-        Assert.Equal(("revoked", ""), (r.Settings.Management.State, r.Settings.Management.Code));
-
-        // Liefert die IT den Code neu, verbindet er wieder.
-        r.Settings.Management.Code = FakeManagementServer.Code;
-        await service.SyncAsync(CancellationToken.None);
-        Assert.Single(r.Server.Devices);
+        Assert.Equal((ManagementTexts.ApplyFailed, "none"), (service.LastError, r.Settings.Management.State));
     }
 
     /// <summary>Review-Fund: Ein zu langes Intervall hielte Sperre und Widerruf auf bzw. ließe die Schleife an der Wartezeit enden.</summary>
@@ -279,9 +220,6 @@ public sealed class SyncWriteFailureTest
     {
         public bool Fail { get; set; }
 
-        /// <summary>Auch das Speichern des Zustands scheitert (Platte voll trifft beides).</summary>
-        public bool FailState { get; set; }
-
         public int Failures { get; private set; }
 
         public WhisperLoomSettings Settings => inner.Settings;
@@ -298,7 +236,6 @@ public sealed class SyncWriteFailureTest
             return inner.SaveAsync(settings, policy);
         }
 
-        public Task SaveStateAsync(WhisperLoomSettings settings) =>
-            FailState ? throw new IOException("Platte voll (Test)") : inner.SaveStateAsync(settings);
+        public Task SaveStateAsync(WhisperLoomSettings settings) => inner.SaveStateAsync(settings);
     }
 }
