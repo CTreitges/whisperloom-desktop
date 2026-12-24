@@ -15,9 +15,9 @@ Proxy gilt, stellst du unter **Einstellungen → Netzwerk → Proxy** ein. Lokal
 | **Aus** | `"off"` | direkt, ohne Proxy |
 | **Manuell** | `"manual"` + `desktop.proxyUrl` | genau diese Adresse, z. B. `http://proxy.firma.local:3128` |
 
-Eine manuelle Adresse ist leer oder beginnt mit `http://` bzw. `https://` und nennt einen Host. Einstellungsfenster,
-Import, Provisioning und Firmen-Server prüfen das gleich: Eine Datei bzw. Server-Konfiguration mit einer neuen ungültigen
-Adresse wird abgelehnt (`desktop.proxyUrl: …`), der bisherige Stand bleibt. Hat der Nutzer die Vorgabe der Firma durch eine
+Eine manuelle Adresse ist leer oder beginnt mit `http://` bzw. `https://` und nennt einen Host. Die App prüft das
+im Einstellungsfenster, beim Import, beim Provisioning und beim Abgleich mit dem Firmen-Server gleich: Eine Datei bzw.
+Server-Konfiguration mit einer neuen ungültigen Adresse wird ganz abgelehnt (`desktop.proxyUrl: …`), der bisherige Stand bleibt. Hat der Nutzer die Vorgabe der Firma durch eine
 eigene Adresse ersetzt, bleibt diese; die ungültige Vorgabe ist dann nur eine Warnung.
 
 Steht schon eine unbrauchbare Adresse in `settings.json` (z. B. `C:\x`), startet die App trotzdem: Es gilt **System**, ein
@@ -42,7 +42,7 @@ kodiert in die Adresse (`%40`, `%2F`, `%5C`, `%3F`, `%23`), das `@` vor dem Host
 Die Import-Vorschau zeigt den Host und den Port, die die App benutzt. Fehlt der Port in der Adresse, steht dort 80 (`http://`) bzw.
 443 (`https://`). Folgt dahinter noch etwas, zeigt sie dafür nur `/...`, denn dort kann ein Teil des Passworts gelandet sein:
 `http://nutzer:1234/geheim%40proxy:3128` erscheint als `http://nutzer:1234/...`. Von einer Adresse, die die App nicht nutzen kann,
-zeigt die Vorschau nur `***`.
+zeigt die Vorschau nur `***`, davor höchstens das Schema (`http://***`).
 
 Per IT-Datei lassen sich beide Felder setzen und sperren (`docs/provisioning.md`, Pfade `desktop.proxyMode`,
 `desktop.proxyUrl`).
@@ -135,7 +135,8 @@ Auswahl in der App passend einschränken.
   them. User name and password in the address are never sent to the proxy; messages omit them, import previews show `***`.
   An `@` is only allowed between the credentials and the host; encode `@`, `/`, `\`, `?` and `#` inside a password (`%40`, `%2F`,
   `%5C`, `%3F`, `%23`). Import previews show the host and port the app uses (80 or 443 if the address names no port), and only
-  `/...` for anything behind them, because part of a password can end up there. An address the app cannot use appears as `***` only.
+  `/...` for anything behind them, because part of a password can end up there. An address the app cannot use appears as
+  `***` only, at most with its scheme (`http://***`).
 - **Windows, System mode**: environment variables first, otherwise the user's proxy settings, including PAC scripts and
   automatic detection (WPAD). Proxy authentication via **NTLM/Kerberos uses the signed-in Windows account** — no
   password is stored. Basic auth only through `HTTPS_PROXY=http://user:pass@host:port` (plain text, ask your IT). If the
