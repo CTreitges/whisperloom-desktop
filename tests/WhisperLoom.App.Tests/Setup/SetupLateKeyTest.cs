@@ -132,17 +132,23 @@ public sealed class SetupLateKeyTest
         Assert.Equal((ServerB, ""), await DictationAsync(rig));
     }
 
-    /// <summary>Gelöscht hat der Nutzer den Key von Server A. Der Key, den die IT währenddessen mit ihrem Server bringt, bleibt.</summary>
-    [AvaloniaFact]
-    public async Task A_late_deletion_does_not_hit_the_key_the_it_brought()
+    /// <summary>
+    /// Gegenstück: Gelöscht hat der Nutzer den Key von Server A. Der Key, den die IT währenddessen mit ihrem Server bringt, bleibt.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)] // davor wartet noch „Verbindung testen“ auf die Ablage, „Löschen“ steht dahinter an
+    public async Task A_late_deletion_does_not_hit_the_key_the_it_brought(bool checkBefore)
     {
         var (rig, store) = OpenWithTypedAddress();
         using var _ = rig;
         var gate = store.HoldGet();
+        var checking = checkBefore ? rig.Vm.Settings.SttKey.CheckCommand.ExecuteAsync(null) : Task.CompletedTask;
         var deleting = rig.Vm.Settings.SttKey.DeleteCommand.ExecuteAsync(null);
+        Assert.Equal((!checkBefore, false), (checking.IsCompleted, deleting.IsCompleted));
 
         await rig.ProvisionAsync(ItServerFixed);
-        await AnswerAsync(gate, deleting);
+        await AnswerAsync(gate, checking, deleting);
 
         Assert.True(rig.Vm.Settings.SttKey.IsSet);
         Assert.Equal((ServerC, ItKey), await DictationAsync(rig));
@@ -236,6 +242,7 @@ public sealed class SetupLateKeyTest
         Assert.Equal(FirstKey, rig.Secrets.Values[SecretNames.Stt]);
     }
 
+    /// <summary>Gegenstück: Den Server hat der Nutzer selbst verlassen, der Key kommt nicht mit.</summary>
     [AvaloniaFact]
     public async Task A_late_key_for_a_server_the_user_left_meanwhile_is_dropped_with_a_note()
     {

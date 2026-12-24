@@ -87,10 +87,15 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
     /// (abgelehnte Adresse, Änderung von außen), wäre „gelöscht“ sonst nur vorgemerkt, und der Key bliebe in Gebrauch.
     /// </summary>
     /// <returns>Key: der eigene für „Rückgängig“ (nie ein Firmen-Key), null = keiner.</returns>
-    public Task<(string? Key, KeyDeletion Result)> DeleteAsync(AccessTarget target) => Queued(async () =>
+    public Task<(string? Key, KeyDeletion Result)> DeleteAsync(AccessTarget target)
+    {
+        var home = saved?.Invoke(); // beim Klick: Kommt vor der Antwort der Ablage ein anderes Ziel samt Key, gilt die Löschung dem nicht
+        return Queued(() => DeleteAsync(target, home));
+    }
+
+    private async Task<(string? Key, KeyDeletion Result)> DeleteAsync(AccessTarget target, AccessTarget? home)
     {
         var waiting = HeldFor(target)?.Key;
-        var home = saved?.Invoke(); // vor dem Lesen: Kommt währenddessen ein anderes Ziel samt Key, gilt die Löschung dem nicht
         var atOnce = savesAtOnce?.Invoke() == true;
         _deletedFrom = null;
         _droppedNew = null;
@@ -116,7 +121,7 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
         // Bis zum Speichern gilt noch die alte Adresse mit ihrem Key. War nur der neue Key gemeint, bleibt er dort auch danach.
         _held[target.Choice] = new Held(null, home, NewOnly: waiting is not null);
         return (waiting ?? stored, atOnce ? KeyDeletion.StoredKept : KeyDeletion.WithSave);
-    });
+    }
 
     /// <summary>Adresse geändert: Zeigt das Fenster wieder das Ziel des gespeicherten Keys, gilt er; gelöscht war nur der neue.</summary>
     /// <returns>true = die Anzeige „gesetzt“ stimmt nicht mehr.</returns>
