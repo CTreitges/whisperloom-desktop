@@ -103,6 +103,63 @@ public sealed class OutputCleanPipelineTest : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Nur_Steuerzeichen_vom_ersten_Zugang_lassen_den_Ersatz_einspringen()
+    {
+        _h.Server.Map("/v1/audio/transcriptions", _ => new FakeResponse(200, """{"text":"hallo\u001b welt"}"""));
+        _h.Server.Map("/v1/chat/completions", _ => new FakeResponse(200, """{"choices":[{"message":{"content":"\u001b\u0007"}}]}"""));
+        _h.Server.Map("/ersatz/v1/chat/completions", _ => new FakeResponse(200, """{"choices":[{"message":{"content":"Vom\u0008 Ersatz."}}]}"""));
+        _h.UseLocalServer();
+        _h.Stage(RefineMode.Polish);
+        var fallback = _h.Settings.LlmFallback;
+        (fallback.Enabled, fallback.ProviderId, fallback.BaseUrl, fallback.Model) = (true, "custom", _h.Server.Url("/ersatz/v1"), "gemma4:12b");
+
+        var d = await _h.TranscribeAsync();
+
+        Assert.True(d.Result.Refined);
+        Assert.Equal("Vom Ersatz.", d.Text);
+        Assert.Equal(1 + 2 + 1, d.Result.ControlChars); // Erkennung, verworfene Antwort, Antwort des Ersatzes
+    }
+
+    [Fact]
+    public async Task Nur_Steuerzeichen_vom_Online_Zugang_lassen_das_lokale_Modell_einspringen()
+    {
+        _h.Server.Map("/v1/chat/completions", _ => new FakeResponse(200, """{"choices":[{"message":{"content":"\u001b\u0007"}}]}"""));
+        _h.Offline(OfflineRefineRule.OnlineLocal);
+        _h.OwnAccess();
+        _h.Stage(RefineMode.Polish);
+
+        var d = await _h.TranscribeAsync();
+
+        Assert.Equal("Lokal verbessert.", d.Text);
+        Assert.Equal(RefinePlan.MsgOnlineFailedLocal, d.Result.Note);
+        Assert.Equal(2, d.Result.ControlChars);
+    }
+
+    [Fact]
+    public async Task Stuecke_einer_Aufnahme_gehen_bereinigt_an_das_Modell_und_kommen_bereinigt_zurueck()
+    {
+        _h.LocalRefiner.Answer = raw => raw + "\u001b\u202e!";
+        _h.Offline(OfflineRefineRule.Local);
+        _h.Settings.Share.Stage = "polish";
+
+        var result = await _h.Pipeline.RefineSharedAsync(
+            ["Erstes\u0007 Stück", "\u001b", "Zweites Stück"], "de", null, null, TestContext.Current.CancellationToken);
+
+        Assert.Null(result.Skipped);
+        Assert.Equal(["Erstes Stück", "Zweites Stück"], _h.LocalRefiner.Calls); // ein Stück nur aus Steuerzeichen ist leer
+        Assert.Equal(["Erstes Stück!", "Zweites Stück!"], result.Paragraphs!);
+    }
+
+    [Fact]
+    public async Task Sauberer_Text_zaehlt_keine_Steuerzeichen()
+    {
+        _h.Server.Map("/v1/audio/transcriptions", _ => new FakeResponse(200, """{"text":"hallo welt"}"""));
+        _h.UseLocalServer();
+
+        Assert.Equal(0, (await _h.TranscribeAsync()).Result.ControlChars);
+    }
+
+    [Fact]
     public async Task Steuerzeichen_der_KI_Antwort_stehen_nicht_im_fertigen_Text()
     {
         _h.Server.Map("/v1/audio/transcriptions", _ => new FakeResponse(200, """{"text":"hallo welt wie geht es dir"}"""));

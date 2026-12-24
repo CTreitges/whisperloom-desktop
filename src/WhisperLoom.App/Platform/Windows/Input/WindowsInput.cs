@@ -52,13 +52,15 @@ public sealed class WindowsInput : IDisposable
             },
         };
         Flow.FallbackToast += outcome => Dispatcher.UIThread.Post(() => Flow.ShowFallback(outcome));
-        // Log nur Metadaten: Ergebnis, Prozess und Fokus-Klasse des Fensters, das die Eingabe bekam — nie Text.
+        // Log nur Metadaten: Ergebnis, Prozess und Fokus-Klasse des Fensters, das die Eingabe bekam, dazu die Zahl der entfernten
+        // Steuerzeichen — nie Text.
         sink.Inserted += outcome => Dispatcher.UIThread.Post(() => _log.Event(
             "insert",
             ("status", outcome.ToString()),
             ("process", sink.LastReport?.Process),
             ("sameTarget", sink.LastReport?.SameTarget),
-            ("focusClass", sink.LastReport?.FocusClass)));
+            ("focusClass", sink.LastReport?.FocusClass),
+            ("controlChars", sink.LastControlChars)));
         // Escape überspringt nur, solange eine Verbesserung läuft (W3-NEXT); abgefragt im Hook-Thread.
         _machine.SkipKeyActive = () => controller.IsRefining;
         _hook = new KeyboardHook(_machine, OnHookAction);
@@ -167,7 +169,7 @@ public sealed class WindowsInput : IDisposable
             m.Stage = on ? Hotkey.ParseOr(desktop.HotkeyStage, Hotkey.DefaultStage) : null;
             m.Reinsert = on ? Hotkey.ParseOr(desktop.HotkeyReinsert, Hotkey.DefaultReinsert) : null;
             var combo = _controller.Settings.Selection.HotkeyCombo;
-            m.Selection = on && combo.Length > 0 ? Hotkey.ParseOr(combo, Hotkey.DefaultSelection) : null;
+            m.Selection = on && !string.IsNullOrWhiteSpace(combo) ? Hotkey.ParseOr(combo, Hotkey.DefaultSelection) : null;
         });
         if (!_mouse.Apply(_controller.Settings.Selection))
         {

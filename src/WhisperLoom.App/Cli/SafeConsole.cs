@@ -14,9 +14,9 @@ internal static class SafeConsole
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
     /// <summary>
-    /// In <c>Main</c> vor der ersten Ausgabe und vor <c>AttachConsole</c> aufrufen: das ersetzt auch umgeleitete Handles
-    /// (<c>2&gt; datei</c>), ein schon geöffneter Strom behält seinen. Ohne Handle (die Exe direkt an einer Konsole) führt
-    /// der Strom für die ganze Laufzeit ins Leere; ein späteres <c>AttachConsole</c> ändert daran nichts.
+    /// In <c>Main</c> vor der ersten Ausgabe aufrufen, für einen Befehl über <see cref="ParentConsole.Open"/>: Ein geöffneter Strom
+    /// behält sein Handle. Ohne Handle (die Exe direkt an einer Konsole) führt er ins Leere; ein späteres <c>AttachConsole</c>
+    /// ändert daran nichts.
     /// </summary>
     public static void Install()
     {

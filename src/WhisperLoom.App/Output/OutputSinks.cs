@@ -22,7 +22,7 @@ public sealed class FileOutputSink(string path) : IOutputSink
     public async Task WriteAsync(string text, CancellationToken ct)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        await File.WriteAllTextAsync(path, text, ct).ConfigureAwait(false);
+        await File.WriteAllTextAsync(path, OutputText.CleanForOutput(text), ct).ConfigureAwait(false); // wie jede Ausgabe (F7)
     }
 }
 

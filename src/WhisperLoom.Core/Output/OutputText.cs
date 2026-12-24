@@ -26,6 +26,13 @@ public static class OutputText
     /// </summary>
     public static string CleanForOutput(string text) => Clean(text, ' ');
 
+    /// <summary>Wie viele Zeichen die Bereinigung entfernt oder ersetzt; fürs Log (nur die Zahl, nie der Text).</summary>
+    public static int CountControlChars(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Count(c => IsLineSeparator(c) || IsRemoved(c));
+    }
+
     private static string Clean(string text, char separator)
     {
         ArgumentNullException.ThrowIfNull(text);
