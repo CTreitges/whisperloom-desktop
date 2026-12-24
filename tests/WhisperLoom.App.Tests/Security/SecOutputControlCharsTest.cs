@@ -1,0 +1,136 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using WhisperLoom.App.Output;
+using WhisperLoom.App.Platform.Windows.TextOutput;
+using WhisperLoom.App.Secrets;
+using WhisperLoom.App.Tests.Windows;
+using WhisperLoom.App.ViewModels;
+using WhisperLoom.App.Views;
+using WhisperLoom.Core.Contracts.Settings;
+
+namespace WhisperLoom.App.Tests.Security;
+
+/// <summary>
+/// Sicherheits-Audit 2026-12-09 (sec-wl-desktop), Befund F7: Steuerzeichen im Ausgabetext. Der Text geht hier direkt an die
+/// Ausgabe-Stellen der App (Tastensender, Zwischenablage beim Einfügen, Zwischenablage-Senke) – wie ein alter Verlaufseintrag
+/// oder ein Text, der nicht frisch aus der Pipeline kommt. Eingabe und Fenster sind die Fakes der vorhandenen Tests.
+/// </summary>
+public sealed class SecOutputControlCharsTest
+{
+    /// <summary>Beispiel aus dem Audit: SI (U+000F), ESC, Rückschritt.</summary>
+    private const string Dirty = "echo a\u000f\u001b\u0008b";
+
+    [Fact]
+    public async Task P4_Steuerzeichen_gehen_nicht_als_Tasten_in_eine_Konsole()
+    {
+        var rig = new InsertRig();
+        rig.Windows.Processes[42] = "cmd.exe";
+
+        await rig.Inserter.InsertAsync(42, Dirty, InsertMode.Type, pressEnter: false, CancellationToken.None, customMode: true);
+
+        Assert.DoesNotContain(rig.Keys.Target, char.IsControl);
+        Assert.Equal("echo ab", rig.Keys.Target);
+    }
+
+    [Fact]
+    public async Task Einfuegen_bringt_den_bereinigten_Text_ins_Ziel_und_in_die_Zwischenablage()
+    {
+        var rig = new InsertRig();
+
+        var outcome = await rig.Inserter.InsertAsync(
+            42, "eins\u2028zwei\u202e\u001b", InsertMode.Paste, pressEnter: false, CancellationToken.None, alwaysCopy: true);
+
+        Assert.Equal(InsertOutcome.Pasted, outcome);
+        Assert.Equal("eins\nzwei", rig.Keys.Target); // was Strg+V ins Ziel brachte
+        Assert.Equal("eins\nzwei", rig.Clipboard.Text); // was danach in der Zwischenablage bleibt („immer kopieren“)
+    }
+
+    [Fact]
+    public async Task Nur_Zwischenablage_und_Ausweichweg_kopieren_den_bereinigten_Text()
+    {
+        var rig = new InsertRig();
+
+        Assert.Equal(InsertOutcome.ClipboardOnly, await rig.Inserter.InsertAsync(42, Dirty, InsertMode.ClipboardOnly, pressEnter: false, CancellationToken.None));
+        Assert.Equal("echo ab", rig.Clipboard.Text);
+
+        rig.Clipboard.Text = "alt";
+        Assert.Equal(InsertOutcome.TargetGone, await rig.Inserter.InsertAsync(IntPtr.Zero, Dirty, InsertMode.Paste, pressEnter: false, CancellationToken.None));
+        Assert.Equal("echo ab", rig.Clipboard.Text);
+    }
+
+    [Fact]
+    public async Task Zwischenablage_Senke_gibt_den_bereinigten_Text_an_das_Werkzeug()
+    {
+        var runner = new RecordingRunner();
+        var sink = new ClipboardOutputSink(runner, [("fake-copy", [])]);
+
+        await sink.WriteAsync(Dirty + "\u2029Ende", CancellationToken.None);
+
+        Assert.Equal("echo ab\nEnde", runner.Stdin);
+    }
+
+    [Fact]
+    public async Task Zeilentrenner_werden_beim_Tippen_in_eine_Konsole_zu_einer_Zeile()
+    {
+        var rig = new InsertRig();
+        rig.Windows.Processes[42] = "cmd.exe";
+
+        await rig.Inserter.InsertAsync(42, "dir\u2028del x\u0085y", InsertMode.Type, pressEnter: false, CancellationToken.None);
+
+        Assert.Equal("dir del x y", rig.Keys.Target); // erst Zeilenumbruch, dann die Konsolen-Regel „eine Zeile“
+    }
+
+    [Fact]
+    public async Task Text_nur_aus_Steuerzeichen_wird_zu_leerem_Text()
+    {
+        var rig = new InsertRig();
+
+        Assert.Equal(InsertOutcome.Empty, await rig.Inserter.InsertAsync(42, "\u001b\u0007", InsertMode.Type, pressEnter: true, CancellationToken.None));
+        Assert.Equal(("", 0, "alt"), (rig.Keys.Target, rig.Keys.Enters, rig.Clipboard.Text));
+
+        var runner = new RecordingRunner();
+        await new ClipboardOutputSink(runner, [("fake-copy", [])]).WriteAsync("\u001b\u0007", CancellationToken.None);
+        Assert.Equal("", runner.Stdin); // wie „nichts erkannt“: leerer Text, keine Steuerzeichen
+    }
+
+    [AvaloniaFact]
+    public async Task Buehne_kopiert_Rohtext_und_Ergebnis_ohne_Steuerzeichen()
+    {
+        using var f = new ControllerFixture(new WhisperLoomSettings());
+        f.Controller.LastRaw = Dirty;
+        f.Controller.LastResult = "eins\u202ezwei";
+        var window = new StageWindow(new StageViewModel(f.Controller));
+        window.Show();
+
+        Click(window, "CopyRawButton");
+        Assert.Equal("echo ab", await window.Clipboard!.TryGetTextAsync());
+
+        Click(window, "CopyResultButton");
+        Assert.Equal("einszwei", await window.Clipboard!.TryGetTextAsync());
+        window.Close();
+    }
+
+    private static void Click(StageWindow window, string button)
+    {
+        window.FindControl<Button>(button)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Steht für wl-copy bzw. xclip: merkt sich, was es über die Standardeingabe bekäme.</summary>
+    private sealed class RecordingRunner : IProcessRunner
+    {
+        public string? Stdin { get; private set; }
+
+        public Task<ProcessResult> RunAsync(string file, IReadOnlyList<string> args, string? stdin, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<int> RunUntilExitAsync(string file, IReadOnlyList<string> args, string stdin, TimeSpan timeout, CancellationToken ct)
+        {
+            Stdin = stdin;
+            return Task.FromResult(0);
+        }
+    }
+}
