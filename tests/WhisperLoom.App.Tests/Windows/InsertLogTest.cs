@@ -58,8 +58,8 @@ public sealed class InsertLogTest : IDisposable
 
     /// <summary>Hilfe und Einstellungen sagen wörtlich dasselbe, und das Programm steht dabei (Wortlaut von Christof, 24.12.2026).</summary>
     [Theory]
-    [InlineData("de", "Logs enthalten nur Metadaten (Dauer, Anbieter, Status, Programm, in das eingefügt wird, Fehlerklasse oder -code) – nie Diktattext.")]
-    [InlineData("en", "Logs only contain metadata (duration, provider, status, the program the text goes into, error class or code) – never dictated text.")]
+    [InlineData("de", "Logs enthalten nur Metadaten (zum Beispiel Dauer, Anbieter, Status, Programm, in das eingefügt wird, Fehlerklasse oder -code) – nie Diktattext.")]
+    [InlineData("en", "Logs only contain metadata (for example duration, provider, status, the program the text goes into, error class or code) – never dictated text.")]
     public void Datenschutztexte_nennen_das_Programm(string language, string sentence)
     {
         var texts = Loc.LoadTable(language);
