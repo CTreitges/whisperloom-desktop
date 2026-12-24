@@ -30,10 +30,13 @@ public sealed record ProvisioningPlan(
     /// <summary>TD-A4: feste (Fest-)Pfade, deren abgeschaltetes Modell auf den Nachfolger ging — fürs Log, nur Pfade.</summary>
     public IReadOnlyList<string> RetiredFixed { get; init; } = [];
 
-    /// <summary>Kurzbericht ohne Werte: geänderte Pfade, gesetzte Zugänge, Sperren.</summary>
+    /// <summary>
+    /// Kurzbericht ohne Werte: geänderte Pfade, gesetzte Zugänge, Sperren. Ein ausgelassener Wert (der Nutzer hat die Vorgabe
+    /// selbst geändert) steht nicht als <c>setting</c> da.
+    /// </summary>
     public IEnumerable<string> Summary()
     {
-        foreach (var c in Changes)
+        foreach (var c in Changes.Where(c => !c.Locked))
         {
             yield return $"setting {c.Path}";
         }

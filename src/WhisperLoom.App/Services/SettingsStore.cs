@@ -90,9 +90,10 @@ public sealed class SettingsStore
     /// Erkennung kommt erst mit Phase 4. Sonst bliebe jedes Diktat bei „nicht eingerichtet“ stehen.
     /// </summary>
     /// <exception cref="JsonException">Datei ist kein gültiges JSON.</exception>
+    /// <exception cref="UnauthorizedAccessException">Kein Zugriff auf Datei oder Datenordner.</exception>
     public WhisperLoomSettings Load()
     {
-        var settings = File.Exists(FilePath) ? Read(File.ReadAllText(FilePath)) : new WhisperLoomSettings();
+        var settings = DataFile.ReadOrNull(FilePath) is { } json ? Read(json) : new WhisperLoomSettings();
         settings.Engine ??= "online";
         // W2-SEL: „Markierung umschreiben“ geht in „Markierung verarbeiten“ auf (desktop.hotkeyRewrite → selection.hotkeyCombo).
         Features.Selection.SelectionMigration.Apply(settings, combo => Platform.Windows.Input.Hotkey.Parse(combo) is not null);

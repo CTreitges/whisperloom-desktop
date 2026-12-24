@@ -49,6 +49,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   app reloads its settings from outside, the preview expires and the file has to be chosen again. Names from
   the file can no longer add lines to the preview and are shortened there; they are stored unchanged. Differences in spaces
   only are visible in the list of changes.
+- **Command line without access to the data folder**: `key`, `update` and `join` print a message and end with exit code 1
+  instead of crashing; `export` no longer writes a file with default values in that case. A running app that cannot read its
+  settings on `reload` keeps the current ones. `provision` no longer lists values it left out as `setting …`.
 - **Company server over `http://`**: `WhisperLoom join` and `WhisperLoom provision` now print the same warning as the setup
   wizard when the address is on a private network; both still go through. The example logon script no longer stops at `warn` lines in Windows PowerShell 5.1.
 - **Settings window** (W3-PERF): Tab right after ↑/↓ in the sidebar no longer leaves nothing focused (focus returns to
