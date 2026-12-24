@@ -100,7 +100,7 @@ public sealed partial class CustomProviderRow : ObservableObject
             var url = value.Trim();
             var error = UrlError(url);
             Error = error ?? "";
-            if (error is not null || !Uri.TryCreate(url, UriKind.Absolute, out var u)) return;
+            if (error is not null || !AbsoluteUri.TryCreate(url, out var u)) return;
             var oldHost = AbsoluteUri.TryCreate(Entry.BaseUrl, out var old) ? old.Authority : "";
             Hint = Key.IsSet && oldHost.Length > 0 && !string.Equals(oldHost, u.Authority, StringComparison.OrdinalIgnoreCase)
                 ? Loc.Instance.Format("Provider_KeyNewHost", u.Authority)

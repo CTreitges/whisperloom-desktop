@@ -110,6 +110,10 @@ public sealed class ImportOutputTest : IDisposable
     [InlineData("Unbekannter Schalter: --code", "join", "--code geheim")]
     [InlineData("Unbekannter Schalter: --server", "--server https://anna:geheim@wl.example.test")]
     [InlineData("Unbekannter Schalter: --data_dir", "--data_dir=x")]
+    [InlineData("Unbekannter Schalter: --code", "--code,ABCD-EFGH-JKMN-PQRS")]
+    [InlineData("Unbekannter Schalter: --code", "--code\u00A0ABCD-EFGH-JKMN-PQRS")]
+    [InlineData("Unbekannter Schalter: --CODE", "--CODEABCD-EFGH-JKMN-PQRS")]
+    [InlineData("Unbekannter Schalter: --server", "--server/anna:geheim@wl.example.test")]
     public void Unknown_words_are_named_only_if_they_look_like_a_command(string message, params string[] args) =>
         Assert.Equal(message, Assert.Throws<UsageException>(() => CommandLine.Parse(args)).Message);
 }
