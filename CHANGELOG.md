@@ -60,6 +60,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Settings window** (W3-PERF): Tab right after ↑/↓ in the sidebar no longer leaves nothing focused (focus returns to
   the sidebar); pre-built pages are no longer exposed to screen readers (UIA/AT-SPI) and never inherit the window's
   data for a moment; the Providers page reads its keys once instead of on every visit.
+- **Command line in a console window** (Windows): commands such as `WhisperLoom --version` or `status` now show their output in
+  the window they were started from; before, only redirected output arrived. Redirected output and pipes stay as they were. The
+  prompt does not wait for the app, so the output can appear after it (`start /wait "" WhisperLoom …` waits).
 - **Command line** (W3-FUND): redirected output (scripts, pipes) is now UTF-8 on Windows too; umlauts in `warn`/`error`
   lines no longer arrive as replacement characters.
 - **Settings window after an import by command** (#94): when `import`, `provision` or `join` changes the settings while
