@@ -108,15 +108,45 @@ public sealed class SetupProviderSwitchTest
             s.Vm.ServerUrl = "https://neu.example.test/v1";
         }
 
+        var removed = Loc.Instance["Key_ResetRemoved"]; // vorher: Der Neuaufbau stellt auf die Sprache des Systems
         await s.Vm.Managed.ResetToDefaultAsync("stt.providerId");
 
-        Assert.Equal((Loc.Instance["Key_ResetRemoved"], false), (s.Vm.Status, s.Vm.InputDropped));
+        Assert.Equal((removed, false), (s.Vm.Status, s.Vm.InputDropped));
         Assert.Equal("openai", s.Vm.Settings.SttProvider.Value);
         ToEnd(s);
         await s.Vm.FinishCommand.ExecuteAsync(null);
 
         Assert.Equal(("", 1), (s.Vm.Status, s.Closed));
         Assert.Equal((OpenAi, ""), await Target(s));
+    }
+
+    /// <summary>
+    /// Das Modell des eigenen Servers bliebe sonst gespeichert, ohne dass der Assistent es bei OpenAI zeigt. Ein festes bleibt, eine
+    /// Vorgabe der Firma gilt.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(false, null, "")]
+    [InlineData(false, "gpt-transcribe", "gpt-transcribe")]
+    [InlineData(true, null, "Systran/faster-whisper-small")]
+    public async Task A_provider_reset_takes_the_model_of_the_own_server_along(bool locked, string? company, string expected)
+    {
+        var defaults = new Dictionary<string, System.Text.Json.JsonElement>
+        {
+            ["stt.providerId"] = System.Text.Json.JsonSerializer.SerializeToElement("openai"),
+        };
+        if (company is not null)
+        {
+            defaults["stt.model"] = System.Text.Json.JsonSerializer.SerializeToElement(company);
+        }
+        var settings = Saved(ProviderCatalog.CustomId, Server);
+        settings.Stt.Model = "Systran/faster-whisper-small";
+        using var s = Fixture(settings, new PolicySettings { Locked = locked ? ["stt.model"] : [], Defaults = defaults });
+
+        await s.Vm.Managed.ResetToDefaultAsync("stt.providerId");
+        ToEnd(s);
+        await s.Vm.FinishCommand.ExecuteAsync(null);
+
+        Assert.Equal(("openai", expected), (s.F.Controller.Settings.Stt.ProviderId, s.F.Controller.Settings.Stt.Model));
     }
 
     [AvaloniaFact]

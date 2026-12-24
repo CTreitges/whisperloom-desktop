@@ -193,36 +193,23 @@ public sealed partial class SettingsViewModel
         }
     }
 
-    /// <summary>
-    /// Ein zurückgesetzter Anbieter ist auch ein Wechsel: Statt der eigenen Adresse gilt die der Firma, sonst keine. Eine gesperrte
-    /// Adresse bleibt stehen (wie in <see cref="SwitchProvider"/>).
-    /// </summary>
-    private WhisperLoomSettings ResetAddresses(WhisperLoomSettings before, WhisperLoomSettings after, Design.IManagedSource source)
-    {
-        foreach (var section in SecretNames.All.Select(ConfigApply.Section))
-        {
-            var (providerId, _, set) = ConfigApply.Access(after, section);
-            if (providerId != ConfigApply.Access(before, section).ProviderId && !LivePolicy.IsLocked(section + ".baseUrl"))
-            {
-                set(providerId, "");
-                after = source.Reset(after, section + ".baseUrl");
-            }
-        }
-        return after;
-    }
-
     /// <summary>Vor dem Speichern: Keys, deren Anbieter wechselt, aus der Ablage nehmen.</summary>
+    /// <param name="reset">Beim Zurücksetzen gehen zuerst alle Keys, die sonst ein neues Ziel bekämen.</param>
     /// <returns>null = in Ordnung, sonst die Meldung, warum nicht gespeichert wird (Ablage nicht erreichbar, Key gesperrt).</returns>
-    private async Task<string?> ReleaseKeysAsync(WhisperLoomSettings next)
+    private async Task<string?> ReleaseKeysAsync(WhisperLoomSettings next, ResetKeys? reset)
     {
         try
         {
+            if (reset is not null && !await reset.TakeAsync(_controller.Settings, next, KeyPinned))
+            {
+                return "Key_LockedTarget";
+            }
             foreach (var field in AccessKeyFields)
             {
                 var fits = (_secrets as CompanySecretStore)?.OwnKeyFits(next, field.Name) == true;
                 if (!await field.Slot.ReleaseAsync(TargetOf(next, field.Name), fits, KeyPinned(field.Name)))
                 {
-                    await RestoreKeysAsync();
+                    await RestoreKeysAsync(reset);
                     return "Key_LockedTarget";
                 }
             }
@@ -230,7 +217,7 @@ public sealed partial class SettingsViewModel
         }
         catch (Exception e) when (KeyFieldViewModel.IsStoreError(e))
         {
-            await RestoreKeysAsync();
+            await RestoreKeysAsync(reset);
             return "Key_StoreError"; // sonst ginge der alte Key an den neuen Anbieter
         }
     }
@@ -276,8 +263,9 @@ public sealed partial class SettingsViewModel
     private bool KeyPinned(string name) =>
         LivePolicy.IsLocked("secrets." + name) && !CompanySecretStore.IsManaged(_controller.Settings.Management);
 
-    private async Task RestoreKeysAsync()
+    private async Task RestoreKeysAsync(ResetKeys? reset)
     {
+        await (reset?.RestoreAsync(_controller.Settings) ?? Task.CompletedTask);
         foreach (var field in AccessKeyFields)
         {
             try

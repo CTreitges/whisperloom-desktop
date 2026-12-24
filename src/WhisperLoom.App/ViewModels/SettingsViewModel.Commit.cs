@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using CommunityToolkit.Mvvm.Input;
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.Services;
@@ -106,51 +105,6 @@ public sealed partial class SettingsViewModel
     /// <summary>Aktueller Stand der App (nicht die Arbeitskopie).</summary>
     internal WhisperLoomSettings Current => _controller.Settings;
 
-    /// <summary>„Auf Firmenvorgabe zurücksetzen“ (Quelle: <see cref="Design.IManagedSource.Reset"/>) und sofort speichern.</summary>
-    public async Task ResetToDefaultAsync(string path, Design.IManagedSource source)
-    {
-        await Pending;
-        WhisperLoomSettings Next() => ResetAddresses(_controller.Settings, source.Reset(_controller.Settings, path), source);
-        var before = _controller.Settings;
-        WhisperLoomSettings after;
-        try
-        {
-            after = KeepLockedServers(before, Next(), LivePolicy); // was wirklich gespeichert wird: Sonst ginge ein Key umsonst
-        }
-        catch (JsonException)
-        {
-            // Vorgabe mit falschem Typ aus einer policy.json, die eine ältere Version noch angenommen hat: nichts ändern.
-            SaveStatus = Loc.Instance["Company_Err_config_invalid"];
-            return;
-        }
-        // W2-FIX (Prüfer-Befund 1): Die Vorgabe kann ein anderes Ziel haben (Host, eigener Anbieter gleicher ID, Proxy). Eigene
-        // Keys, die danach neu dorthin gingen, verwerfen wie beim Import (K1).
-        Task<IReadOnlyCollection<string>> StoredAsync() => Cli.SyncCommands.StoredKeysAsync(_secrets, CancellationToken.None, before,
-            after.Providers.Custom.Select(c => ProvidersSettings.CustomPrefix + c.Id));
-        var stored = await StoredAsync();
-        var drops = KeyRoutes.Dropped(before, after, stored);
-        if (drops.Any(d => KeyPinned(d.Name)))
-        {
-            SaveStatus = Loc.Instance["Key_LockedTarget"]; // ein gesperrter Key wird nicht gelöscht, auch nicht für die Vorgabe
-            return;
-        }
-        foreach (var drop in drops)
-        {
-            await _secrets.DeleteAsync(drop.Name, CancellationToken.None);
-        }
-        await ApplyAsync(Next, async () =>
-        {
-            try
-            {
-                return stored.Except(await StoredAsync()).Any() ? "Key_ResetRemoved" : "Settings_Saved";
-            }
-            catch (Exception e) when (KeyFieldViewModel.IsStoreError(e))
-            {
-                return "Key_StoreError"; // ob der Key noch da ist, lässt sich gerade nicht sagen
-            }
-        });
-    }
-
     /// <summary>Gültige Änderung an der Kopie: im Fenster sofort speichern.</summary>
     internal void Touch()
     {
@@ -236,13 +190,14 @@ public sealed partial class SettingsViewModel
     /// Richtlinie der App jetzt, nicht die beim Öffnen: Die IT kann sie bei offenem Fenster ändern.
     /// </summary>
     /// <param name="build">Neuer Stand auf der Grundlage dessen, was die App gerade hat.</param>
-    /// <param name="savedStatus">Meldung nach gelungenem Speichern; null = „Gespeichert“.</param>
-    private async Task<bool> ApplyAsync(Func<WhisperLoomSettings> build, Func<Task<string>>? savedStatus = null)
+    /// <param name="reset">„Auf Firmenvorgabe zurücksetzen“: Keys, die dabei gehen, und die Meldung dazu; sonst null.</param>
+    private async Task<bool> ApplyAsync(Func<WhisperLoomSettings> build, ResetKeys? reset = null)
     {
-        WhisperLoomSettings result;
+        WhisperLoomSettings live, result;
         while (true)
         {
-            var (live, policy) = (_controller.Settings, LivePolicy);
+            PolicySettings policy;
+            (live, policy) = (_controller.Settings, LivePolicy);
             result = build();
             if (policy.IsActive)
             {
@@ -250,15 +205,13 @@ public sealed partial class SettingsViewModel
                 ShowPolicyErrors(preview.Errors);
                 if (!preview.CanApply)
                 {
-                    SaveStatus = string.Join(Environment.NewLine, preview.Errors);
-                    return false;
+                    return await FailedAsync(string.Join(Environment.NewLine, preview.Errors));
                 }
                 result = preview.Settings!;
             }
-            if (await ReleaseKeysAsync(result) is { } error)
+            if (await ReleaseKeysAsync(result, reset) is { } error)
             {
-                SaveStatus = Loc.Instance[error];
-                return false;
+                return await FailedAsync(Loc.Instance[error]);
             }
             if (ReferenceEquals(live, _controller.Settings) && ReferenceEquals(policy, LivePolicy))
             {
@@ -266,7 +219,7 @@ public sealed partial class SettingsViewModel
             }
             // Während die Key-Ablage antwortete (Secret Service), kam ein reload oder Abgleich: Der berechnete Stand überschriebe
             // dessen Werte und Sperren. Also neu berechnen und neu prüfen.
-            await RestoreKeysAsync();
+            await RestoreKeysAsync(reset);
         }
         // Nur bei geänderter Oberflächensprache umschalten: sonst setzte jeder Sofort-Commit „Wie System“ neu auf die OS-Sprache.
         var uiLanguage = SettingsStore.Desktop(result).UiLanguage;
@@ -283,9 +236,8 @@ public sealed partial class SettingsViewModel
             // nächste Änderung muss diese mitschreiben (Basis bleibt). Sonst scheiterte erst das Löschen des Verlaufs (TS-WFLAKY).
             if (!ReferenceEquals(_controller.Settings, result))
             {
-                await RestoreKeysAsync();
-                SaveStatus = Loc.Instance["Settings.SaveFailed"];
-                return false;
+                await RestoreKeysAsync(reset);
+                return await FailedAsync(Loc.Instance[reset is null ? "Settings.SaveFailed" : "Settings_ResetFailed"]);
             }
             status = "Settings_HistoryClearError";
         }
@@ -299,12 +251,18 @@ public sealed partial class SettingsViewModel
         {
             status = "Key_StoreError";
         }
-        else if (status == "Settings_Saved" && savedStatus is not null)
+        else if (status == "Settings_Saved" && reset is not null)
         {
-            status = await savedStatus();
+            status = await ResetStatusAsync(reset, live, result);
         }
         SaveStatus = Loc.Instance[status];
         return true;
+
+        async Task<bool> FailedAsync(string text)
+        {
+            SaveStatus = reset is null ? text : await ResetFailedAsync(reset, text, live, result);
+            return false;
+        }
     }
 
     /// <summary>Verstöße („stt.baseUrl: …“) als Inline-Fehler am Pfad.</summary>
