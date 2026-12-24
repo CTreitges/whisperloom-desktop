@@ -279,21 +279,27 @@ public sealed partial class DictationController : ObservableObject
         var historyTurnedOff = Settings.History.Enabled && !settings.History.Enabled;
         _saveSettings(settings);
         Settings = settings;
-        HistoryClearPending = !settings.History.Enabled && (historyTurnedOff || HistoryClearPending);
+        HistoryClearPending &= !settings.History.Enabled;
         if (historyTurnedOff)
         {
             // Auch „erneut einfügen“ zeigt danach keinen alten Text mehr. Nicht beim Nachholen: Dann stammt er von einem späteren Diktat.
             LastRaw = "";
             LastResult = "";
         }
-        if (HistoryClearPending)
+        if (historyTurnedOff || HistoryClearPending)
         {
             try
             {
                 await _history.ClearAsync(CancellationToken.None);
             }
-            catch (IOException e) when (!historyTurnedOff)
+            catch (IOException e)
             {
+                // Erst jetzt vormerken: Während des Leerens wartet sonst jedes weitere Übernehmen mit. Inzwischen wieder an: nichts nachholen.
+                HistoryClearPending = !Settings.History.Enabled;
+                if (historyTurnedOff)
+                {
+                    throw;
+                }
                 // Dieser Aufruf hat mit dem Verlauf nichts zu tun, und gespeichert ist er: kein Fehler für Abgleich, Beitritt oder reload.
                 _log.Event("history.cleared", ("status", "error"), ("errorClass", e.GetType().Name));
                 return;
