@@ -48,7 +48,7 @@ Christof 02.11.2026 (Vorfall: das nächste Diktat sollte starten, eingefügt wur
 
 | Android | Desktop | Begründung |
 |---|---|---|
-| `AccessResolver.resolveLlm` und beide Ersatz-Zugänge: gleicher Anbieter ohne eigenen Key erbt ihn nur bei gleichem Schema, Host und Port (oder leerer Adresse), auch bei festen Anbietern (Android #93) | Bei „Eigener Server“ und Ollama ebenso (Ersatz-Zugänge: nur bei gleicher Adresse); bei festen Anbietern erbt der Desktop ihn noch bei jeder Adresse. Offen, folgt getrennt | Stehen Erkennung und Text auf „Eigener Server“ mit verschiedenen Adressen, ging Server As Key an Server B, obwohl das Key-Feld „Kein Key gespeichert“ zeigt. Bei festen Anbietern verwirft der Import den gespeicherten Key, wenn eine Datei die Adresse ändert; `derKeyEinesKatalogAnbietersGehtNieAnEineFremdeAdresse` ist deshalb noch nicht übertragen |
+| `AccessResolver.resolveLlm` und beide Ersatz-Zugänge: gleicher Anbieter ohne eigenen Key erbt ihn nur bei gleichem Schema, Host und Port (oder leerer Adresse), auch bei festen Anbietern (Android #93) | Bei „Eigener Server“ und Ollama ebenso (Ersatz-Zugänge: nur bei gleicher Adresse); bei festen Anbietern erbt der Desktop ihn noch bei jeder Adresse. Offen, folgt getrennt | Stehen Erkennung und Text auf „Eigener Server“ mit verschiedenen Adressen, ging Server As Key an Server B, obwohl das Key-Feld „Kein Key gespeichert“ zeigt. Bei festen Anbietern verwirft der Import den gespeicherten Key der Erkennung nur, wenn für den Zugang mit der fremden Adresse kein eigener Key gespeichert ist; ein erst danach eingegebener Key wird auch dorthin geschickt. `derKeyEinesKatalogAnbietersGehtNieAnEineFremdeAdresse` wird mit dem Fix übertragen |
 
 ## Verhalten: Stufen-Auflösung und Ollama-Kontext (TS-WSTUFEN)
 
