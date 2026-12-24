@@ -692,6 +692,7 @@
   "State_processing": "Processing …",
   "State_recording": "Recording",
   "Sync_Applied": "Imported.",
+  "Sync_DesktopType": "\"{0}\" has the wrong type, e.g. text instead of a number. Nothing was imported. Correct the value or choose a file created with \"Export\".",
   "Sync_Apply": "Apply changes",
   "Sync_DictationTarget": "Warning: dictations will also go to {0} (recognition or text refinement). Only apply if you trust that server.",
   "Sync_EnterDisabled": "Profile \"{0}\": \"Enter afterwards\" is turned off (foreign file). Turn it on in the profile itself if needed.",

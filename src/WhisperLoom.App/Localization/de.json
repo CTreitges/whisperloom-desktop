@@ -692,6 +692,7 @@
   "State_processing": "Verarbeite …",
   "State_recording": "Aufnahme läuft",
   "Sync_Applied": "Importiert.",
+  "Sync_DesktopType": "„{0}“ hat einen falschen Typ, z. B. Text statt einer Zahl. Es wurde nichts übernommen. Korrigiere den Wert oder wähle eine mit „Exportieren“ erzeugte Datei.",
   "Sync_Apply": "Änderungen übernehmen",
   "Sync_DictationTarget": "Achtung: Diktate gehen künftig auch an {0} (Erkennung bzw. Textverbesserung). Nur übernehmen, wenn du dem Server vertraust.",
   "Sync_EnterDisabled": "Profil „{0}“: „Enter danach“ ist ausgeschaltet (fremde Datei). Bei Bedarf im Profil selbst einschalten.",
