@@ -3,13 +3,16 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using WhisperLoom.App.Cli;
 using WhisperLoom.App.Output;
 using WhisperLoom.App.Platform.Windows.TextOutput;
 using WhisperLoom.App.Secrets;
 using WhisperLoom.App.Tests.Windows;
 using WhisperLoom.App.ViewModels;
 using WhisperLoom.App.Views;
+using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
+using WhisperLoom.Core.History;
 
 namespace WhisperLoom.App.Tests.Security;
 
@@ -115,6 +118,90 @@ public sealed class SecOutputControlCharsTest
         var runner = new RecordingRunner();
         await new ClipboardOutputSink(runner, [("fake-copy", [])]).WriteAsync("\u001b\u0007", CancellationToken.None);
         Assert.Equal("", runner.Stdin); // wie „nichts erkannt“: leerer Text, keine Steuerzeichen
+    }
+
+    [Fact]
+    public async Task Einfuegen_zaehlt_die_entfernten_Steuerzeichen()
+    {
+        var rig = new InsertRig();
+
+        await rig.Inserter.InsertAsync(42, Dirty + "\u2028", InsertMode.Paste, pressEnter: false, CancellationToken.None);
+        Assert.Equal(4, rig.Inserter.LastControlChars);
+
+        await rig.Inserter.InsertAsync(42, "sauber\n", InsertMode.Paste, pressEnter: false, CancellationToken.None);
+        Assert.Equal(0, rig.Inserter.LastControlChars);
+    }
+
+    [Fact]
+    public async Task Ausgabedatei_bekommt_den_bereinigten_Text()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "wl-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var file = Path.Combine(dir, "out.txt");
+            await new FileOutputSink(file).WriteAsync(Dirty + "\u2029Ende\n", CancellationToken.None);
+            Assert.Equal("echo ab Ende\n", await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    // AppHost läuft auf dem UI-Thread (setzt die UI-Sprache, an der Bindungen hängen).
+    [AvaloniaFact]
+    public async Task Kopieren_aus_dem_Verlauf_zaehlt_und_prueft_den_bereinigten_Text()
+    {
+        using var f = new ControllerFixture();
+        var sink = new CaptureSink();
+        var host = new AppHost(new AppOptions(f.DataDir), new MemorySecretStore(), _ => f.Pipeline, f.Recorder, sink);
+
+        Assert.False(await host.CopyTextAsync("\u001b\u0007")); // nichts übrig: weder „kopiert“ noch eine geleerte Zwischenablage
+        Assert.Empty(sink.Written);
+        Assert.Equal((0, 0), host.CopyCount);
+
+        Assert.True(await host.CopyTextAsync(Dirty));
+        Assert.Equal(["echo ab"], sink.Written);
+        Assert.Contains(" copy status=ok chars=7\n", f.LogText, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task Neu_verarbeiten_uebernimmt_den_alten_Rohtext_bereinigt()
+    {
+        using var f = new ControllerFixture(new WhisperLoomSettings { Refine = new RefineSettings { Stage = "off" } });
+        const string raw = Dirty + "\u2028dir"; // der Zeilentrenner wird kein Umbruch: eingefügt in eine Konsole liefe sonst die erste Zeile
+        var old = new HistoryEntry(FileHistoryStore.NewId(f.Now), f.Now, "de", 1000, raw, raw, Refinement.Off, "Fake-STT");
+        await f.History.AddAsync(old, CancellationToken.None);
+        f.Now = f.Now.AddMinutes(1);
+
+        Assert.Equal("done", await f.Controller.ReprocessAsync("polish", old.Id));
+
+        Assert.Equal("echo ab dir", f.Controller.LastRaw);
+        var history = await f.History.ListAsync(CancellationToken.None);
+        Assert.Equal(["echo ab dir", raw], history.Select(e => e.Raw)); // der alte Eintrag bleibt, wie er ist
+    }
+
+    [AvaloniaFact]
+    public async Task Diktat_Log_nennt_nur_die_Zahl_der_Steuerzeichen()
+    {
+        using var f = new ControllerFixture(pipeline: new CountingPipeline());
+
+        f.Controller.Start();
+        Assert.Equal("done", await f.Controller.StopAsync());
+
+        var line = Assert.Single(f.LogText.Split('\n'), l => l.Contains(" dictation status=ok ", StringComparison.Ordinal));
+        Assert.Contains(" controlChars=3 ", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("geheim", f.LogText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Liefert ein Diktat, dessen Antworten drei Steuerzeichen enthielten.</summary>
+    private sealed class CountingPipeline : IDictationPipeline
+    {
+        public Task<DictationResult> RunAsync(DictationRequest request, CancellationToken ct) => Task.FromResult(
+            new DictationResult("geheimer text", "de", 1000, new RefinedText(request.Refinement, "Geheimer Text.", ControlChars: 3), "Fake-STT"));
+
+        public Task<RefinedText> RefineAsync(string raw, string language, Refinement refinement, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 
     [AvaloniaFact]

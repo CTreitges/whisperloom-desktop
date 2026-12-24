@@ -49,6 +49,7 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
     {
         SyncFieldNames.CaseDuplicate => Localization.Loc.Instance["Fix_SyncFieldCase"],
         SyncFieldNames.DottedName => Localization.Loc.Instance["Fix_SyncFieldDot"],
+        SyncFieldNames.PolicyPathCase => Localization.Loc.Instance["Fix_SyncPolicyPath"],
         SyncDocument.EmptyEntry => Localization.Loc.Instance["Fix_SyncEmptyEntry"],
         SyncDocument.BrokenText => Localization.Loc.Instance["Fix_SyncBrokenText"],
         _ => null,

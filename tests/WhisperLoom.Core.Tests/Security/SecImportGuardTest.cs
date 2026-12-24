@@ -39,7 +39,8 @@ public sealed class SecImportGuardTest
         {
             return SyncFixtures.Import(json, current);
         }
-        catch (SyncFormatException)
+        // Nur dieser Grund zählt: Eine aus anderem Anlass abgelehnte Datei (Tippfehler im Test) wäre kein Nachweis.
+        catch (SyncFormatException e) when (e.Code == SyncFieldNames.CaseDuplicate)
         {
             return null;
         }

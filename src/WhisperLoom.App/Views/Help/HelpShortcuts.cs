@@ -9,7 +9,7 @@ public sealed record HelpShortcutView(string LabelKey, string Keys)
 {
     public string Label => Loc.Instance[LabelKey];
 
-    public bool IsOff => Keys.Length == 0;
+    public bool IsOff => string.IsNullOrWhiteSpace(Keys);
 
     public string KeysText => IsOff ? Loc.Instance["Help_Short_Off"] : KeyNames.Display(Keys);
 }
