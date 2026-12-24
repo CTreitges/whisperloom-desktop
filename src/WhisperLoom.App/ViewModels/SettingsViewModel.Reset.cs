@@ -114,13 +114,14 @@ public sealed partial class SettingsViewModel
     {
         public bool InWindow { get; } = inWindow;
 
-        /// <summary>Ein Key ließ sich nicht zurücklegen, weil die Ablage nicht antwortete. Ob er fehlt, weiß dann nur sie.</summary>
+        /// <summary>Ein gelöschter Key ließ sich nicht zurücklegen, weil die Ablage nicht mehr antwortete.</summary>
         public bool IsUnrestored { get; private set; }
 
         /// <summary>Was wirklich gespeichert ist, nie ein Key der Firma (<see cref="CompanySecretStore"/>).</summary>
         private readonly ISecretStore _own = (store as CompanySecretStore)?.UserStore ?? store;
         private readonly Dictionary<string, string> _taken = new(StringComparer.Ordinal);
         private readonly HashSet<string> _before = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _removed = new(StringComparer.Ordinal);
         private WhisperLoomSettings? _from;
 
         /// <summary>Namen der gespeicherten eigenen Keys, samt denen eigener Anbieter aus beiden Ständen.</summary>
@@ -148,6 +149,7 @@ public sealed partial class SettingsViewModel
                 {
                     _taken[drop.Name] = key; // vor dem Löschen: Scheitert es, sagt die Ablage selbst, ob er noch da ist
                     await _own.DeleteAsync(drop.Name, CancellationToken.None);
+                    _removed.Add(drop.Name);
                 }
             }
             return true;
@@ -172,7 +174,7 @@ public sealed partial class SettingsViewModel
                 }
                 catch (Exception e) when (KeyFieldViewModel.IsStoreError(e))
                 {
-                    IsUnrestored = true; // Die Meldung sagt, dass der Key fehlt. Die übrigen kommen trotzdem zurück.
+                    IsUnrestored |= _removed.Contains(name); // Die Meldung sagt, dass der Key fehlt. Die übrigen kommen trotzdem zurück.
                 }
             }
         }

@@ -246,6 +246,24 @@ public sealed class ResetKeepsKeyTest
         Assert.Equal(Lines("Key_StoreError", "Key_ResetLost"), r.Notice);
     }
 
+    /// <summary>Schon das erste Löschen scheitert: Es ist nichts verloren, also steht auch nichts davon da.</summary>
+    [AvaloniaFact]
+    public async Task If_the_store_is_away_before_anything_was_removed_no_loss_is_reported()
+    {
+        using var r = new Rig(OwnServer(), OpenAiDefault);
+        r.Store.Values[SecretNames.Stt] = ServerKey;
+        r.Store.OnDelete = _ =>
+        {
+            r.Store.FailGet = r.Store.FailSet = true;
+            throw new IOException("Test: Ablage weg");
+        };
+
+        await r.ResetAsync("stt.providerId");
+
+        Assert.Equal(ServerKey, r.Store.Values[SecretNames.Stt]);
+        Assert.Equal(Lines("Key_StoreError"), r.Notice);
+    }
+
     /// <summary>Kommt während des Zurücksetzens ein <c>reload</c>, ist das Fenster noch immer das Fenster: Das Modell bleibt.</summary>
     [AvaloniaFact]
     public async Task A_reload_during_the_reset_does_not_clear_the_model_in_the_settings_window()

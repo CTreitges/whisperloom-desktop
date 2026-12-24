@@ -131,7 +131,7 @@ public sealed partial class SetupViewModel
         return done;
     }
 
-    /// <summary>Neuaufbau, der noch auf die Key-Ablage wartet; „Fertig“ und „Später fortsetzen“ warten darauf.</summary>
+    /// <summary>Neuaufbau, der noch einen Key mitnimmt oder zurücknimmt; „Fertig“ und „Später fortsetzen“ warten darauf.</summary>
     private Task _keysMoving = Task.CompletedTask;
 
     /// <returns>false = der Assistent ist inzwischen zu; nichts mehr speichern.</returns>
@@ -147,14 +147,26 @@ public sealed partial class SetupViewModel
     /// <summary>Key-Felder der neuen Arbeitskopie füllen, nachdem der Key eines weggefallenen Servers aus der Ablage ist.</summary>
     private async Task LoadKeysAsync(SettingsViewModel old, SettingsViewModel fresh)
     {
-        var saving = old.SttKey.SaveKeyCommand.ExecutionTask is { IsCompleted: false };
-        await TakeBackKeyAsync(old, KeyTargets(fresh)); // Ablage nicht erreichbar: LoadKeysAsync meldet es, der Abschluss holt es nach
-        if (saving && !_disposed)
+        var moving = MoveKeyAsync(old, fresh);
+        _keysMoving = Task.WhenAll(_keysMoving, moving); // ohne das Lesen für die Anzeige: Darauf muss „Fertig“ nicht warten
+        if (await moving)
         {
-            TakeLateKey(old.SttKey);
             await Settings.LoadKeysAsync(); // nach einem weiteren Neuaufbau nicht mehr „fresh“
         }
         await fresh.LoadKeysAsync();
+    }
+
+    /// <returns>true = in der neuen Kopie kann ein nachgeholter Key liegen.</returns>
+    private async Task<bool> MoveKeyAsync(SettingsViewModel old, SettingsViewModel fresh)
+    {
+        var saving = old.SttKey.SaveKeyCommand.ExecutionTask is { IsCompleted: false };
+        await TakeBackKeyAsync(old, KeyTargets(fresh)); // Ablage nicht erreichbar: LoadKeysAsync meldet es, der Abschluss holt es nach
+        if (!saving || _disposed)
+        {
+            return false;
+        }
+        TakeLateKey(old.SttKey);
+        return true;
     }
 
     /// <summary>
