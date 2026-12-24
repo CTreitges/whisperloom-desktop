@@ -111,7 +111,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   connected devices once. The server's sync interval counts up to one day.
 - **Control characters** (security audit F7, #92): control characters and bidirectional formatting characters are removed
   from the text before it is typed, pasted or copied; line breaks and tabs stay, unusual line separators become a line
-  break before the text rules and a space at the output.
+  break before the text rules and a space at the output. An AI answer of control characters only now counts as failed, so
+  the fallback provider or the local model takes over. “Process again” stores an old raw text without them, copying an entry
+  that consists only of them no longer reports “copied”, and the log counts them per dictation and insertion
+  (`controlChars=n`, never the text).
 - **Console protection** (security audit F6, #93): the protection for own modes in consoles (one line, no Enter) now also
   covers Git Bash, PuTTY, KiTTY, Alacritty, WezTerm, ConEmu, Tabby, Cursor and Windsurf/Devin. Two import warnings show
   the names of foreign modes without control characters.

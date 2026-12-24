@@ -61,9 +61,10 @@ public sealed partial class AppHost
     /// „Kopieren“ aus Verlauf bzw. Tray: Text verlässlich in die Zwischenablage (Wiederholungen und Gegenprobe stecken in der
     /// Zwischenablage-Senke), ohne Einfügen. Kein Text im Log.
     /// </summary>
-    /// <returns>true = kopiert.</returns>
+    /// <returns>true = kopiert; false auch, wenn nach der Bereinigung (F7) nichts übrig bleibt.</returns>
     public async Task<bool> CopyTextAsync(string text)
     {
+        text = OutputText.CleanForOutput(text);
         if (text.Length == 0)
         {
             return false;

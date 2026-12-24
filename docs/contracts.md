@@ -132,7 +132,7 @@ Ablagefehler: `IOException`.
 | `AudioBuffer` | `ReadOnlyMemory<short> Samples`, `SampleRate` (16 000), `DurationMs`, `IsEmpty`. |
 | `DictationRequest` | `Audio`, `Language`, `Refinement`. |
 | `DictationResult` | `Raw`, `Language` (wirksam), `DurationMs`, `Result` (`RefinedText`), `SttLabel`, `UsedSttFallback`, `SttId` (WLD-INT-15, additiv: Anbieter-ID = `ITranscriptionBackend.Id` fürs Log, null = unbekannt), `Text`. |
-| `RefinedText` | `Refinement`, `Text`, `Model?`, `Skipped?`, `Note?`, `SkippedClass?` (Fehlerklasse zu `Skipped`, fürs Log; TS-WSTUFEN, additiv), `Refined` (= Model gesetzt). Port von `Refined`. |
+| `RefinedText` | `Refinement`, `Text`, `Model?`, `Skipped?`, `Note?`, `SkippedClass?` (Fehlerklasse zu `Skipped`, fürs Log; TS-WSTUFEN, additiv), `ControlChars` (Zahl der Steuerzeichen aus Erkennung und KI-Antworten, fürs Log; additiv), `Refined` (= Model gesetzt). Port von `Refined`. |
 | `TranscriptResult` | `Text`, `DetectedLanguage?`. |
 | `ProviderInfo`, `ModelOption` | Katalogdaten eines Anbieters (Port der Daten von `Provider`/`ModelOption`), keine Keys. |
 | `ApiStyle` | `OpenAi`, `Ollama`, `ElevenLabs`. |

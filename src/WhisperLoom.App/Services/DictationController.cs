@@ -334,6 +334,8 @@ public sealed partial class DictationController : ObservableObject
                 ("refineSkipped", result.Result.Skipped is not null),
                 // TS-WSTUFEN: warum ohne KI, als Fehlerklasse (z. B. RefineTruncatedException), nie die Meldung selbst.
                 ("refineErrorClass", result.Result.SkippedClass),
+                // Audit F7: so viele Steuerzeichen brachten Erkennung und KI-Antworten mit; nur die Zahl.
+                ("controlChars", result.Result.ControlChars),
                 ("output", _output.Kind));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
