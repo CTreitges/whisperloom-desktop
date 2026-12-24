@@ -330,10 +330,7 @@ public sealed partial class DictationController : ObservableObject
             LastRefined = job.Refined = result.Result;
             try
             {
-                // Eigener Modus: die Senke gibt in Konsolen ohne Enter und einzeilig aus (Vertrag Nachtrag V2).
-                await (job.Output is ICustomModeAwareOutput aware
-                    ? aware.WriteAsync(result.Text, refinement.Custom is not null, CancellationToken.None)
-                    : job.Output.WriteAsync(result.Text, CancellationToken.None));
+                await DeliverAsync(job.Output, result.Result);
             }
             catch (IOException)
             {
@@ -358,6 +355,7 @@ public sealed partial class DictationController : ObservableObject
                 ("refineSkipped", result.Result.Skipped is not null),
                 // TS-WSTUFEN: warum ohne KI, als Fehlerklasse (z. B. RefineTruncatedException), nie die Meldung selbst.
                 ("refineErrorClass", result.Result.SkippedClass),
+                ("refineUnchanged", result.Result.Unchanged),
                 // Audit F7: so viele Steuerzeichen brachten Erkennung und KI-Antworten mit; nur die Zahl.
                 ("controlChars", result.Result.ControlChars),
                 ("output", _output.Kind));

@@ -45,9 +45,14 @@ public sealed partial class StageViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Etikett am Ergebnis: „Glätten · KI“ bzw. „Mein Modus · KI“; leer, wenn „Aus“ gilt (dann ist das Ergebnis der bereinigte
-    /// Rohtext). Ein aktiver eigener Modus gilt vor der Stufe, eine von IT festgelegte Stufe vor ihm.
+    /// Rohtext). Ein aktiver eigener Modus gilt vor der Stufe, eine von IT festgelegte Stufe vor ihm. Kam das gezeigte Ergebnis
+    /// ohne KI zustande (ausgefallen oder übersprungen), steht „ohne KI“ da.
     /// </summary>
-    public string ResultBadge => Controller.ActiveModeKey == RefineMode.Off.Key() ? "" : Loc.Instance.Format("Stage_ResultBadge", StageText);
+    public string ResultBadge => Controller.ActiveModeKey == RefineMode.Off.Key() ? ""
+        : Loc.Instance.Format(ResultUsedAi ? "Stage_ResultBadge" : "Stage_ResultBadgeRaw", StageText);
+
+    /// <summary>false nur, wenn ein Ergebnis dasteht, das die KI bearbeiten sollte und nicht bearbeitet hat.</summary>
+    public bool ResultUsedAi => !(Controller.LastResult.Length > 0 && Controller.LastRefined is { Refined: false, Refinement.Mode: not RefineMode.Off });
 
     public bool HasResultBadge => ResultBadge.Length > 0;
 
@@ -182,6 +187,7 @@ public sealed partial class StageViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(LanguageChipText));
         OnPropertyChanged(nameof(ResultBadge));
         OnPropertyChanged(nameof(HasResultBadge));
+        OnPropertyChanged(nameof(ResultUsedAi));
         OnPropertyChanged(nameof(ShowPause));
         Tick();
     }

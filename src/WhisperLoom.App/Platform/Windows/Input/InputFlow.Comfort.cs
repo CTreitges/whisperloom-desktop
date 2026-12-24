@@ -89,7 +89,7 @@ public sealed partial class InputFlow
         return true;
     }
 
-    /// <summary>Hinweis nach dem Halten: Fehler bzw. „ohne KI eingefügt“ – aus dem Ergebnis genau dieses Diktats.</summary>
+    /// <summary>Hinweis nach dem Halten: Fehler bzw. „ohne KI eingefügt“, „nichts zu ändern“ – aus dem Ergebnis genau dieses Diktats.</summary>
     private void AfterResult(StopOutcome outcome)
     {
         if (outcome.Code == "error")
@@ -98,19 +98,20 @@ public sealed partial class InputFlow
         }
         else if (outcome.Code == "done")
         {
-            HintIfRawOnly(outcome.Refined);
+            HintAfterRefine(outcome.Refined);
         }
     }
 
     /// <summary>
-    /// KI gescheitert, Rohtext eingefügt (Android: Rohtext mit Hinweis, W2-OUT): Hinweis, sofern kein anderer wichtiger ist
-    /// (Kopiert, Passwortfeld).
+    /// KI gescheitert, Rohtext eingefügt (Android: Rohtext mit Hinweis, W2-OUT), oder die KI hat nichts geändert: Hinweis. Steht
+    /// schon „Kopiert“ da, ersetzt ihn einer, der beides sagt.
     /// </summary>
-    private void HintIfRawOnly(Core.Contracts.RefinedText? refined)
+    private void HintAfterRefine(Core.Contracts.RefinedText? refined)
     {
-        if (refined?.Skipped is not null && _sink.LastOutcome is { } outcome && outcome.Hint() == Core.Output.OutputHint.None)
+        if (refined is { Notice: not Core.Contracts.RefineNotice.None and var notice } && _sink.LastOutcome is { } outcome
+            && outcome.Hint() != Core.Output.OutputHint.PasswordField)
         {
-            Toast("Output_Hint_RawOnly");
+            Toast(Output.OutputHints.Key(outcome.Hint(), notice));
         }
     }
 
@@ -188,10 +189,14 @@ public sealed partial class InputFlow
     public void ShowFallback(InsertOutcome outcome) => ShowHint(outcome.Hint());
 
     /// <summary>Hinweis anzeigen (auch für Tray-Kopieren und Ausgaben ohne Einfügen).</summary>
-    public void ShowHint(Core.Output.OutputHint hint)
+    /// <param name="notice">Dazu, wenn die KI ausgefallen ist oder nichts geändert hat.</param>
+    public void ShowHint(Core.Output.OutputHint hint, Core.Contracts.RefineNotice notice = Core.Contracts.RefineNotice.None)
     {
         switch (hint)
         {
+            case Core.Output.OutputHint.Copied when notice != Core.Contracts.RefineNotice.None:
+                Toast(Output.OutputHints.Key(hint, notice));
+                break;
             case Core.Output.OutputHint.Copied:
                 // „Kopiert – einfügen mit Strg+V“ mit Tastenkappe (overlay.html Befund 9).
                 _ui.ShowHint("toast", "WhisperLoom", Loc.Instance["Hint_Copied"], ToastDuration, _target, Pill.HintTone.Copied, [Loc.Instance["Keycap_Paste"]]);

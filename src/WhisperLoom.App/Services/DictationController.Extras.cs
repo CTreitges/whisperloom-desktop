@@ -101,6 +101,30 @@ public sealed partial class DictationController
     public async Task<IReadOnlyList<HistoryEntry>> HistoryIfEnabledAsync() =>
         Settings.History.Enabled ? await _history.ListAsync(CancellationToken.None) : [];
 
+    /// <summary>
+    /// Ergebnis, das gerade ausgegeben wird; sonst null. Der Hinweis „Kopiert“ entsteht mitten in der Ausgabe und sagt so gleich
+    /// dazu, wenn die KI ausgefallen ist oder nichts geändert hat.
+    /// </summary>
+    internal RefinedText? Delivering { get; private set; }
+
+    /// <summary>
+    /// Ergebnis ausgeben. Eigener Modus: Die Senke gibt in Konsolen ohne Enter und einzeilig aus (Vertrag Nachtrag V2, F9).
+    /// </summary>
+    private async Task DeliverAsync(IOutputSink sink, RefinedText refined)
+    {
+        Delivering = refined;
+        try
+        {
+            await (sink is ICustomModeAwareOutput aware
+                ? aware.WriteAsync(refined.Text, refined.Refinement.Custom is not null, CancellationToken.None)
+                : sink.WriteAsync(refined.Text, CancellationToken.None));
+        }
+        finally
+        {
+            Delivering = null;
+        }
+    }
+
     /// <summary>Ob <see cref="LastResult"/> aus einem eigenen Modus stammt (X-5, WD-FIXES).</summary>
     public bool LastResultCustom { get; private set; }
 
@@ -194,10 +218,7 @@ public sealed partial class DictationController
             LastRefined = refined;
             try
             {
-                // Eigener Modus: in Konsolen ohne Enter und einzeilig, wie beim Diktat (Vertrag Nachtrag V2, F9).
-                await (_output is ICustomModeAwareOutput aware
-                    ? aware.WriteAsync(refined.Text, refinement.Custom is not null, CancellationToken.None)
-                    : _output.WriteAsync(refined.Text, CancellationToken.None));
+                await DeliverAsync(_output, refined);
             }
             catch (IOException)
             {

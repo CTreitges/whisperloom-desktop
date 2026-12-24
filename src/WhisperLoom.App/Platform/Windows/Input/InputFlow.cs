@@ -304,7 +304,7 @@ public sealed partial class InputFlow
         _ui.HideOverlay();
         if (!rewrite && outcome.Code == "done")
         {
-            HintIfRawOnly(outcome.Refined);
+            HintAfterRefine(outcome.Refined);
         }
     }
 
