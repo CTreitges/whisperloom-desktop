@@ -5,7 +5,7 @@ using WhisperLoom.Core.History;
 namespace WhisperLoom.App.Services;
 
 /// <summary>Ergebnis von „Neu verarbeiten“ im Verlauf (Android <c>HistoryJobs.Finished</c>).</summary>
-/// <param name="Code">"saved", "skipped" (ohne KI, nichts gespeichert), "kept" (Fassung wurde inzwischen bearbeitet – bleibt),
+/// <param name="Code">"saved", "skipped" (ohne KI, nichts gespeichert), "no-key" (ebenso, weil der Key fehlt), "kept" (Fassung wurde inzwischen bearbeitet – bleibt),
 /// "gone" (Eintrag weg), "stage-locked", "error".</param>
 public sealed record ReprocessOutcome(string Code, HistoryEntry? Entry = null, string? Reason = null);
 
@@ -81,7 +81,7 @@ public sealed partial class DictationController
         {
             // Wie die dictation-Zeile: warum ohne KI, nur als Fehlerklasse (FOLGE-REPROCESS-LOG).
             _log.Event("reprocess", ("status", "skipped"), ("stage", stage), ("refineErrorClass", refined.SkippedClass), ("background", true));
-            return new ReprocessOutcome("skipped", Reason: refined.Skipped);
+            return new ReprocessOutcome(refined.Notice == RefineNotice.RawNoKey ? "no-key" : "skipped", Reason: refined.Skipped);
         }
         var current = await TryGetAsync(id);
         if (current is null)

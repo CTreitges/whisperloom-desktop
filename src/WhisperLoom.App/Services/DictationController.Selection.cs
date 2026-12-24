@@ -96,7 +96,7 @@ public sealed partial class DictationController
             var refined = await _pipeline.RefineAsync(selection.Trim(), language, refinement, ct);
             if (!refined.Refined)
             {
-                Fail("Selection_Failed", "RefineSkipped");
+                Fail(refined.Notice == RefineNotice.RawNoKey ? "Selection_NoKey" : "Selection_Failed", "RefineSkipped");
                 _log.Event("selection", ("status", "error"), ("errorClass", "RefineSkipped"), ("stage", LogStage(stage)));
                 return "error";
             }

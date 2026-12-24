@@ -92,6 +92,27 @@ public static class ServerUrlCheck
         return $"{u.Scheme}://{user}{u.Authority}{(hidesInPath ? "/***" : u.AbsolutePath)}{rest}";
     }
 
+    /// <summary>
+    /// Der Server, zu dem <paramref name="baseUrl"/> wirklich führt: Schema, Host und ein eigener Port. Ohne Nutzerteil
+    /// (<c>https://api.openai.com@fremd.example</c> ist <c>fremd.example</c>), fremde Schriftzeichen als <c>xn--…</c>. "" = keine Adresse.
+    /// </summary>
+    public static string ShownServer(string baseUrl)
+    {
+        try
+        {
+            if (!Uri.TryCreate(baseUrl.Trim(), UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+            {
+                return "";
+            }
+            var host = u.HostNameType == UriHostNameType.IPv6 ? $"[{u.IdnHost.Split('%')[0]}]" : u.IdnHost; // die Zone ist freier Text
+            return $"{u.Scheme}://{host}{(u.IsDefaultPort ? "" : $":{u.Port}")}";
+        }
+        catch (Exception e) when (e is IndexOutOfRangeException or UriFormatException)
+        {
+            return ""; // Fehler in .NET an „///\u202E“, siehe WithoutCredentials; IdnHost wirft an manchen Namen
+        }
+    }
+
     /// <summary>null = in Ordnung. Der /v1-Hinweis gilt nur für den eigenen Server.</summary>
     public static Problem? Check(string baseUrl, ProviderInfo provider)
     {

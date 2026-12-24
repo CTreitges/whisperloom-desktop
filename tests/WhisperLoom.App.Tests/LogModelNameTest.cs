@@ -28,6 +28,10 @@ public sealed class LogModelNameTest
     [InlineData("~/klein.gguf", "klein.gguf")]
     [InlineData("./klein.gguf", "klein.gguf")]
     [InlineData("muster/klein.gguf", "klein.gguf")]
+    [InlineData("muster/klein.gguf:Q4", "klein.gguf:Q4")]
+    [InlineData("muster/klein.safetensors", "klein.safetensors")]
+    [InlineData("muster/klein.BIN", "klein.BIN")]
+    [InlineData("hersteller/modell-GGUF:Q4", "hersteller/modell-GGUF:Q4")]
     [InlineData(@"muster\klein", "klein")]
     [InlineData("file:///home/muster/klein.gguf", "klein.gguf")]
     public void Nur_der_Dateiname_eines_Pfads(string? model, string? logged) => Assert.Equal(logged, AppLog.ModelName(model));

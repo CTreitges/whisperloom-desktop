@@ -43,13 +43,14 @@ public sealed class RefinePlan
     private volatile bool _primaryFailed;
     private int _controlChars;
 
-    internal RefinePlan(RefineRoute route, ApiAccess access, ApiAccess? fallback, ILocalRefiner? local, RefineServices services)
+    internal RefinePlan(RefineRoute route, ApiAccess access, ApiAccess? fallback, ILocalRefiner? local, RefineServices services, bool keyMissing = false)
     {
         Route = route;
         _access = access;
         _fallback = fallback;
         _local = local;
         _services = services;
+        KeyMissing = keyMissing;
     }
 
     public RefineRoute Route { get; }
@@ -57,8 +58,8 @@ public sealed class RefinePlan
     /// <summary>Steuerzeichen in allen Antworten, die durch <see cref="Clean"/> gingen; nur die Zahl, fürs Log (Audit F7).</summary>
     public int ControlChars => Volatile.Read(ref _controlChars);
 
-    /// <summary>Dem KI-Zugang fehlt der Key (<see cref="ApiAccess.KeyElsewhere"/>).</summary>
-    public bool KeyMissing => _access.KeyElsewhere;
+    /// <summary>Der KI-Zugang war gefragt, ihm fehlt aber der Key (<see cref="ApiAccess.KeyElsewhere"/>).</summary>
+    public bool KeyMissing { get; }
 
     /// <summary>Kein Ausfall, nur zur Info: der KI-Zugang ist gescheitert, der Fallback hat verbessert.</summary>
     public static string FallbackMessage(string provider) => $"KI-Zugang fehlgeschlagen — mit Fallback {provider} verbessert";

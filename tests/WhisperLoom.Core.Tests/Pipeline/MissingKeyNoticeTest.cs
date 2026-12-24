@@ -94,6 +94,31 @@ public sealed class MissingKeyNoticeTest : IAsyncLifetime
         Assert.Empty(_auth);
     }
 
+    /// <summary>„Online, sonst lokal“ wollte den Online-Zugang: Ohne Textmodell zählt der fehlende Key. „Lokal“ fragt ihn nie.</summary>
+    [Theory]
+    [InlineData(OfflineRefineRule.OnlineLocal, false, RefineNotice.RawNoKey, RefinePlan.MsgNoKey)]
+    [InlineData(OfflineRefineRule.OnlineLocal, true, RefineNotice.None, null)]
+    [InlineData(OfflineRefineRule.Local, false, RefineNotice.RawOnly, RefinePlan.MsgLocalMissing)]
+    public async Task With_local_recognition_the_rule_decides(OfflineRefineRule rule, bool model, RefineNotice expected, string? skipped)
+    {
+        _h.Offline(rule);
+        _h.LocalRefiner.Ready = model;
+
+        var result = (await _h.TranscribeAsync()).Result;
+
+        Assert.Equal((expected, skipped), (result.Notice, result.Skipped));
+        Assert.Empty(_auth);
+    }
+
+    /// <summary>Ohne Netz ist das der Grund, auch wenn der Key fehlt.</summary>
+    [Fact]
+    public async Task Without_a_network_the_network_is_named()
+    {
+        _h.NetworkOverride = (_, _) => false;
+
+        Assert.Equal(RefinePlan.MsgNoNet, (await _h.TranscribeAsync()).Result.Skipped);
+    }
+
     [Fact]
     public async Task Without_a_mode_there_is_no_notice()
     {

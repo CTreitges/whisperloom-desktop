@@ -222,9 +222,10 @@ public sealed class DictationPipeline(
         }
         else if (plan.Route is RefineRoute.Raw r)
         {
-            // „Überspringen“ ohne Hinweis ist gewollt, ein Zugang, dem nur der Key fehlt, nicht.
-            keyMissing = r.Hint is null && refinement.Mode != RefineMode.Off && plan.KeyMissing;
-            skipped = r.Hint is { } hint ? RefinePlan.Message(hint) : keyMissing ? RefinePlan.MsgNoKey : null;
+            // „Überspringen“ ohne Hinweis ist gewollt, ein Zugang, dem nur der Key fehlt, nicht. Der fehlende Key geht auch dem
+            // fehlenden Textmodell vor: Das war nur der Ersatz.
+            keyMissing = r.Hint != RefineHint.NoNet && refinement.Mode != RefineMode.Off && plan.KeyMissing;
+            skipped = keyMissing ? RefinePlan.MsgNoKey : r.Hint is { } hint ? RefinePlan.Message(hint) : null;
         }
         else
         {
@@ -285,7 +286,9 @@ public sealed class DictationPipeline(
         var route = RefineDecision.Route(engine, rule, stageActive, ownOnlineReady, network, localReady);
         // Ein unvollständiger Fallback springt gar nicht erst ein.
         var fallback = SettingsAccess.LlmFallback(s, keys, _cache, refinement) is { } f && SetupState.LlmReady(f) ? f : null;
-        return new RefinePlan(route, access, fallback, local, new RefineServices(http, prompts, _cleanup, _cache.RememberNoTemperature));
+        return new RefinePlan(route, access, fallback, local, new RefineServices(http, prompts, _cleanup, _cache.RememberNoTemperature),
+            // Regel „lokal“: Der Online-Zugang ist gar nicht gefragt.
+            keyMissing: access.KeyElsewhere && (engine != Engine.Offline || rule != OfflineRefineRule.Local));
     }
 
     private async Task RequireConfiguredAsync(WhisperLoomSettings s, AccessKeys keys, CancellationToken ct)

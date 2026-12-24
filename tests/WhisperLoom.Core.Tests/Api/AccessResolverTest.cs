@@ -167,6 +167,20 @@ public class AccessResolverTest
         Assert.Equal(SttKey, ResolveLlm(_stt, "openai", "https://api.openai.com:443/v1/", "", "").ApiKey);
     }
 
+    /// <summary>Nur ähnlich ist nicht derselbe: Nutzerteil, angehängter Host, Unterdomain, Punkt am Ende.</summary>
+    [Theory]
+    [InlineData("https://api.openai.com@fremd.example/v1")]
+    [InlineData("https://api.openai.com.fremd.example/v1")]
+    [InlineData("https://x.api.openai.com/v1")]
+    [InlineData("https://api.openai.com./v1")]
+    public void EineAehnlicheAdresseErbtKeinenKey(string url)
+    {
+        var same = ResolveLlm(_stt, "same", "", "", "");
+        Assert.Equal("", ResolveLlm(_stt, "openai", url, "", "").ApiKey);
+        Assert.Equal("", ResolveSttFallback(_stt, "openai", url, "", "").ApiKey);
+        Assert.Equal("", ResolveLlmFallback(_stt, same, "openai", url, "", "").ApiKey);
+    }
+
     /// <summary>Desktop: Der Zugang weiß, dass ihm nur deshalb ein Key fehlt. Ohne Grund für einen Hinweis bleibt er still.</summary>
     [Theory]
     [InlineData("openai", "https://llm.fremd.example/v1", "", true)]

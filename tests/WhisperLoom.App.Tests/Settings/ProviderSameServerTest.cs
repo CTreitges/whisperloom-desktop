@@ -141,18 +141,22 @@ public sealed class ProviderSameServerTest
 
     /// <summary>Fremde Adresse bei einem festen Anbieter: Der Key der Erkennung bleibt bei seinem Server, die Seite sagt, dass hier einer fehlt.</summary>
     [AvaloniaTheory]
-    [InlineData(false, "Für diese Adresse ist kein Key gespeichert. Braucht der Server einen, gib ihn hier ein.")]
-    [InlineData(true, "")] // von der IT gesperrt: Hier lässt sich keiner eingeben
-    public async Task A_fixed_provider_at_another_address_inherits_no_key(bool locked, string hint)
+    [InlineData(ServerB, false, "Für https://b.example.test ist kein Key gespeichert. Braucht dieser Server einen, gib hier seinen Key ein, keinen anderen.")]
+    [InlineData("https://api.openai.com@b.example.test/v1", false,
+        "Für https://b.example.test ist kein Key gespeichert. Braucht dieser Server einen, gib hier seinen Key ein, keinen anderen.")]
+    [InlineData(ServerB, true, "")] // von der IT gesperrt: Hier lässt sich keiner eingeben
+    public async Task A_fixed_provider_at_another_address_inherits_no_key(string address, bool locked, string hint)
     {
-        using var f = new ControllerFixture(TwoServers("openai"));
+        var s = TwoServers("openai");
+        s.Llm.BaseUrl = address;
+        using var f = new ControllerFixture(s);
         f.Controller.Policy = locked ? new PolicySettings { Locked = ["secrets.llm"] } : f.Controller.Policy;
         var store = new MemorySecretStore { Values = { [SecretNames.Stt] = KeyA } };
         var vm = Open(f, store);
 
         await vm.LoadKeysAsync();
 
-        Assert.Equal((ServerB, ""), await Llm.TargetAsync(f.Controller.Settings, store));
+        Assert.Equal((address, ""), await Llm.TargetAsync(f.Controller.Settings, store));
         Assert.Equal(hint, vm.LlmAddressHint);
 
         if (!locked)

@@ -51,7 +51,8 @@ festen Anbietern (Android #93, Christof 24.12.2026: „Nur beim selben Server“
 
 | Android | Desktop | Begründung |
 |---|---|---|
-| Fehlt der Key deshalb, kommt der Rohtext mit der Fehlermeldung des Servers | Eigener Hinweis nach dem Diktat (`RefineNotice.RawNoKey`, bei HTTP 401 oder 403) und unter dem Anbieter in den Einstellungen (`Key_MissingHere`); bei lokaler Erkennung mit „Online, sonst ohne KI“ auch ohne Anfrage | Sonst fällt die Textverbesserung nach dem Update aus, ohne dass jemand sieht, was zu tun ist |
+| Fehlt der Key deshalb, kommt der Rohtext mit der Fehlermeldung des Servers | Eigener Hinweis nach dem Diktat, bei der Markierung, beim Umschreiben und im Verlauf (`RefineNotice.RawNoKey`, bei HTTP 401 oder 403; bei lokaler Erkennung ohne Anfrage, wenn der Online-Zugang gefragt war und kein lokales Textmodell einspringt). In den Einstellungen steht unter dem Anbieter, für welchen Server der Key fehlt (`Key_MissingHere`) | Sonst fällt die Textverbesserung nach dem Update aus, ohne dass jemand sieht, was zu tun ist |
+| Bei einem festen Anbieter mit fremder Adresse steht immer eine Warnung mit dem Host (`sec_foreign_server`); ein Nutzerteil in der Adresse wird abgelehnt | Der Server steht nur im Hinweis auf den fehlenden Key und in der Import-Vorschau; ein Nutzerteil ist erlaubt | Bestand, offen |
 
 ## Verhalten: Stufen-Auflösung und Ollama-Kontext (TS-WSTUFEN)
 

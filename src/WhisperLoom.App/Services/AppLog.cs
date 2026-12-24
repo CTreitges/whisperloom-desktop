@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace WhisperLoom.App.Services;
 
@@ -8,7 +9,7 @@ namespace WhisperLoom.App.Services;
 /// Es gibt bewusst keine Methode für freien Text: Werte sind Zahlen oder kurze Kennungen, nie Diktattext, Keys
 /// oder Header. Längere oder mehrzeilige Werte werden verworfen.
 /// </summary>
-public sealed class AppLog
+public sealed partial class AppLog
 {
     private const int MaxValueLength = 64;
     private readonly object _gate = new();
@@ -54,9 +55,13 @@ public sealed class AppLog
         }
         var parts = model.Split('/', '\\');
         var vendorAndModel = parts.Length == 2 && parts[0].Length > 0 && parts[0][0] is not ('.' or '~') && !parts[0].EndsWith(':')
-            && !model.Contains('\\') && !model.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase);
+            && !model.Contains('\\') && !ModelFile().IsMatch(model);
         return parts.Length == 1 || vendorAndModel ? model : parts.LastOrDefault(p => p.Length > 0) ?? "";
     }
+
+    /// <summary>Endung einer Modelldatei, auch mit Zusatz wie <c>klein.gguf:Q4</c>.</summary>
+    [GeneratedRegex(@"\.(gguf|ggml|safetensors|bin|onnx|pth?)(:|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex ModelFile();
 
     internal static string Format(object? value)
     {

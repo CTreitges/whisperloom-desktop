@@ -317,7 +317,7 @@ public sealed partial class DictationController
             if (refined.Model is null)
             {
                 // Ohne KI kein Ersetzen: die Markierung bliebe sonst stehen, als wäre sie umgeschrieben.
-                Fail("Rewrite_Failed", "RewriteSkipped");
+                Fail(refined.Notice == RefineNotice.RawNoKey ? "Selection_NoKey" : "Rewrite_Failed", "RewriteSkipped");
                 _log.Event("rewrite", ("status", "error"), ("errorClass", "RewriteSkipped"), ("processingMs", watch.ElapsedMilliseconds));
                 return "error";
             }
