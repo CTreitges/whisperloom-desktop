@@ -136,10 +136,11 @@ def proxy_adresse_ok(text: str) -> bool:
         if host.startswith("["):
             # Ohne Zone (%eth0): Die gilt nur auf einem Rechner, nie für eine ganze Firma.
             return ipaddress.IPv6Address(host[1:-1]).scope_id is None
-        name = host.encode("idna").decode("ascii").removesuffix(".")
+        # Nur ASCII, Umlaute also als xn--…: Python und .NET wandeln Unicode-Namen nicht gleich um.
+        name = host.removesuffix(".")
         if name.rpartition(".")[2].isdigit():
             ipaddress.IPv4Address(name)
-    except ValueError:  # auch UnicodeError und AddressValueError
+    except ValueError:  # auch AddressValueError
         return False
     return all(_HOSTTEIL.fullmatch(teil) for teil in name.split("."))
 

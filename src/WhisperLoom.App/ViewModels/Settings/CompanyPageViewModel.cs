@@ -68,7 +68,7 @@ public sealed partial class CompanyPageViewModel : SettingsPageViewModel
     /// Hinweis bei Sperre bzw. Widerruf und wenn der Abgleich im Hintergrund die Konfiguration nicht übernehmen konnte; leer =
     /// keiner. Auch vor dem ersten Beitritt per Provisioning (Adresse da, Zustand noch „none“). Getrennt von
     /// <see cref="Status"/>: der gehört dem letzten Knopfdruck. Steht derselbe Text schon dort oder im offenen Formular, entfällt der
-    /// Hinweis.
+    /// Hinweis; ebenso, während das Formular gerade verbindet.
     /// </summary>
     public string Notice
     {
@@ -80,7 +80,7 @@ public sealed partial class CompanyPageViewModel : SettingsPageViewModel
             }
             var text = M.ServerUrl.Length > 0 && _service?.LastError is ManagementTexts.ApplyFailed or "config_invalid"
                 ? ManagementTexts.Error(_service!.LastError) : "";
-            return text == Status || (ShowJoin && text == Join?.Status) ? "" : text;
+            return text == Status || (ShowJoin && (Join!.IsBusy || text == Join.Status)) ? "" : text;
         }
     }
 
@@ -197,8 +197,8 @@ public sealed partial class CompanyPageViewModel : SettingsPageViewModel
         {
             OnPropertyChanged(name);
         }
-        // Nach einem Fehler bleibt das Formular samt Meldung offen, auch wenn das Gerät schon angemeldet ist.
-        if (IsConnected && Join is { Phase: not (JoinPhase.Pending or JoinPhase.Joining), StatusIsError: false })
+        // Erst nach der Freigabe: Bis dahin zeigt das Formular Fehler (auch am Feld), selbst wenn das Gerät schon angemeldet ist.
+        if (IsConnected && Join is { Phase: JoinPhase.Approved })
         {
             ShowJoin = false;
         }
