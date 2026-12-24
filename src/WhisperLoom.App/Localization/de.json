@@ -923,7 +923,7 @@
   "Key_LockedTarget": "Der Key ist von IT festgelegt und gilt nur für den bisherigen Anbieter und dessen Adresse. Beides lässt sich darum hier nicht ändern.",
   "Key_NotSaved": "Der Key wurde nicht gespeichert: Anbieter oder Adresse sind inzwischen anders festgelegt. Prüfe beides und gib den Key neu ein.",
   "Key_ResetKept": "Der bisherige Key ist weiter gespeichert.",
-  "Key_ResetLost": "Der bisherige Key ist nicht mehr gespeichert. Gib ihn neu ein.",
+  "Key_ResetLost": "Der bisherige Key ist nicht mehr gespeichert. Prüfe Anbieter und Adresse und gib den passenden Key ein.",
   "Settings_ResetFailed": "Nicht zurückgesetzt: Die Einstellungsdatei ließ sich nicht schreiben.",
   "Key_ResetRemoved": "Zurückgesetzt. Der bisherige Key passt nicht zur Firmenvorgabe und wurde gelöscht. Gib bei Bedarf einen neuen ein.",
   "Action_Copied": "Kopiert",

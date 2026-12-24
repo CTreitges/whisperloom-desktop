@@ -104,6 +104,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   typed, and a key locked by IT is not replaced, and its access keeps its provider and address (also in the settings
   window). Another access with the same provider and no key of its own still uses that key, as before, even at an address
   you typed; for providers with a fixed address, `allowedProviders` only rules out the other server, not the shared key.
+  With a slow key store, saving or deleting a key that is still running during the rebuild now counts as well: a deletion is
+  no longer lost, and of several keys the one entered last applies.
 - **Company sync after a write error** (#98): if saving the company's settings fails, the next sync fetches them again
   instead of treating them as received. On a connected device the sync keeps running after an error instead of stopping
   until the restart, and the Company page shows the error.
