@@ -12,8 +12,9 @@ public static class OutputText
 {
     /// <summary>
     /// Entfernt C0- und C1-Steuerzeichen samt NUL und DEL (Zeilenumbruch und Tab bleiben) und die Bidi-Steuerzeichen.
-    /// U+0085, U+2028 und U+2029 werden zum Zeilenumbruch, damit die Regeln für Zeilenumbrüche (Konsole: eine Zeile) auch für
-    /// sie gelten. Alles andere bleibt, auch Zeichen ohne Breite, die Emoji und manche Schriften brauchen.
+    /// U+000B, U+000C, U+0085, U+2028 und U+2029 werden zum Zeilenumbruch: Sie trennen Text (U+000B steht für den weichen
+    /// Umbruch in PowerPoint), ersatzlos gestrichen klebten die Wörter zusammen. Und die Regeln für Zeilenumbrüche (Konsole:
+    /// eine Zeile) gelten so auch für sie. Alles andere bleibt, auch Zeichen ohne Breite, die Emoji und manche Schriften brauchen.
     /// </summary>
     public static string Clean(string text)
     {
@@ -37,8 +38,8 @@ public static class OutputText
         return clean.ToString();
     }
 
-    /// <summary>NEXT LINE, LINE SEPARATOR, PARAGRAPH SEPARATOR.</summary>
-    private static bool IsLineSeparator(char c) => c is '\u0085' or '\u2028' or '\u2029';
+    /// <summary>LINE TABULATION, FORM FEED, NEXT LINE, LINE SEPARATOR, PARAGRAPH SEPARATOR.</summary>
+    private static bool IsLineSeparator(char c) => c is '\u000b' or '\u000c' or '\u0085' or '\u2028' or '\u2029';
 
     /// <summary>Kategorie Cc (U+0000–U+001F, U+007F–U+009F) außer Zeilenumbruch und Tab, dazu <see cref="IsBidiControl"/>.</summary>
     private static bool IsRemoved(char c) => (char.IsControl(c) && c is not ('\n' or '\r' or '\t')) || IsBidiControl(c);

@@ -14,6 +14,7 @@ public class OutputTextTest
     [InlineData(@"a\u0000b\u007fc", "abc")] // NUL, DEL
     [InlineData(@"rot\u009b31m", "rot31m")] // C1: CSI
     [InlineData(@"eins\u2028zwei\u2029drei\u0085vier", @"eins\nzwei\ndrei\nvier")] // Zeilentrenner wie Zeilenumbruch
+    [InlineData(@"Umsatz\u000bKosten\u000cSeite 2", @"Umsatz\nKosten\nSeite 2")] // weicher Umbruch, Seitenvorschub: Wörter kleben nicht
     [InlineData(@"abc\u202edef\u202c", "abcdef")] // Bidi: Überschreibung und ihr Ende
     [InlineData(@"\u2066a\u2067b\u2068c\u2069\u200e\u200f\u061c", "abc")] // Bidi: Isolate und Richtungsmarken
     [InlineData(@"\u001b\u0007", "")] // nur Steuerzeichen: nichts bleibt
