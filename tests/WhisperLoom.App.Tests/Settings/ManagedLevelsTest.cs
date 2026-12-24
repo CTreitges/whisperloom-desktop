@@ -113,6 +113,32 @@ public sealed class ManagedLevelsTest
     }
 
     [AvaloniaFact]
+    public async Task Reset_to_a_default_of_the_wrong_type_says_so_and_changes_nothing()
+    {
+        // Todo 01a2a093: policy.json einer älteren Version; der falsche Typ warf hier eine JsonException aus dem Klick.
+        Loc.Instance.SetLanguage("de");
+        using var f = new ControllerFixture();
+        f.Controller.Settings.Stt.Model = "eigene-wahl";
+        f.Controller.Settings.Management.Overrides = ["stt.model"];
+        f.Controller.Policy = new PolicySettings { Defaults = Defaults(("stt.model", 5)) };
+        var secrets = new MemorySecretStore();
+        secrets.Values[Core.Contracts.SecretNames.Stt] = "test-key-not-real-1";
+        var window = new SettingsWindow(new SettingsViewModel(f.Controller, secrets, new FakeAccessChecker()));
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        await window.Shell!.ResetToDefaultAsync("stt.model");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(window.Shell.SaveFailed);
+        Assert.Equal(Loc.Instance["Company_Err_config_invalid"], window.Shell.SaveNotice);
+        Assert.Equal("eigene-wahl", f.Controller.Settings.Stt.Model);
+        Assert.Equal(["stt.model"], f.Controller.Settings.Management.Overrides);
+        Assert.Equal("test-key-not-real-1", secrets.Values[Core.Contracts.SecretNames.Stt]);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task An_import_after_a_reset_reloads_the_window_from_the_new_values()
     {
         // Review W2-UI1 R2: Nach „Zurücksetzen“ ersetzte die Hülle die Session; das Import-Abo hing an der alten → alte Werte.

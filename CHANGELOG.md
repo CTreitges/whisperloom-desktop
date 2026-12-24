@@ -95,7 +95,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Malformed answers of the company server**: the app rejects an answer with duplicate fields, wrong types or missing
   required parts as a whole before it writes anything, and the next sync continues normally. Before, such an answer
   could stop the sync until the restart or leave a half-written state; status 200 without a readable body counted as
-  “unchanged”.
+  “unchanged”. A default of the wrong type is now rejected even if you changed that setting yourself; “Reset to company
+  default” no longer fails on one that is already stored. If the first configuration after joining is unreadable,
+  “Connect” tries the sync again instead of reporting that the device is already connected.
 - **Company sync** (security audit F3): the app now takes only the settings the company server offers in its catalog
   (plus company-defined providers) from a sync. Everything else in the server's answer is dropped and the value on the
   device stays: the path of a local vocabulary file, own Whisper files, local servers, own modes and which one is
