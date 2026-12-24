@@ -120,6 +120,7 @@ public sealed class ServerUrlOutputTest : IDisposable
     /// <summary>„=“ statt Leerzeichen ist ein Tippfehler: Die Meldung nennt den Schalter, nicht die Adresse oder den Firmencode dahinter.</summary>
     [Theory]
     [InlineData("--server=https://anna:geheim@wl.example.test", "--server")]
+    [InlineData("--server:https://anna:geheim@wl.example.test", "--server")]
     [InlineData("--code=geheim", "--code")]
     public void An_unknown_switch_is_named_without_its_value(string argument, string shown)
     {

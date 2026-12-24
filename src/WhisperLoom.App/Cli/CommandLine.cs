@@ -120,7 +120,7 @@ internal static class CommandLine
                     if (a.StartsWith("--", StringComparison.Ordinal))
                     {
                         // Ohne den Wert: In „--server=https://nutzer:passwort@…“ oder „--code=…“ steht dort ein Geheimnis.
-                        throw new UsageException($"Unbekannter Schalter: {a.Split('=', 2)[0]}");
+                        throw new UsageException($"Unbekannter Schalter: {a.Split(['=', ':'], 2)[0]}");
                     }
                     positional.Add(a);
                     break;

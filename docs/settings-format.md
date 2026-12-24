@@ -32,7 +32,7 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
 - Ein Import prüft die Werte streng (Tabelle unten). Bei einem Fehler wird nichts übernommen; die Meldung nennt
   den Pfad, z. B. `history.size: eine von 10, 25, 50, 100, 250, 500`.
 - Eine Server-Adresse (`baseUrl`, auch bei eigenen Anbietern) zeigen die Vorschau und die Ausgabe von `import` ohne Zugangsdaten: Für Nutzer und Passwort steht `***`, für
-  Abfrage und Fragment `?***`. Host, Port und Pfad bleiben sichtbar; steht hinter dem Host noch ein `@`, fehlt auch der Pfad. Von einem Text, der keine
+  Abfrage und Fragment `?***`. Host, Port und Pfad bleiben sichtbar; steht irgendwo hinter dem Host noch ein `@`, fehlt auch der Pfad. Von einem Text, der keine
   http(s)-Adresse ist, bleibt nur `***`. Übernommen wird die ganze Adresse. Für den Proxy siehe [proxy.md](proxy.md).
 - **„Übernehmen“ schreibt nur, was die Vorschau gezeigt hat.** Ergibt der Import inzwischen etwas anderes (Modus aktiviert,
   Key gespeichert, Einstellung oder Richtlinie geändert), erscheint zuerst die neue Vorschau; geschrieben wird erst beim

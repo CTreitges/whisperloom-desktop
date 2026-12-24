@@ -21,6 +21,8 @@ public class ServerUrlShownTest
         // Hier ist „stt.example“ der Host, der Rest des Passworts steht im Pfad.
         { "https://stt.example:1234/geheim@host/v1", "https://stt.example:1234/***" },
         { "https://stt.example:1234/geheim%40host/v1", "https://stt.example:1234/***" },
+        { "https://stt.example:1234/geheim?x@host/v1", "https://stt.example:1234/***?***" },
+        { "https://stt.example:1234/geheim#x@host/v1", "https://stt.example:1234/***?***" },
         // Nichts zu verbergen: zeichengleich wie gespeichert.
         { "https://stt.example/v1", "https://stt.example/v1" },
         { "https://STT.example:443/v1/", "https://STT.example:443/v1/" },

@@ -86,8 +86,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   no longer announces the deletion of a key that stays. If `key set` stores the key but not its target, it says so.
 - **Fixed values on `reload`**: if the app cannot read the stored values of fixed paths (`policy-fixed.json`) while it reloads,
   it waits up to a second and then keeps its current settings; `reload` answers `error`. Before, a value edited by hand in
-  `settings.json` applied until the next full sync, although IT had fixed it. A device managed by a company fetches the values
-  again at once. Starting the app has not changed.
+  `settings.json` applied until the next full sync, although IT had fixed it. If the file is locked, damaged or missing, a device
+  managed by a company fetches the values again at once. Starting the app has not changed.
 - **Company server over `http://`**: `WhisperLoom join` and `WhisperLoom provision` now print the same warning as the setup
   wizard when the address is on a private network; both still go through. The example logon script no longer stops at `warn` lines in Windows PowerShell 5.1.
 - **Settings window** (W3-PERF): Tab right after ↑/↓ in the sidebar no longer leaves nothing focused (focus returns to

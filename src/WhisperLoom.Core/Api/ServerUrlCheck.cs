@@ -57,8 +57,8 @@ public static class ServerUrlCheck
     /// <summary>
     /// Adresse für Vorschau, Ausgabe und Meldungen: Nutzer und Passwort werden zu <c>***</c>, Abfrage und Fragment zu <c>?***</c>.
     /// Schema, Host, Port und Pfad bleiben sichtbar, denn sie sagen, wohin Diktate gehen. Host und Port nennt <see cref="Uri"/>, also
-    /// das wirkliche Ziel. Steht ein <c>@</c> hinter dem Host, fällt auch der Pfad weg: In <c>https://nutzer:1234/geheim@host/v1</c> ist
-    /// <c>nutzer</c> der Host und <c>geheim</c> ein Teil des Passworts. Von einem Text, der keine http(s)-Adresse ist, bleibt nur
+    /// das wirkliche Ziel. Steht irgendwo hinter dem Host ein <c>@</c>, fällt auch der Pfad weg: In
+    /// <c>https://nutzer:1234/geheim?x@host/v1</c> ist <c>nutzer</c> der Host und <c>geheim</c> ein Teil des Passworts. Von einem Text, der keine http(s)-Adresse ist, bleibt nur
     /// <c>***</c>. Alles in ASCII, denn die Liste gibt den Text als JSON aus.
     /// </summary>
     public static string WithoutCredentials(string baseUrl)
@@ -72,15 +72,15 @@ public static class ServerUrlCheck
         {
             return "***";
         }
-        var path = u.AbsolutePath;
-        var hidesInPath = path.Contains('@', StringComparison.Ordinal) || path.Contains("%40", StringComparison.Ordinal);
+        var behindHost = u.PathAndQuery + u.Fragment;
+        var hidesInPath = behindHost.Contains('@', StringComparison.Ordinal) || behindHost.Contains("%40", StringComparison.Ordinal);
         if (!hidesInPath && text.IndexOfAny(['@', '?', '#']) < 0)
         {
             return baseUrl;
         }
         var user = u.UserInfo.Length > 0 ? "***@" : "";
         var rest = u.Query.Length + u.Fragment.Length > 0 ? "?***" : "";
-        return $"{u.Scheme}://{user}{u.Authority}{(hidesInPath ? "/***" : path)}{rest}";
+        return $"{u.Scheme}://{user}{u.Authority}{(hidesInPath ? "/***" : u.AbsolutePath)}{rest}";
     }
 
     /// <summary>null = in Ordnung. Der /v1-Hinweis gilt nur für den eigenen Server.</summary>
