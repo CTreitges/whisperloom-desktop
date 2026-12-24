@@ -155,6 +155,57 @@ public class AccessResolverTest
         Assert.Equal(Keys.K3, ResolveLlm(sttCustom, "custom", "https://b.example/v1", Keys.K3, "qwen3:8b").ApiKey);
     }
 
+    /// <summary>Ein Import darf für OpenAI eine fremde Adresse setzen; der Key der Erkennung geht nicht dorthin.</summary>
+    [Fact]
+    public void DerKeyEinesKatalogAnbietersGehtNieAnEineFremdeAdresse()
+    {
+        const string foreign = "https://llm.fremd.example/v1";
+        Assert.Equal("", ResolveLlm(_stt, "openai", foreign, "", "").ApiKey);
+        Assert.Equal("", ResolveSttFallback(_stt, "openai", foreign, "", "")!.ApiKey);
+        var same = ResolveLlm(_stt, "same", "", "", "");
+        Assert.Equal("", ResolveLlmFallback(_stt, same, "openai", foreign, "", "")!.ApiKey);
+        Assert.Equal(SttKey, ResolveLlm(_stt, "openai", "https://api.openai.com:443/v1/", "", "").ApiKey);
+    }
+
+    /// <summary>Nur ähnlich ist nicht derselbe: Nutzerteil, angehängter Host, Unterdomain, Punkt am Ende.</summary>
+    [Theory]
+    [InlineData("https://api.openai.com@fremd.example/v1")]
+    [InlineData("https://api.openai.com.fremd.example/v1")]
+    [InlineData("https://x.api.openai.com/v1")]
+    [InlineData("https://api.openai.com./v1")]
+    public void EineAehnlicheAdresseErbtKeinenKey(string url)
+    {
+        var same = ResolveLlm(_stt, "same", "", "", "");
+        Assert.Equal("", ResolveLlm(_stt, "openai", url, "", "").ApiKey);
+        Assert.Equal("", ResolveSttFallback(_stt, "openai", url, "", "").ApiKey);
+        Assert.Equal("", ResolveLlmFallback(_stt, same, "openai", url, "", "").ApiKey);
+    }
+
+    /// <summary>Desktop: Der Zugang weiß, dass ihm nur deshalb ein Key fehlt. Ohne Grund für einen Hinweis bleibt er still.</summary>
+    [Theory]
+    [InlineData("openai", "https://llm.fremd.example/v1", "", true)]
+    [InlineData("openai", "http://api.openai.com/v1", "", true)]
+    [InlineData("openai", "https://llm.fremd.example/v1", Keys.K3, false)] // eigener Key
+    [InlineData("openai", "https://api.openai.com/anders", "", false)] // geerbt
+    [InlineData("openai", "", "", false)] // geerbt
+    [InlineData("groq", "", "", false)] // anderer Anbieter: Ein Key war hier nie da
+    public void EinZurueckgehaltenerKeyWirdGemeldet(string provider, string url, string key, bool expected)
+    {
+        var same = ResolveLlm(_stt, "same", "", "", "");
+        Assert.Equal(expected, ResolveLlm(_stt, provider, url, key, "").KeyElsewhere);
+        Assert.Equal(expected, ResolveSttFallback(_stt, provider, url, key, "").KeyElsewhere);
+        Assert.Equal(expected, ResolveLlmFallback(_stt, same, provider, url, key, "").KeyElsewhere);
+    }
+
+    /// <summary>Eigene Server laufen oft ohne Key, und ohne Key der Erkennung wurde keiner zurückgehalten.</summary>
+    [Fact]
+    public void OhneGrundKeinFehlenderKey()
+    {
+        var custom = ResolveStt("custom", "https://a.example/v1", SttKey, "whisper-1", 0);
+        Assert.False(ResolveLlm(custom, "custom", "https://b.example/v1", "", "m").KeyElsewhere);
+        Assert.False(ResolveLlm(ResolveStt("openai", "", "", "", 0), "openai", "https://llm.fremd.example/v1", "", "").KeyElsewhere);
+    }
+
     /// <summary>Anderer Host, Port oder anderes Schema, auch unlesbar oder nur ähnlich: Der Key der Erkennung bleibt bei seinem Server.</summary>
     [Theory]
     [InlineData("https://b.example:8000/v1")]

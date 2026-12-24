@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using WhisperLoom.Core.Contracts;
 
 namespace WhisperLoom.Core.Api;
@@ -81,6 +82,28 @@ public static class ServerUrlCheck
         var user = u.UserInfo.Length > 0 ? "***@" : "";
         var rest = u.Query.Length + u.Fragment.Length > 0 ? "?***" : "";
         return $"{u.Scheme}://{user}{u.Authority}{(hidesInPath ? "/***" : u.AbsolutePath)}{rest}";
+    }
+
+    /// <summary>
+    /// Der Server, zu dem <paramref name="baseUrl"/> wirklich führt: Schema, Host und ein eigener Port. Ohne Nutzerteil
+    /// (<c>https://api.openai.com@fremd.example</c> ist <c>fremd.example</c>), fremde Schriftzeichen als <c>xn--…</c>.
+    /// "" = keine Adresse oder ein Name, den .NET nicht umwandelt (<c>https://_.beispiel</c> in fremder Schrift): Dorthin geht auch keine Anfrage.
+    /// </summary>
+    public static string ShownServer(string baseUrl)
+    {
+        try
+        {
+            if (!AbsoluteUri.TryCreate(baseUrl.Trim(), out var u) || u.Scheme is not ("http" or "https"))
+            {
+                return "";
+            }
+            var host = u.HostNameType == UriHostNameType.IPv6 ? $"[{u.IdnHost.Split('%')[0]}]" : u.IdnHost; // die Zone ist freier Text
+            return !Ascii.IsValid(host) ? "" : $"{u.Scheme}://{host}{(u.IsDefaultPort ? "" : $":{u.Port}")}";
+        }
+        catch (UriFormatException)
+        {
+            return ""; // IdnHost wirft an manchen Namen
+        }
     }
 
     /// <summary>null = in Ordnung. Der /v1-Hinweis gilt nur für den eigenen Server.</summary>

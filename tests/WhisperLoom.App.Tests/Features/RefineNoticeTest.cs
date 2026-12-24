@@ -38,7 +38,12 @@ public sealed class RefineNoticeTest : IDisposable
 
     private static void Set(FakeDictationPipeline pipeline, RefineNotice notice)
     {
-        pipeline.Failure = notice == RefineNotice.RawOnly ? FakeFailure.Refine : FakeFailure.None;
+        pipeline.Failure = notice switch
+        {
+            RefineNotice.RawOnly => FakeFailure.Refine,
+            RefineNotice.RawNoKey => FakeFailure.RefineNoKey,
+            _ => FakeFailure.None,
+        };
         pipeline.Unchanged = notice == RefineNotice.Unchanged;
     }
 
@@ -46,6 +51,7 @@ public sealed class RefineNoticeTest : IDisposable
     [AvaloniaTheory]
     [InlineData(RefineNotice.None, "Kopiert – Strg+V")]
     [InlineData(RefineNotice.RawOnly, "Ohne KI kopiert – Strg+V. Textverbesserung ausgefallen")]
+    [InlineData(RefineNotice.RawNoKey, "Ohne KI kopiert – Strg+V. Der Key für den KI-Anbieter fehlt. Prüfe Adresse und Key unter Einstellungen › Text.")]
     [InlineData(RefineNotice.Unchanged, "Kopiert – Strg+V. KI: nichts zu ändern")]
     public async Task Without_inserting_the_copied_hint_says_so(RefineNotice notice, string expected)
     {
@@ -73,6 +79,8 @@ public sealed class RefineNoticeTest : IDisposable
     [AvaloniaTheory]
     [InlineData(RefineNotice.RawOnly, false, "Ohne KI eingefügt – Textverbesserung ausgefallen")]
     [InlineData(RefineNotice.RawOnly, true, "Ohne KI kopiert – Strg+V. Textverbesserung ausgefallen")]
+    [InlineData(RefineNotice.RawNoKey, false, "Ohne KI eingefügt – der Key für den KI-Anbieter fehlt. Prüfe Adresse und Key unter Einstellungen › Text.")]
+    [InlineData(RefineNotice.RawNoKey, true, "Ohne KI kopiert – Strg+V. Der Key für den KI-Anbieter fehlt. Prüfe Adresse und Key unter Einstellungen › Text.")]
     [InlineData(RefineNotice.Unchanged, false, "KI: nichts zu ändern")]
     [InlineData(RefineNotice.Unchanged, true, "Kopiert – Strg+V. KI: nichts zu ändern")]
     public async Task With_a_shortcut_the_hint_comes_even_if_the_text_was_only_copied(RefineNotice notice, bool rejected, string expected)

@@ -20,6 +20,9 @@ public sealed class RefinePlan
     /// <summary>Kein Netz: es ging keine Anfrage raus.</summary>
     public const string MsgNoNet = "Kein Netz für den Online-Zugang";
 
+    /// <summary>Der eigene Online-Zugang hat keinen Key.</summary>
+    public const string MsgNoKey = "Kein Key für den KI-Anbieter — unter Einstellungen › Text eintragen";
+
     /// <summary>Regel „lokal“, aber das Textmodell fehlt.</summary>
     public const string MsgLocalMissing = "Kein Textmodell geladen — unter „Offline-Textverbesserung“ laden oder „Überspringen“ wählen";
 
@@ -40,19 +43,23 @@ public sealed class RefinePlan
     private volatile bool _primaryFailed;
     private int _controlChars;
 
-    internal RefinePlan(RefineRoute route, ApiAccess access, ApiAccess? fallback, ILocalRefiner? local, RefineServices services)
+    internal RefinePlan(RefineRoute route, ApiAccess access, ApiAccess? fallback, ILocalRefiner? local, RefineServices services, bool keyMissing = false)
     {
         Route = route;
         _access = access;
         _fallback = fallback;
         _local = local;
         _services = services;
+        KeyMissing = keyMissing;
     }
 
     public RefineRoute Route { get; }
 
     /// <summary>Steuerzeichen in allen Antworten, die durch <see cref="Clean"/> gingen; nur die Zahl, fürs Log (Audit F7).</summary>
     public int ControlChars => Volatile.Read(ref _controlChars);
+
+    /// <summary>Der KI-Zugang war gefragt, ihm fehlt aber der Key (<see cref="ApiAccess.KeyElsewhere"/>).</summary>
+    public bool KeyMissing { get; }
 
     /// <summary>Kein Ausfall, nur zur Info: der KI-Zugang ist gescheitert, der Fallback hat verbessert.</summary>
     public static string FallbackMessage(string provider) => $"KI-Zugang fehlgeschlagen — mit Fallback {provider} verbessert";
