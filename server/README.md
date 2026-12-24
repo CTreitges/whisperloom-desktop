@@ -146,7 +146,8 @@ dann von einem anderen Anschluss mit richtigem. Klappt das nicht, stimmt die Adr
 gefälschten Adressen gilt hier genauso. Ohne beide Variablen sieht der Server alle Besucher unter einer Adresse:
 Rate-Limits gelten für alle gemeinsam, und fünf Fehlversuche eines Fremden für einen Admin-Namen sperren diesen Admin für
 alle aus. `serve` warnt deshalb beim Start, wenn beide fehlen und der Server an einer Adresse
-außer Loopback lauscht oder `WL_BASE_URL` nicht lokal ist (Proxy auf demselben Rechner).
+außer Loopback lauscht oder `WL_BASE_URL` nicht lokal ist (Proxy auf demselben Rechner). Mit `local_only` und nicht lokaler
+`WL_BASE_URL` warnt `serve` immer, auch wenn ein Proxy eingetragen ist.
 
 ### Anmeldearten
 
@@ -425,7 +426,7 @@ from another connection with the right one; if that fails, the address is wrong.
 applies here as well. Without both variables the server sees all visitors as one address: rate limits apply to everyone
 together, and five failed attempts by a stranger lock that admin out for everyone. `serve` therefore warns at startup when
 both are missing and the server listens on a non-loopback address or `WL_BASE_URL` is not local (proxy on the same
-machine).
+machine). With `local_only` and a non-local `WL_BASE_URL`, `serve` always warns, even if a proxy is configured.
 
 ### Sign-in methods
 

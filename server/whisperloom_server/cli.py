@@ -242,13 +242,14 @@ def serve_warnen(einst: Einstellungen, host: str) -> None:
     """Audit F9: Hinter einem Proxy sähe der Server ohne vertraute Proxys alle Besucher unter einer Adresse. An Loopback
     verrät das die öffentliche Adresse: Von außen kommt dort nur an, was ein Proxy weiterreicht. Erst nach create_app
     aufrufen, damit ein Start mit kaputter Datei nur seinen Fehler zeigt."""
+    if "local_only" in einst.anmeldearten and not _basis_lokal(einst.basis_url):
+        # Auch mit eingetragenem Proxy: Steht dort eine falsche Adresse, gilt der wirkliche Proxy weiter als lokal. Der Rat
+        # unten sperrte hier auch den eigenen Browser aus (netz.ist_lokal); gefährlich ist der Proxy selbst.
+        print(f"warnung: WL_BASE_URL {einst.basis_url} mit local_only – local_only nie hinter einem Reverse-Proxy "
+              "betreiben: Ohne X-Forwarded-For gilt jeder Besucher als lokal und kommt ohne Login ins Portal. Steht ein "
+              "Proxy davor, eine andere Anmeldeart wählen; sonst WL_BASE_URL auf die lokale Adresse setzen", file=sys.stderr)
+        return
     if (not loopback(host) or not _basis_lokal(einst.basis_url)) and not einst.vertraute_proxies and not einst.client_ip_proxies:
-        if "local_only" in einst.anmeldearten:
-            # Der Rat unten sperrte hier auch den eigenen Browser aus (netz.ist_lokal); gefährlich ist der Proxy selbst.
-            print(f"warnung: WL_BASE_URL {einst.basis_url} mit local_only – local_only nie hinter einem Reverse-Proxy "
-                  "betreiben: Ohne X-Forwarded-For gilt jeder Besucher als lokal und kommt ohne Login ins Portal; eine "
-                  "andere Anmeldeart wählen oder WL_BASE_URL auf die lokale Adresse setzen", file=sys.stderr)
-            return
         anlass = f"WL_BASE_URL {einst.basis_url}" if loopback(host) else f"--host {host}"
         print(f"warnung: {anlass} ohne WL_CLIENT_IP_PROXIES oder WL_TRUSTED_PROXIES – hinter einem Reverse-Proxy "
               "zählen Rate-Limits und Login-Sperre alle Besucher als eine Adresse; WL_CLIENT_IP_PROXIES auf die Adresse "
