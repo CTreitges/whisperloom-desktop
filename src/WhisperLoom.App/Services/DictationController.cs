@@ -265,9 +265,13 @@ public sealed partial class DictationController : ObservableObject
         return target;
     }
 
+    /// <summary>Der Verlauf ist aus, ließ sich aber noch nicht leeren.</summary>
+    internal bool HistoryClearPending { get; set; }
+
     /// <summary>
     /// Übernimmt geänderte Einstellungen (Einstellungsfenster) und speichert sie. Schaltet die Änderung den Verlauf
-    /// aus, wird er geleert (wie Android <c>History.setEnabled(false)</c>): danach liegt kein Diktattext mehr ab.
+    /// aus, wird er geleert (wie Android <c>History.setEnabled(false)</c>): danach liegt kein Diktattext mehr ab. Scheitert das, holt
+    /// es das nächste Übernehmen nach, z. B. der nächste Abgleich.
     /// </summary>
     /// <exception cref="IOException">Verlauf ließ sich nicht leeren (die Einstellung ist trotzdem übernommen).</exception>
     public async Task ApplySettingsAsync(WhisperLoomSettings settings)
@@ -275,9 +279,11 @@ public sealed partial class DictationController : ObservableObject
         var historyTurnedOff = Settings.History.Enabled && !settings.History.Enabled;
         _saveSettings(settings);
         Settings = settings;
-        if (historyTurnedOff)
+        HistoryClearPending = !settings.History.Enabled && (historyTurnedOff || HistoryClearPending);
+        if (HistoryClearPending)
         {
             await _history.ClearAsync(CancellationToken.None);
+            HistoryClearPending = false;
             _log.Event("history.cleared", ("reason", "disabled"));
             // Auch Tray-Liste und „erneut einfügen“ zeigen danach keinen alten Text mehr.
             LastRaw = "";

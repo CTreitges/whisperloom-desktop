@@ -62,7 +62,8 @@ public sealed partial class AppHost
 
     /// <summary>
     /// Verlauf aus (Einstellung oder Richtlinie, auch bei geschlossener App gesetzt): alte Diktate löschen, wie beim Ausschalten
-    /// im laufenden Betrieb (<see cref="DictationController.ApplySettingsAsync"/>). Ein Fehler verhindert den Start nicht.
+    /// im laufenden Betrieb (<see cref="DictationController.ApplySettingsAsync"/>). Ein Fehler verhindert den Start nicht; das nächste
+    /// Übernehmen von Einstellungen holt es nach.
     /// </summary>
     private void ClearHistoryIfDisabled(WhisperLoomSettings settings)
     {
@@ -77,6 +78,7 @@ public sealed partial class AppHost
         }
         catch (IOException e)
         {
+            Controller.HistoryClearPending = true;
             Log.Event("history.cleared", ("status", "error"), ("errorClass", e.GetType().Name));
         }
     }

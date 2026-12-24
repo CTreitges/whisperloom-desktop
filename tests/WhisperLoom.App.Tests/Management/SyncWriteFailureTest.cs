@@ -137,13 +137,15 @@ public sealed class SyncWriteFailureTest
     }
 
     /// <summary>
-    /// Review-Fund: Scheitert schon der erste Beitritt am Speichern (Token oder Einstellungen), endet die Schleife wie früher.
-    /// Liefe sie weiter, meldete sie das Gerät in jedem Intervall neu an und holte ein von der IT gelöschtes zurück.
+    /// Review-Fund: Scheitert schon der erste Beitritt am Speichern (Token oder Einstellungen), versucht es die Schleife nicht von
+    /// selbst noch einmal. Sonst meldete sie das Gerät in jedem Intervall neu an und holte ein von der IT gelöschtes zurück. Verbindet
+    /// der Nutzer danach von Hand oder per Befehl (samt <c>reload</c>), gleicht sie ohne Neustart weiter ab.
     /// </summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Abgleich_Schleife_endet_wenn_der_erste_Beitritt_nicht_gespeichert_werden_kann(bool tokenFails)
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task Abgleich_Schleife_wartet_nach_gescheitertem_erstem_Beitritt_bis_das_Geraet_verbunden_ist(bool tokenFails, bool byHand)
     {
         var provisioned = new WhisperLoomSettings();
         provisioned.Management.ServerUrl = FakeManagementServer.Url;
@@ -154,10 +156,69 @@ public sealed class SyncWriteFailureTest
         var service = new ManagementService(target, store, r.Company, r.Server.Api(), r.Cache, r.F.Log, () => r.F.Now);
         r.Server.AutoApprove = true;
 
-        await service.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        var syncs = 0;
+        service.Changed += () => Interlocked.Increment(ref syncs); // meldet jeder Abgleich, auch ein gescheiterter; der Beitritt von Hand nicht
 
+        using var cts = new CancellationTokenSource();
+        var run = Task.Run(() => service.RunAsync(cts.Token));
+        await Reaches(() => Volatile.Read(ref syncs) == 1);
+        await Task.WhenAny(run, Task.Delay(500));
+
+        Assert.False(run.IsCompleted, "Die Schleife endete.");
         Assert.Single(r.Server.Devices);
-        Assert.Equal((ManagementTexts.ApplyFailed, "none"), (service.LastError, r.Settings.Management.State));
+        Assert.Equal((1, ManagementTexts.ApplyFailed, "none"), (Volatile.Read(ref syncs), service.LastError, r.Settings.Management.State));
+
+        (store.Fail, target.Fail) = (false, false);
+        Assert.Equal(SyncOutcome.Synced, await (byHand
+            ? service.JoinAsync(FakeManagementServer.Url, FakeManagementServer.Code, "PC-Test", CancellationToken.None)
+            : service.SyncAsync(CancellationToken.None)));
+        await Reaches(() => Volatile.Read(ref syncs) == (byHand ? 2 : 3)); // einer davon kommt wieder aus der Schleife
+
+        Assert.Equal("approved", r.Settings.Management.State);
+        await cts.CancelAsync();
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public async Task Abgleich_Schleife_endet_beim_Beenden_auch_waehrend_sie_auf_den_Beitritt_wartet()
+    {
+        var provisioned = new WhisperLoomSettings();
+        provisioned.Management.ServerUrl = FakeManagementServer.Url;
+        provisioned.Management.Code = FakeManagementServer.Code;
+        using var r = new ManagementRig(provisioned);
+        var service = new ManagementService(new FailingTarget(r.Target) { Fail = true }, r.User, r.Company, r.Server.Api(), r.Cache, r.F.Log, () => r.F.Now);
+        using var cts = new CancellationTokenSource();
+        var run = Task.Run(() => service.RunAsync(cts.Token));
+        await Reaches(() => service.LastError == ManagementTexts.ApplyFailed);
+
+        await cts.CancelAsync();
+
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(run.IsCompletedSuccessfully);
+    }
+
+    /// <summary>
+    /// Nach <c>reload</c> gleicht die App einmal außerhalb der Schleife ab, ohne auf das Ergebnis zu warten: Auch dessen Schreibfehler
+    /// steht auf der Seite „Firma“.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Seite_Firma_zeigt_den_Schreibfehler_auch_ohne_die_Schleife()
+    {
+        using var r = new ManagementRig(uiThread: true);
+        var target = new FailingTarget(r.Target);
+        var service = new ManagementService(target, r.User, r.Company, r.Server.Api(), r.Cache, r.F.Log, () => r.F.Now);
+        r.Server.AutoApprove = true;
+        await service.JoinAsync(FakeManagementServer.Url, FakeManagementServer.Code, "PC-Test", CancellationToken.None);
+        var session = new SettingsViewModel(r.F.Controller, r.Secrets, new FakeAccessChecker(), ["USB-Mikrofon"]) { Company = service };
+        using var page = new CompanyPageViewModel(session);
+        r.Server.Settings["refine"] = new JsonObject { ["stage"] = "beautify" };
+        target.Fail = true;
+
+        await Assert.ThrowsAsync<IOException>(() => service.SyncAsync(CancellationToken.None));
+        await WaitUntil(() => page.Notice.Length > 0);
+
+        Assert.Equal((ManagementTexts.ApplyFailed, Loc.Instance["Company_Err_apply_failed"]), (service.LastError, page.Notice));
+        Assert.Contains("management.sync outcome=error error=IOException", r.F.LogText, StringComparison.Ordinal);
     }
 
     /// <summary>Review-Fund: Ein zu langes Intervall hielte Sperre und Widerruf auf bzw. ließe die Schleife an der Wartezeit enden.</summary>
@@ -188,6 +249,16 @@ public sealed class SyncWriteFailureTest
         Directory.CreateDirectory(f.Log.FilePath); // ein Ordner an der Stelle der Datei: „Zugriff verweigert“
 
         Assert.Null(Record.Exception(() => f.Log.Event("test")));
+    }
+
+    /// <summary>Wie <see cref="WaitUntil"/>, ohne UI-Thread.</summary>
+    private static async Task Reaches(Func<bool> condition)
+    {
+        for (var i = 0; i < 1000 && !condition(); i++)
+        {
+            await Task.Delay(10);
+        }
+        Assert.True(condition());
     }
 
     private static async Task WaitUntil(Func<bool> condition)

@@ -19,6 +19,9 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
     private readonly OwnKeyTargets _own = new(Path.GetDirectoryName(cache.FilePath)!);
     private volatile bool _forgetVersion;
 
+    /// <summary>Darauf wartet <see cref="RunAsync"/>, wenn schon der erste Beitritt scheiterte; gesetzt, sobald das Gerät verbunden ist.</summary>
+    private volatile TaskCompletionSource _joined = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>Nach jeder Änderung des Zustands (für Seite „Firma“ und Assistent).</summary>
     public event Action? Changed;
 
@@ -55,6 +58,7 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
         }
         finally
         {
+            AnnounceJoined();
             _gate.Release();
         }
     }
@@ -69,8 +73,16 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
             log?.Event("management.sync", ("outcome", outcome.ToString().ToLowerInvariant()), ("error", LastError));
             return outcome;
         }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Hier und nicht in RunAsync: Auch der Abgleich nach „reload“ läuft ohne Zuschauer, die Seite „Firma“ zeigt den Hinweis.
+            LastError = ManagementTexts.ApplyFailed;
+            log?.Event("management.sync", ("outcome", "error"), ("error", e.GetType().Name)); // nur die Fehlerklasse
+            throw;
+        }
         finally
         {
+            AnnounceJoined();
             _gate.Release();
             Changed?.Invoke();
         }
@@ -143,8 +155,8 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
     }
 
     /// <summary>
-    /// Abgleich beim Start und danach im Intervall des Servers (Standard 15 min), bis <paramref name="ct"/> endet. Ein Fehler
-    /// beendet ihn nur, solange das Gerät noch nicht verbunden ist.
+    /// Abgleich beim Start und danach im Intervall des Servers (Standard 15 min), bis <paramref name="ct"/> endet. Nach einem Fehler
+    /// beim ersten Beitritt geht es weiter, sobald das Gerät auf anderem Weg verbunden ist.
     /// </summary>
     public async Task RunAsync(CancellationToken ct)
     {
@@ -159,27 +171,38 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
             {
                 return;
             }
-            catch (Exception e)
+            catch (Exception)
             {
-                // Todo 27: ein Schreibfehler darf den Abgleich nicht für die ganze Laufzeit beenden; nur die Fehlerklasse ins Log.
-                LastError = ManagementTexts.ApplyFailed; // die Seite „Firma“ zeigt ihn als Hinweis
-                log?.Event("management.sync", ("outcome", "error"), ("error", e.GetType().Name));
-                Changed?.Invoke();
-                if (target.Settings.Management.State is not ("pending" or "approved" or "blocked"))
-                {
-                    // Noch nicht verbunden: Schon der erste Beitritt per Firmencode ließ sich nicht festhalten. Jeder weitere
-                    // Versuch legte beim Server ein neues Gerät an; der nächste kommt mit dem Neustart oder von Hand.
-                    return;
-                }
+                // Todo 27: ein Schreibfehler darf den Abgleich nicht für die ganze Laufzeit beenden. SyncAsync hat ihn vermerkt.
                 try
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(SyncIntervalSec), ct).ConfigureAwait(false);
+                    var joined = _joined = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); // vor dem Prüfen
+                    if (IsJoined)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(SyncIntervalSec), ct).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        // Schon der erste Beitritt per Firmencode ließ sich nicht festhalten. Jeder weitere Versuch von hier legte beim
+                        // Server ein neues Gerät an; der nächste kommt von Hand, mit einem Befehl oder dem Neustart.
+                        await joined.Task.WaitAsync(ct).ConfigureAwait(false);
+                    }
                 }
                 catch (OperationCanceledException)
                 {
                     return;
                 }
             }
+        }
+    }
+
+    private bool IsJoined => target.Settings.Management.State is "pending" or "approved" or "blocked";
+
+    private void AnnounceJoined()
+    {
+        if (IsJoined)
+        {
+            _joined.TrySetResult();
         }
     }
 

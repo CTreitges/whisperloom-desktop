@@ -106,7 +106,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   you typed; for providers with a fixed address, `allowedProviders` only rules out the other server, not the shared key.
 - **Company sync after a write error** (#98): if saving the company's settings fails, the next sync fetches them again
   instead of treating them as received. On a connected device the sync keeps running after an error instead of stopping
-  until the restart, and the Company page shows the error.
+  until the restart, and the Company page shows the error, also for the sync right after a command. If the very first
+  connection could not be saved, the sync starts as soon as you connect by hand, no longer only after a restart.
+- **Switched-off history**: if deleting the old dictations fails, e.g. because a file is open, the next sync or saved
+  setting tries again; before, they stayed until the next start.
+- **`import`, `provision` and `join` next to an app running as administrator** (Windows): the command now warns that the
+  app did not pick up the change; before, it ended without a word and the app could overwrite the change.
 - **Key names** (#91): the tour and the “Process” button show shortcuts in the language of the interface (German “Strg”
   and “Umschalt”). The other named keys follow as well: Backspace, Insert, Home, End, Page Up/Down, the arrow keys, Caps Lock,
   Scroll Lock, Print Screen and the menu key. A “Process selection” shortcut that consists only of spaces is switched off; the

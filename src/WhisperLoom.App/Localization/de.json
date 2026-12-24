@@ -1268,6 +1268,7 @@
   "Fix_SyncEmptyEntry": "Die Datei enthält eine Liste mit einem leeren Eintrag (null), z. B. bei eigenen Modi oder Anbietern. Es wurde nichts übernommen. Entferne den Eintrag oder wähle eine mit „Exportieren“ erzeugte Datei.",
   "Fix_SyncBrokenText": "Die Datei enthält einen Text mit einem unvollständigen Zeichen (z. B. ein halbes Emoji). Es wurde nichts übernommen. Wähle eine mit „Exportieren“ erzeugte Datei.",
   "Fix_SyncNumber": "Die Datei enthält eine Zahl mit einer viel zu großen Hochzahl (z. B. 1e99999999999). Es wurde nichts übernommen. Korrigiere die Zahl oder wähle eine mit „Exportieren“ erzeugte Datei.",
+  "Fix_ReloadUnreachable": "WhisperLoom läuft, ist für diesen Befehl aber nicht erreichbar (z. B. als Administrator gestartet) und hat die Änderung nicht übernommen. Beende es, führe den Befehl noch einmal aus und starte es wieder.",
   "Fix_KeyTargetNotSaved": "Der Key {0} ist gespeichert, aber das zugehörige Ziel ließ sich nicht festhalten. Unter Firmen-Verwaltung nutzt WhisperLoom ihn deshalb womöglich nicht. Prüfe, ob der Datenordner beschreibbar ist, und setze den Key erneut.",
   "Folge_SyncModeActiveEnded": "Dieser Import beendet den eigenen Modus „{0}“; es gilt kein eigener Modus."
 }
