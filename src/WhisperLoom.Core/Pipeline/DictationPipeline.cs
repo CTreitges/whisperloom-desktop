@@ -76,15 +76,18 @@ public sealed class DictationPipeline(
         var language = EffectiveLanguage(request.Language, result.DetectedLanguage);
         // Steuerzeichen vom Erkennungsserver gehen weder ans Modell noch in Ausgabe, Verlauf oder Bühne (Sicherheits-Audit F7).
         var raw = OutputText.Clean(result.Text);
+        var controlChars = OutputText.CountControlChars(result.Text);
         if (string.IsNullOrWhiteSpace(raw))
         {
-            return new DictationResult("", language, duration, new RefinedText(request.Refinement, "", Note: sttNote), backend.Label, usedFallback, backend.Id);
+            return new DictationResult("", language, duration, new RefinedText(request.Refinement, "", Note: sttNote, ControlChars: controlChars),
+                backend.Label, usedFallback, backend.Id);
         }
         // Die Online-Erkennung hat das Netz gerade bewiesen.
         var refined = await RefineCoreAsync(s, keys, raw, language, request.Refinement,
             SettingsAccess.EngineOf(s) != Engine.Offline, skip, onRefineStart, ct).ConfigureAwait(false);
         var note = string.Join(" · ", new[] { sttNote, refined.Note }.OfType<string>());
-        return new DictationResult(raw, language, duration, refined with { Note = note.Length == 0 ? null : note }, backend.Label, usedFallback, backend.Id);
+        refined = refined with { Note = note.Length == 0 ? null : note, ControlChars = refined.ControlChars + controlChars };
+        return new DictationResult(raw, language, duration, refined, backend.Label, usedFallback, backend.Id);
     }
 
     /// <summary>Neu verarbeiten aus dem Rohtext (Verlauf), ohne Netz-Nachweis. Wirft nur bei Abbruch.</summary>
@@ -122,7 +125,7 @@ public sealed class DictationPipeline(
         var localFallback = false;
         var result = await SharedRefine.RunAsync(
             refinement,
-            parts,
+            [.. parts.Select(OutputText.Clean)], // wie der Rohtext eines Diktats (F7); die Antworten bereinigt der Plan
             PolishRules.For(s.Polish, language, refinement.Mode, refinement.Paragraphs),
             polisher,
             (part, token) => plan.RefineAsync(part, language, refinement, n => localFallback |= n == RefinePlan.MsgOnlineFailedLocal, token),
@@ -226,7 +229,8 @@ public sealed class DictationPipeline(
             async Task<string> Work(CancellationToken token)
             {
                 var answer = OutputText.Clean(await plan.RefineAsync(raw, language, refinement, n => note = n, token).ConfigureAwait(false));
-                // Nur Steuerzeichen = leere Antwort: der erkannte Text bleibt (Rohtext mit Hinweis), Sicherheits-Audit F7.
+                // Nur Steuerzeichen = leere Antwort: der erkannte Text bleibt (Rohtext mit Hinweis), Sicherheits-Audit F7. Der Plan
+                // prüft das schon je Antwort (damit der Ersatz einspringt); hier bleibt die letzte Sperre vor den Regeln.
                 return string.IsNullOrWhiteSpace(answer) ? throw new RefineRejectedException(TextRefiner.MsgEmpty) : answer;
             }
             try
@@ -248,7 +252,7 @@ public sealed class DictationPipeline(
         // Rohtext und KI-Antwort sind hier schon ohne Steuerzeichen (OutputText.Clean, F7) – vor den Regeln, damit „eine Zeile“
         // auch für Zeilentrenner gilt, die erst die Bereinigung zum Zeilenumbruch macht.
         var text = polisher.Polish(ai ?? raw, options);
-        return new RefinedText(refinement, text, ai is null ? null : plan.ModelLabel(), skipped, ai is null ? null : note, skippedClass);
+        return new RefinedText(refinement, text, ai is null ? null : plan.ModelLabel(), skipped, ai is null ? null : note, skippedClass, plan.ControlChars);
     }
 
     /// <summary>

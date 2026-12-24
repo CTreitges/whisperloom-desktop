@@ -31,6 +31,14 @@ public class OutputTextTest
         Assert.Equal(Regex.Unescape(expected), OutputText.CleanForOutput(Regex.Unescape(text)));
 
     [Theory]
+    [InlineData(@"echo a\u000f\u001b\u0008b", 3)]
+    [InlineData(@"eins\u2028zwei\u202e", 2)] // ersetzte Zeilentrenner zählen mit
+    [InlineData(@"Zeile 1\r\nZeile 2\tmit Tab", 0)]
+    [InlineData("", 0)]
+    public void Zaehlt_was_die_Bereinigung_entfernt_oder_ersetzt(string text, int expected) =>
+        Assert.Equal(expected, OutputText.CountControlChars(Regex.Unescape(text)));
+
+    [Theory]
     [InlineData("Hallo Welt.")]
     [InlineData(@"Zeile 1\nZeile 2\r\nZeile 3\tmit Tab")]
     [InlineData(@"Größe 5\u00a0kg, Silben\u00adtrennung")] // geschütztes Leerzeichen, weiches Trennzeichen

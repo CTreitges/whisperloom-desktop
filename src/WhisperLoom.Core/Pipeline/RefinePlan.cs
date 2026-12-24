@@ -1,5 +1,6 @@
 using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Contracts;
+using WhisperLoom.Core.Output;
 
 namespace WhisperLoom.Core.Pipeline;
 
@@ -37,6 +38,7 @@ public sealed class RefinePlan
     private volatile ApiAccess? _fallback;
     private volatile bool _onlineFailed;
     private volatile bool _primaryFailed;
+    private int _controlChars;
 
     internal RefinePlan(RefineRoute route, ApiAccess access, ApiAccess? fallback, ILocalRefiner? local, RefineServices services)
     {
@@ -48,6 +50,9 @@ public sealed class RefinePlan
     }
 
     public RefineRoute Route { get; }
+
+    /// <summary>Steuerzeichen in allen Antworten, die durch <see cref="Clean"/> gingen; nur die Zahl, fürs Log (Audit F7).</summary>
+    public int ControlChars => Volatile.Read(ref _controlChars);
 
     /// <summary>Kein Ausfall, nur zur Info: der KI-Zugang ist gescheitert, der Fallback hat verbessert.</summary>
     public static string FallbackMessage(string provider) => $"KI-Zugang fehlgeschlagen — mit Fallback {provider} verbessert";
@@ -105,7 +110,7 @@ public sealed class RefinePlan
             var timeout = second is not null ? FallbackConnectTimeoutMs : ConnectTimeoutMs(route);
             try
             {
-                return await Refiner(_access, timeout, a => _access = a).RefineAsync(raw, language, refinement, ct).ConfigureAwait(false);
+                return Clean(await Refiner(_access, timeout, a => _access = a).RefineAsync(raw, language, refinement, ct).ConfigureAwait(false));
             }
             catch (Exception e) when (second is not null && !ct.IsCancellationRequested && !Api.CompanyProvider.IsBudgetError(e))
             {
@@ -116,7 +121,7 @@ public sealed class RefinePlan
         string text;
         try
         {
-            text = await Refiner(second!, ConnectTimeoutMs(route), a => _fallback = a).RefineAsync(raw, language, refinement, ct).ConfigureAwait(false);
+            text = Clean(await Refiner(second!, ConnectTimeoutMs(route), a => _fallback = a).RefineAsync(raw, language, refinement, ct).ConfigureAwait(false));
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
@@ -143,7 +148,7 @@ public sealed class RefinePlan
         try
         {
             if (_local is null) throw new LocalNotAvailableException("Kein lokaler Textverbesserer eingerichtet");
-            return await _local.RefineAsync(raw, language, refinement, ct).ConfigureAwait(false);
+            return Clean(await _local.RefineAsync(raw, language, refinement, ct).ConfigureAwait(false));
         }
         catch (RefineRejectedException)
         {
@@ -157,6 +162,17 @@ public sealed class RefinePlan
         {
             throw new RefineFailedException(MsgLocalFailed, e);
         }
+    }
+
+    /// <summary>
+    /// Antwort ohne Steuerzeichen (Audit F7). Bleibt nichts übrig, gilt sie wie eine leere als gescheitert: Dann springen
+    /// Ersatz-Zugang bzw. lokales Modell ein.
+    /// </summary>
+    private string Clean(string answer)
+    {
+        Interlocked.Add(ref _controlChars, OutputText.CountControlChars(answer));
+        var clean = OutputText.Clean(answer);
+        return string.IsNullOrWhiteSpace(clean) ? throw new RefineRejectedException(TextRefiner.MsgEmpty) : clean;
     }
 
     private static string Reason(Exception e) => string.IsNullOrEmpty(e.Message) ? e.GetType().Name : e.Message;

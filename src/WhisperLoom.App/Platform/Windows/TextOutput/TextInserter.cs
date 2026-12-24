@@ -119,6 +119,9 @@ public sealed class TextInserter(
     /// <summary>Fokus-Klasse der letzten Einfügung (Status/Smoke); null = nicht geprüft.</summary>
     public FocusKind? LastFocus { get; private set; }
 
+    /// <summary>So viele Steuerzeichen hat die letzte Einfügung entfernt oder ersetzt (Log; nur die Zahl, Audit F7).</summary>
+    public int LastControlChars { get; private set; }
+
     /// <param name="alwaysCopy"><c>output.alwaysCopy</c>: nach erfolgreichem Einfügen auch in der Zwischenablage lassen.</param>
     /// <param name="leadingSpace">Diktat: Leerzeichen davor, wenn direkt an ein Wort angefügt wird (Zeichen vor der Schreibmarke
     /// per UIA TextPattern; ohne Auskunft keins).</param>
@@ -134,6 +137,7 @@ public sealed class TextInserter(
         LastFocus = null;
         // Letzte Stelle vor Tasten und Zwischenablage: auch Text, der nicht frisch aus der Pipeline kommt (alter
         // Verlaufseintrag), geht ohne Steuerzeichen hinaus (Sicherheits-Audit F7).
+        LastControlChars = OutputText.CountControlChars(text);
         text = OutputText.CleanForOutput(text);
         if (text.Length == 0)
         {

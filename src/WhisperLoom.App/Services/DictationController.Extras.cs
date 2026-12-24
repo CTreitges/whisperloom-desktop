@@ -4,6 +4,7 @@ using WhisperLoom.App.Features.Reinsert;
 using WhisperLoom.App.Features.Rewrite;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
+using WhisperLoom.Core.Output;
 
 namespace WhisperLoom.App.Services;
 
@@ -186,8 +187,11 @@ public sealed partial class DictationController
         var watch = Stopwatch.StartNew();
         try
         {
+            // Alter Eintrag: der Rohtext geht bereinigt auf die Bühne und in den neuen Eintrag (F7). Wie an der Ausgabe werden
+            // Zeilentrenner zum Leerzeichen: Ein neuer Umbruch führte beim Einfügen des Ursprungs in eine Konsole die erste Zeile aus.
+            var raw = OutputText.CleanForOutput(entry.Raw);
             var refined = await _pipeline.RefineAsync(entry.Raw, entry.Language, RefinementOf(WithStage(Settings.Refine, stage)), ct);
-            LastRaw = entry.Raw;
+            LastRaw = raw;
             LastResult = refined.Text;
             LastResultCustom = false;
             LastRefined = refined;
@@ -199,7 +203,7 @@ public sealed partial class DictationController
             {
                 Fail("Error_Output", "OutputFailed");
             }
-            await AddHistoryAsync(new DictationResult(entry.Raw, entry.Language, entry.DurationMs, refined, entry.SttLabel));
+            await AddHistoryAsync(new DictationResult(raw, entry.Language, entry.DurationMs, refined, entry.SttLabel));
             _log.Event("reprocess", ("status", "ok"), ("stage", stage), ("model", refined.Model), ("refineSkipped", refined.Skipped is not null),
                 // Wie die dictation-Zeile: warum ohne KI, nur als Fehlerklasse (FOLGE-REPROCESS-LOG).
                 ("refineErrorClass", refined.SkippedClass), ("processingMs", watch.ElapsedMilliseconds), ("output", _output.Kind));
