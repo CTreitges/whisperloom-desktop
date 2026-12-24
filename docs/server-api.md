@@ -184,6 +184,9 @@ Antwort `304 Not Modified` ohne Body, wenn sich nichts geändert hat. Sonst `200
   (Sperren deshalb als einzelne Pfade schicken, nicht als ganzen Abschnitt). Der ETag
   gilt dann nur für diese App-Version: Nach einem App-Update holt der erste Abgleich die volle Konfiguration. Eine
   Provisioning-Datei ist davon nicht betroffen.
+- Eine fehlerhafte Konfiguration lehnt die App ganz ab und schreibt nichts: doppelte Felder, falsche Typen, fehlende
+  Pflichtteile (`keyMode`, `settings`, `policy.levels`, bei `proxy` auch `proxy.baseUrl`, bei `distribute` auch
+  `secrets`). Status 200 ohne lesbaren Body ist ein Fehler; unverändert ist nur 304.
 - **`keyMode: "proxy"`**: `secrets` fehlt. Erkennung und Textmodell zeigen auf `proxy.baseUrl`; die App
   authentifiziert Anfragen an diese Adresse mit dem Geräte-Token (§1.1), nicht mit einem Key. Gespeicherte Keys aus
   einem früheren `distribute` löscht die App.

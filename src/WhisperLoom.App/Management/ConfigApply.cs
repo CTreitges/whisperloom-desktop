@@ -99,9 +99,11 @@ public static class ConfigApply
             // Keine Drops hier: die zählen erst nach Attach/Detach auf dem Endstand (unten).
             plan = Provisioning.Plan(current, file, []);
         }
-        catch (Exception e) when (e is SyncFormatException or NotSupportedException)
+        catch (Exception e)
         {
-            return new ConfigPlan(null, PolicySettings.None, keyMode, new Dictionary<string, string>(), [e.Message], []);
+            // Hier ist noch nichts geschrieben: Was sich nicht berechnen lässt (z. B. die Zahl 1e99999999999), ist abgelehnt.
+            var reason = e is SyncFormatException or NotSupportedException ? e.Message : e.GetType().Name;
+            return new ConfigPlan(null, PolicySettings.None, keyMode, new Dictionary<string, string>(), [reason], []);
         }
         if (!plan.CanApply)
         {
@@ -125,7 +127,7 @@ public static class ConfigApply
         var allowed = plan.Policy.AllowedProviders;
         if (keyMode == "proxy")
         {
-            var proxy = config["proxy"]?["baseUrl"] is JsonValue u && u.TryGetValue<string>(out var url) ? url : "";
+            var proxy = (config["proxy"] as JsonObject)?["baseUrl"] is JsonValue u && u.TryGetValue<string>(out var url) ? url : "";
             if (CompanyProvider.Targets(CompanyProvider.ProxyBaseUrl(m.ServerUrl), proxy))
             {
                 Attach(settings, proxy);
@@ -177,7 +179,7 @@ public static class ConfigApply
         {
             incoming = SyncImport.ProviderKeyNames(SyncDocument.Parse(Root(config, KeyMode(config)).ToJsonString()));
         }
-        catch (Exception e) when (e is SyncFormatException or NotSupportedException)
+        catch (Exception)
         {
             incoming = []; // Plan lehnt die Konfiguration dann ohnehin ab.
         }

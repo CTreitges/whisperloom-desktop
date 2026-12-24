@@ -14,7 +14,10 @@ public sealed record EnrollResult(string DeviceId, string DeviceToken, string St
 /// <summary>Antwort von <c>GET /api/v1/device</c>.</summary>
 public sealed record DeviceInfo(string DeviceId, string State, string TenantName, bool RotateToken, int PollAfterSec);
 
-/// <summary>Antwort von <c>GET /api/v1/config</c>: <see cref="NotModified"/> bei 304, sonst Körper und ETag.</summary>
+/// <summary>
+/// Antwort von <c>GET /api/v1/config</c>: <see cref="NotModified"/> nur bei 304, sonst Körper und ETag. Ohne 304 heißt
+/// <see cref="Body"/> null: keine lesbare Konfiguration (<see cref="ServerReply"/>), also ablehnen.
+/// </summary>
 public sealed record ConfigResponse(bool NotModified, string? ETag, JsonObject? Body);
 
 /// <summary>Der Server antwortete mit Fehler (<c>docs/server-api.md</c> §1.2). <see cref="Error"/> = Code, z. B. <c>device_blocked</c>.</summary>
@@ -23,6 +26,9 @@ public sealed class ManagementException(int status, string error, string message
     public int Status { get; } = status;
 
     public string Error { get; } = error;
+
+    /// <summary>Erfolgsstatus, aber ohne brauchbaren Inhalt (auch eine Seite, die vor dem Server antwortet).</summary>
+    public bool IsUnusableReply => Status is >= 200 and <= 299;
 }
 
 /// <summary>Server nicht erreichbar (DNS, TLS, Zeitlimit): die App behält die letzte Konfiguration.</summary>
@@ -45,15 +51,15 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
         {
             body["deviceName"] = Clip(deviceName.Trim(), 64);
         }
-        var (_, _, json) = await SendAsync(HttpMethod.Post, serverUrl, "/enroll", null, body, null, ct).ConfigureAwait(false);
-        return new EnrollResult(Text(json, "deviceId"), Text(json, "deviceToken"), Text(json, "state"), Text(json, "tenantName"),
+        var (status, _, json) = await SendAsync(HttpMethod.Post, serverUrl, "/enroll", null, body, null, ct).ConfigureAwait(false);
+        return new EnrollResult(Text(json, "deviceId"), Token(status, json), Required(status, json, "state"), Text(json, "tenantName"),
             Number(json, "pollAfterSec", 10));
     }
 
     public async Task<DeviceInfo> DeviceAsync(string serverUrl, string token, CancellationToken ct)
     {
-        var (_, _, json) = await SendAsync(HttpMethod.Get, serverUrl, "/device", token, null, null, ct).ConfigureAwait(false);
-        return new DeviceInfo(Text(json, "deviceId"), Text(json, "state"), Text(json, "tenantName"),
+        var (status, _, json) = await SendAsync(HttpMethod.Get, serverUrl, "/device", token, null, null, ct).ConfigureAwait(false);
+        return new DeviceInfo(Text(json, "deviceId"), Required(status, json, "state"), Text(json, "tenantName"),
             json?["rotateToken"]?.GetValueKind() == System.Text.Json.JsonValueKind.True, Number(json, "pollAfterSec", 10));
     }
 
@@ -62,14 +68,13 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
         var (status, headers, json) = await SendAsync(HttpMethod.Get, serverUrl, "/config", token, null, etag, ct).ConfigureAwait(false);
         return status == HttpStatusCode.NotModified
             ? new ConfigResponse(true, etag, null)
-            : new ConfigResponse(false, headers?.ETag?.Tag, json);
+            : new ConfigResponse(false, headers?.ETag?.Tag, json is not null && ServerReply.IsConfig(json) ? json : null);
     }
 
     public async Task<string> RotateTokenAsync(string serverUrl, string token, CancellationToken ct)
     {
-        var (_, _, json) = await SendAsync(HttpMethod.Post, serverUrl, "/device/token", token, new JsonObject(), null, ct).ConfigureAwait(false);
-        var fresh = Text(json, "deviceToken");
-        return fresh.Length > 0 ? fresh : throw new ManagementException(500, "internal_error", "Antwort ohne deviceToken");
+        var (status, _, json) = await SendAsync(HttpMethod.Post, serverUrl, "/device/token", token, new JsonObject(), null, ct).ConfigureAwait(false);
+        return Token(status, json);
     }
 
     public Task LeaveAsync(string serverUrl, string token, CancellationToken ct) =>
@@ -95,11 +100,11 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
         using var timer = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timer.CancelAfter(Timeout);
         HttpResponseMessage response;
-        string text;
+        byte[] reply;
         try
         {
             response = await http.SendAsync(request, timer.Token).ConfigureAwait(false);
-            text = await response.Content.ReadAsStringAsync(timer.Token).ConfigureAwait(false);
+            reply = await response.Content.ReadAsByteArrayAsync(timer.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -112,7 +117,7 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
         using (response)
         {
             var status = response.StatusCode;
-            var json = Parse(text);
+            var json = ServerReply.Parse(reply);
             if (status == HttpStatusCode.NotModified || ((int)status is >= 200 and <= 299))
             {
                 return (status, response.Headers, json);
@@ -123,17 +128,17 @@ public sealed class ManagementApi(HttpClient http, string platform, string appVe
         }
     }
 
-    private static JsonObject? Parse(string text)
-    {
-        try
-        {
-            return string.IsNullOrWhiteSpace(text) ? null : JsonNode.Parse(text) as JsonObject;
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return null;
-        }
-    }
+    /// <summary>Pflichtfeld einer Erfolgsantwort. Fehlt es oder ist der Body unlesbar, gilt das als Serverfehler: nichts übernehmen.</summary>
+    private static string Required(HttpStatusCode status, JsonObject? json, string name) =>
+        Text(json, name) is { Length: > 0 } value ? value : throw Unusable(status, name);
+
+    /// <summary>Geräte-Token; nur sichtbare ASCII-Zeichen, sonst scheiterte jede weitere Anfrage am Authorization-Header.</summary>
+    private static string Token(HttpStatusCode status, JsonObject? json) =>
+        Required(status, json, "deviceToken") is { Length: <= ServerReply.MaxKeyLength } token && token.All(c => c is > ' ' and <= '~')
+            ? token : throw Unusable(status, "deviceToken");
+
+    private static ManagementException Unusable(HttpStatusCode status, string name) =>
+        new((int)status, "internal_error", $"Antwort ohne brauchbares Feld {name}");
 
     private static string Text(JsonObject? json, string name) =>
         json?[name] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
