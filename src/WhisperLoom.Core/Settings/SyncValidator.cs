@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
@@ -103,6 +104,22 @@ public static class SyncValidator
         {
             errors.Add($"{path}: {problem.Message}");
         }
+    }
+
+    internal const string ProxyUrlPath = SyncDocument.DesktopSection + ".proxyUrl";
+
+    /// <summary>
+    /// Proxy-Adresse einer Datei bzw. Server-Konfiguration, geprüft wie im Einstellungsfenster (<see cref="ProxyAddress.IsValid"/>,
+    /// WL-PROXY); null = in Ordnung. Nur ein neuer Wert zählt: Bringt die Datei den schon gespeicherten kaputten mit, kommen ihre
+    /// anderen Werte trotzdem an. Die Meldung nennt die Adresse nicht, sie kann Zugangsdaten enthalten.
+    /// </summary>
+    internal static string? ProxyUrlError(JsonObject current, JsonObject incoming)
+    {
+        var value = ManagedPaths.Find(incoming, ProxyUrlPath);
+        return value is null || JsonNode.DeepEquals(value, ManagedPaths.Find(current, ProxyUrlPath))
+            || (value is JsonValue v && v.TryGetValue<string>(out var url) && ProxyAddress.IsValid(url))
+            ? null
+            : $"{ProxyUrlPath}: leer oder http(s)-URL mit Host, z. B. http://proxy:3128, ohne @ hinter dem Host";
     }
 
     private static void OneOf(List<string> errors, string path, string value, IEnumerable<string> allowed)

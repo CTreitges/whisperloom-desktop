@@ -95,13 +95,40 @@ public sealed class HttpAccessChecker(Func<HttpClient> client, Func<ProviderDire
 /// <summary>HttpClient nach der Proxy-Einstellung: System (Standard), aus oder manuell — über den Core-Handler (<see cref="Http"/>).</summary>
 public static class HttpClients
 {
-    /// <summary>Eine manuelle Adresse, die keine absolute URL ist, gilt als System-Proxy.</summary>
+    /// <summary>Grund für <see cref="FallbackReason"/>: „Eigener Proxy“ mit einer Adresse, die der Handler nicht nutzen kann.</summary>
+    public const string InvalidAddress = "invalid";
+
+    /// <summary>Lokalisierungs-Schlüssel des Hinweises zu <see cref="InvalidAddress"/>.</summary>
+    public const string InvalidAddressKey = "Proxy_Invalid";
+
+    /// <summary>Wie <see cref="InvalidAddressKey"/>, wenn die Firma die Adresse fest vorgibt.</summary>
+    public const string InvalidManagedKey = "Proxy_InvalidManaged";
+
+    /// <summary>Eine manuelle Adresse, die der Handler nicht nutzen kann (<see cref="ProxyAddress.IsUsable"/>), gilt als System-Proxy.</summary>
     public static HttpProxyOptions Proxy(DesktopSettings desktop) => desktop.ProxyMode switch
     {
         "off" => new HttpProxyOptions(ProxyMode.None),
-        "manual" when Uri.TryCreate(desktop.ProxyUrl, UriKind.Absolute, out _) => new HttpProxyOptions(ProxyMode.Manual, desktop.ProxyUrl),
+        "manual" when ProxyAddress.IsUsable(desktop.ProxyUrl) => new HttpProxyOptions(ProxyMode.Manual, desktop.ProxyUrl),
         _ => new HttpProxyOptions(ProxyMode.System),
     };
+
+    /// <summary>
+    /// Warum bei „Eigener Proxy“ trotzdem der System-Proxy gilt: "empty" (keine Adresse, im Fenster erlaubt) oder
+    /// <see cref="InvalidAddress"/>; null = es gilt, was eingestellt ist.
+    /// </summary>
+    public static string? FallbackReason(DesktopSettings desktop) =>
+        desktop.ProxyMode != "manual" || ProxyAddress.IsUsable(desktop.ProxyUrl) ? null
+        : string.IsNullOrWhiteSpace(desktop.ProxyUrl) ? "empty"
+        : InvalidAddress;
+
+    /// <summary>Den System-Proxy statt der eigenen Adresse ins Log schreiben: nur der Grund, nie die Adresse (Zugangsdaten möglich).</summary>
+    public static void LogFallback(AppLog log, DesktopSettings desktop)
+    {
+        if (FallbackReason(desktop) is { } reason)
+        {
+            log.Event("proxy", ("mode", "manual"), ("used", "system"), ("reason", reason));
+        }
+    }
 
     public static HttpClient Create(DesktopSettings desktop) => Http.CreateClient(Proxy(desktop));
 }

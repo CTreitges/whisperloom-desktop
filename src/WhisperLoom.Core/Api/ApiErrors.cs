@@ -41,7 +41,15 @@ public static class ApiErrors
     }
 
     /// <summary>Netzfehler mit lesbarer Meldung statt der rohen Ausnahme; die Ursache hängt als InnerException dran.</summary>
-    public static ApiNetworkException Network(Exception cause) => new(Describe(cause), cause);
+    public static ApiNetworkException Network(Exception cause)
+    {
+        // Die Meldung landet im Verlauf. Auch die Ursache ohne Zugangsdaten: Ein Absturzbericht nennt sie mit (FIX-PROXYCRED B2).
+        if (cause is HttpRequestException { HttpRequestError: HttpRequestError.ProxyTunnelError } e)
+        {
+            cause = new HttpRequestException(e.HttpRequestError, ProxyAddress.HideCredentials(e.Message), e.InnerException, e.StatusCode);
+        }
+        return new(Describe(cause), cause);
+    }
 
     /// <summary>Lesbare Meldung für einen Netzfehler (Port von <c>ApiNetworkException.describe</c>).</summary>
     public static string Describe(Exception e)

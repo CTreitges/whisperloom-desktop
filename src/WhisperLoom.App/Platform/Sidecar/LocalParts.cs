@@ -17,7 +17,7 @@ public sealed class LocalParts : IAsyncDisposable
     private readonly HttpClient _download;
     private readonly HttpClient _ollamaHttp;
 
-    /// <param name="desktop">Proxy für Downloads (beim Start gelesen; <paramref name="settings"/> gilt erst nach dem Aufbau).</param>
+    /// <param name="desktop">Proxy für Downloads (Stand beim Start; eine Änderung gilt hier erst nach einem Neustart).</param>
     internal LocalParts(AppOptions options, Func<WhisperLoomSettings> settings, DesktopSettings desktop)
     {
         _download = DownloadClient(desktop);

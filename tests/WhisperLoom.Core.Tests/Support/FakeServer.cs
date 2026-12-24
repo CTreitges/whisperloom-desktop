@@ -16,7 +16,8 @@ public sealed record FakeRequest(string Method, string Path, string Query, IRead
     public string? Header(string name) => Headers.TryGetValue(name, out var v) ? v : null;
 }
 
-public sealed record FakeResponse(int Status, string Body);
+/// <param name="Headers">Weitere Header, je Zeile <c>Name: Wert</c> mit Zeilenende (z. B. <c>Proxy-Authenticate</c>).</param>
+public sealed record FakeResponse(int Status, string Body, string Headers = "");
 
 /// <summary>
 /// Minimaler HTTP/1.1-Server auf 127.0.0.1 mit freiem Port für die Tests (Ersatz für den JDK-HttpServer der
@@ -83,7 +84,7 @@ public sealed class FakeServer : IAsyncDisposable
                 var response = route is null ? new FakeResponse(404, "not found") : await _routes[route](request);
                 var body = Encoding.UTF8.GetBytes(response.Body);
                 var head = $"HTTP/1.1 {response.Status} Status\r\nContent-Type: application/json; charset=utf-8\r\n" +
-                    $"Content-Length: {body.Length}\r\nConnection: close\r\n\r\n";
+                    $"Content-Length: {body.Length}\r\nConnection: close\r\n{response.Headers}\r\n";
                 await stream.WriteAsync(Encoding.ASCII.GetBytes(head), _stop.Token);
                 await stream.WriteAsync(body, _stop.Token);
                 await stream.FlushAsync(_stop.Token);

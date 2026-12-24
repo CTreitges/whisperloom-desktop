@@ -82,6 +82,20 @@ versions follow [Semantic Versioning](https://semver.org/).
   sent up to 50 times (which could trigger many paid model calls), and `status --json` reported the running app as
   `{"running":false}`. If no readable answer arrives after sending, the CLI now says so (exit 1) instead of repeating
   the command.
+- **Invalid proxy address** (WL-PROXY): an unusable `desktop.proxyUrl` (e.g. `C:\x`) no longer keeps the app from
+  starting; the system proxy applies, with a notice and a log entry without the address. Import, provisioning and company
+  configuration now reject a new invalid address like the settings window does.
+- **Proxy spelling and stored keys** (FIX-PROXY): adding `http://` to an already used address (`proxy:3128` →
+  `http://proxy:3128`) keeps the stored API keys; another host, port or scheme still removes them. User name and password in
+  `desktop.proxyUrl` no longer appear in messages, import previews or the output of `import`.
+- **Proxy shown and proxy used** (FIX-PROXYCRED): an address with an `@` after the host (`http://other:8080/@proxy:3128`) is
+  invalid now; the import preview showed `proxy` while the app used `other`. If one is already stored, the system proxy
+  applies, with a notice. If the proxy from `HTTPS_PROXY` answers 407, its user name and password no longer appear in the
+  message, the history or the output of `update`; existing history entries are not changed.
+- **Start with every accepted proxy address** (FIX-PROXYSTART): an address with user name, password and an invisible direction
+  mark in the host name passed the check but kept the app from starting. With credentials in the address, the zone of an IPv6
+  address (`[fe80::1%5]`) is no longer lost. Import previews show the host and port in use, also port 80 or 443 if the address
+  names none, and only `/...` for anything behind them, because part of a password can end up there.
 
 ### Security
 - **Command channel on Windows** (security audit F5, #90): the app creates its named pipe only if the name does not exist

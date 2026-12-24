@@ -290,6 +290,7 @@ internal static class Program
             {
                 desktop = new Services.DesktopSettings(); // JoinCommand meldet die unlesbare Datei selbst
             }
+            Services.HttpClients.LogFallback(new Services.AppLog(dataDir), desktop);
             using var http = Services.HttpClients.Create(desktop);
             code = JoinCommand.RunAsync(dataDir, request.Args[0], request.Args[1], request.Args[2], user, company, http, Console.Out,
                 Console.Error, CancellationToken.None).GetAwaiter().GetResult();
