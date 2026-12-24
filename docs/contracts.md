@@ -283,7 +283,7 @@ Kein Feld ändert sich: Jede Antwort trägt weiter den vollen Status (`status --
 | 2 | Aufruf falsch: Meldung und Aufrufübersicht auf stderr; `bench` mit unbekanntem Modell: nur die Meldung |
 | 3 | App läuft nicht oder ist nicht erreichbar, z. B. mit anderer Rechtestufe gestartet: `WhisperLoom läuft nicht.` auf stdout, mit `--json` `{"running":false}`. Nur Verben, die eine laufende App brauchen: `stop`, `cancel`, `pause`, `resume`, `stage`, `status`, `quit`, `reprocess`, `reinsert`, `recent-insert`, `history-copy`, `focus-probe`, `retry`, `sync` |
 | 4 | nur `update`: von der IT abgeschaltet (`updatesEnabled: false`), Meldung auf stderr |
-| andere | unerwarteter Abbruch durch eine nicht abgefangene Ausnahme, z. B. beim Start der App ohne Zugriffsrechte auf den Datenordner. `key`, `update`, `join`, `export`, `import` und `provision` melden fehlende Zugriffsrechte auf stderr und enden mit 1 |
+| andere | unerwarteter Abbruch durch eine nicht abgefangene Ausnahme, z. B. beim Start der App ohne Zugriffsrechte auf den Datenordner. `join`, `export`, `import` und `provision` melden fehlende Zugriffsrechte auf stderr und enden mit 1, ebenso `key` (`policy.json`, Key-Ablage) und `update` (`policy.json`). Ist nur `settings.json` gesperrt, prüft `update` im Kanal „Stabil“, und `key` läuft weiter |
 
 `toggle`, `start`, `process-selection`, `show`, `setup`, `settings`, `help` und der Aufruf ohne Verb starten die App selbst, wenn keine läuft. Der Aufruf ist dann die App: keine Antwort auf stdout, auch nicht bei einem Fehler wie `audio-unavailable`; er endet erst mit der App, bei normalem Beenden mit Exit 0.
 
