@@ -103,8 +103,12 @@
       <ds:SettingsGroup TitleKey="Modes_CustomGroup">
         <StackPanel>
           <ds:SettingRow Path="refine.customActive">
-            <ComboBox x:Name="ActiveBox" Classes="row" ItemsSource="{Binding ActiveChoices}" SelectedItem="{Binding Active}" />
+            <ComboBox x:Name="ActiveBox" Classes="row" ItemsSource="{Binding ActiveChoices}" SelectedItem="{Binding Active}"
+                      IsEnabled="{Binding CanChooseActive}" />
           </ds:SettingRow>
+          <TextBlock x:Name="ActiveLockedHint" IsVisible="{Binding !CanChooseActive}" TextWrapping="Wrap" Margin="12,0,12,8"
+                     Foreground="{DynamicResource Loom.TextSecondary}"
+                     Text="{Binding ActiveLockedText}" />
           <ds:SettingRow Path="refine.customModes" Stacked="True">
             <StackPanel Spacing="{DynamicResource Loom.Space.2}">
               <Button x:Name="AddModeButton" Classes="secondary" Command="{Binding AddCommand}"

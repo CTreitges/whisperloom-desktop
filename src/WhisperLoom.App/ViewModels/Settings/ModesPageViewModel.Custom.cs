@@ -29,6 +29,17 @@ public sealed partial class ModesPageViewModel
 
     private Choice? _active;
 
+    /// <summary>
+    /// Hat die IT die Stufe festgelegt, gilt sie auch bei aktivem eigenem Modus. Eine Wahl hier wirkte dann nicht, gälte aber ohne
+    /// Frage, sobald die Sperre fällt. Deshalb ist sie gesperrt.
+    /// </summary>
+    public bool CanChooseActive => !Session.LivePolicy.IsLocked("refine.stage");
+
+    /// <summary>Warum die Auswahl gesperrt ist, samt dem Modus, der vor der Sperre aktiv war und danach wieder gilt.</summary>
+    public string ActiveLockedText => CustomModeRules.Active(Refine) is { } later
+        ? Loc.Instance["Modes_ActiveLocked"] + " " + Loc.Instance.Format("Modes_ActiveLockedLater", ModeSlots.NameOf(later))
+        : Loc.Instance["Modes_ActiveLocked"];
+
     public Choice? Active
     {
         get => _active;
@@ -38,9 +49,18 @@ public sealed partial class ModesPageViewModel
             {
                 return;
             }
-            Session.ChangeModes(r => r.CustomActive = value.Value);
+            if (CanChooseActive)
+            {
+                Session.ChangeModes(r => r.CustomActive = value.Value);
+            }
             Rebuild();
         }
+    }
+
+    protected override void OnLanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnLanguageChanged(sender, e);
+        OnPropertyChanged(nameof(ActiveLockedText));
     }
 
     private bool _rebuilding;
@@ -78,10 +98,11 @@ public sealed partial class ModesPageViewModel
     {
         _rebuilding = true;
         var refine = Refine;
+        var active = CanChooseActive ? refine.CustomActive : ""; // was wirklich gilt, wie auf der Bühne und im Tray
         Modes.Clear();
         foreach (var mode in refine.CustomModes)
         {
-            Modes.Add(new CustomModeRow(mode.Id, ModeSlots.NameOf(mode), FirstLine(mode.Instruction), mode.Id == refine.CustomActive));
+            Modes.Add(new CustomModeRow(mode.Id, ModeSlots.NameOf(mode), FirstLine(mode.Instruction), mode.Id == active));
         }
         ActiveChoices.Clear();
         ActiveChoices.Add(new Choice("", Loc.Instance["Modes_ActiveNone"]));
@@ -89,8 +110,9 @@ public sealed partial class ModesPageViewModel
         {
             ActiveChoices.Add(new Choice(mode.Id, ModeSlots.NameOf(mode)));
         }
-        _active = ActiveChoices.FirstOrDefault(c => c.Value == refine.CustomActive) ?? ActiveChoices[0];
+        _active = ActiveChoices.FirstOrDefault(c => c.Value == active) ?? ActiveChoices[0];
         OnPropertyChanged(nameof(Active));
+        OnPropertyChanged(nameof(ActiveLockedText));
         OnPropertyChanged(nameof(IsEmpty));
         _rebuilding = false;
     }

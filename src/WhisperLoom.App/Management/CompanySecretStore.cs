@@ -108,6 +108,10 @@ public sealed class CompanySecretStore(ISecretStore user, ISecretStore company, 
     public static bool UserChoseTarget(WhisperLoomSettings s, string access) =>
         s.Management.Overrides.Contains(Section(access) + ".providerId") && s.Management.Overrides.Contains(Section(access) + ".baseUrl");
 
+    /// <summary>Hat der Nutzer seinen eigenen Key für genau das Ziel gespeichert, das <paramref name="s"/> dem Zugang gibt? Ohne Ziel: nein.</summary>
+    public bool OwnKeyFits(WhisperLoomSettings s, string name) =>
+        IsManaged(s.Management) && KeyRoutes.OriginsOf(s, name).Count > 0 && own.Allows(s, name);
+
     public Task DeleteAsync(string name, CancellationToken ct) => user.DeleteAsync(name, ct);
 
     /// <summary>Legt die Firma Anbieter oder Adresse des Zugangs <paramref name="access"/> fest (Fest)? Dann wählt der Nutzer das Ziel nicht.</summary>

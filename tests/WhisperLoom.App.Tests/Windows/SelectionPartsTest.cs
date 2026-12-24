@@ -171,6 +171,8 @@ public sealed class SelectionPartsTest
     [InlineData(0x28, HotkeyModifiers.None)] // ↓
     [InlineData(0x26, HotkeyModifiers.None)] // ↑
     [InlineData(0x09, HotkeyModifiers.Shift)] // Umschalt+Tab
+    [InlineData(0x5D, HotkeyModifiers.None)] // Kontextmenü-Taste
+    [InlineData(0x79, HotkeyModifiers.Shift)] // Umschalt+F10
     [InlineData('3', HotkeyModifiers.None)]
     [InlineData(0x63, HotkeyModifiers.None)] // Ziffernblock 3
     [InlineData(Hotkey.VkReturn, HotkeyModifiers.None)]
@@ -212,6 +214,20 @@ public sealed class SelectionPartsTest
         m.OnKey(new KeyInput(Hotkey.VkLControl, true));
         Assert.Equal(new HookDecision(true, HotkeyAction.PickerKey, PickerKey: new Hotkey(HotkeyModifiers.Ctrl, '2')), m.OnKey(new KeyInput('2', true)));
         Assert.Equal(HotkeyAction.PickerKey, m.OnKey(new KeyInput(Hotkey.VkReturn, true)).Action); // nicht Strg+Enter in Word
+    }
+
+    [Fact]
+    public void Kuerzel_auf_der_Kontextmenue_Taste_bleibt_das_Kuerzel()
+    {
+        var m = new HotkeyStateMachine(null, null, null) { Selection = new Hotkey(HotkeyModifiers.None, 0x5D), PickerKeysActive = true };
+        Assert.Equal(new HookDecision(true, HotkeyAction.Selection), m.OnKey(new KeyInput(0x5D, true)));
+    }
+
+    [Fact]
+    public void F10_allein_gehoert_der_App()
+    {
+        var m = new HotkeyStateMachine(null, null, null) { PickerKeysActive = true };
+        Assert.Equal(new HookDecision(false, HotkeyAction.Dismiss), m.OnKey(new KeyInput(0x79, true)));
     }
 
     [Fact]

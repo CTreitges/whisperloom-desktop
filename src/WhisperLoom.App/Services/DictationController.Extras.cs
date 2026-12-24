@@ -2,6 +2,7 @@ using System.Diagnostics;
 using WhisperLoom.App.Features.Profiles;
 using WhisperLoom.App.Features.Reinsert;
 using WhisperLoom.App.Features.Rewrite;
+using WhisperLoom.App.Output;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
 using WhisperLoom.Core.Output;
@@ -143,19 +144,15 @@ public sealed partial class DictationController
     }
 
     /// <summary>
-    /// Neu verarbeiten aus dem Rohtext eines Verlaufseintrags (neuester oder <paramref name="id"/>) mit <paramref name="stage"/>,
-    /// ohne Audio. Ergebnis wie ein Diktat: Ausgabe, neuer Verlaufseintrag.
+    /// Neu verarbeiten aus dem Rohtext eines Verlaufseintrags (neuester oder <paramref name="id"/>) mit <paramref name="stage"/>
+    /// (Stufe, <c>custom:&lt;id&gt;</c> oder <see cref="ModeSlots.OwnKey"/>), ohne Audio. Ergebnis wie ein Diktat: Ausgabe, neuer
+    /// Verlaufseintrag.
     /// </summary>
     /// <returns>"done", "skipped" (ohne KI), "no-entry", "busy", "stage-locked" (IT-Sperre, andere Stufe), "cancelled" oder "error".</returns>
-    /// <exception cref="ArgumentException">Unbekannte oder nicht wählbare Stufe.</exception>
+    /// <exception cref="ArgumentException">Unbekannter oder nicht wählbarer Modus.</exception>
     public async Task<string> ReprocessAsync(string stage, string? id = null)
     {
-        var target = RefineModes.FromKey(stage);
-        if (target.Key() != stage || !RefineModes.SettingsFor(Settings.Refine.PromptEnabled).Contains(target))
-        {
-            throw new ArgumentException($"Modus nicht wählbar: {stage}", nameof(stage));
-        }
-        if (StageLocked && target != Stage)
+        if (ReprocessRefinement(stage) is not { } refinement)
         {
             _log.Event("stage.locked", ("reprocess", true));
             return "stage-locked";
@@ -190,21 +187,24 @@ public sealed partial class DictationController
             // Alter Eintrag: der Rohtext geht bereinigt auf die Bühne und in den neuen Eintrag (F7). Wie an der Ausgabe werden
             // Zeilentrenner zum Leerzeichen: Ein neuer Umbruch führte beim Einfügen des Ursprungs in eine Konsole die erste Zeile aus.
             var raw = OutputText.CleanForOutput(entry.Raw);
-            var refined = await _pipeline.RefineAsync(entry.Raw, entry.Language, RefinementOf(WithStage(Settings.Refine, stage)), ct);
+            var refined = await _pipeline.RefineAsync(entry.Raw, entry.Language, refinement, ct);
             LastRaw = raw;
             LastResult = refined.Text;
-            LastResultCustom = false;
+            LastResultCustom = refinement.Custom is not null;
             LastRefined = refined;
             try
             {
-                await _output.WriteAsync(refined.Text, CancellationToken.None);
+                // Eigener Modus: in Konsolen ohne Enter und einzeilig, wie beim Diktat (Vertrag Nachtrag V2, F9).
+                await (_output is ICustomModeAwareOutput aware
+                    ? aware.WriteAsync(refined.Text, refinement.Custom is not null, CancellationToken.None)
+                    : _output.WriteAsync(refined.Text, CancellationToken.None));
             }
             catch (IOException)
             {
                 Fail("Error_Output", "OutputFailed");
             }
             await AddHistoryAsync(new DictationResult(raw, entry.Language, entry.DurationMs, refined, entry.SttLabel));
-            _log.Event("reprocess", ("status", "ok"), ("stage", stage), ("model", refined.Model), ("refineSkipped", refined.Skipped is not null),
+            _log.Event("reprocess", ("status", "ok"), ("stage", LogStage(stage)), ("model", refined.Model), ("refineSkipped", refined.Skipped is not null),
                 // Wie die dictation-Zeile: warum ohne KI, nur als Fehlerklasse (FOLGE-REPROCESS-LOG).
                 ("refineErrorClass", refined.SkippedClass), ("processingMs", watch.ElapsedMilliseconds), ("output", _output.Kind));
             return LastErrorClass is not null ? "error" : refined.Skipped is null ? "done" : "skipped";
@@ -230,10 +230,27 @@ public sealed partial class DictationController
         }
     }
 
+    /// <summary>Verarbeitung für <see cref="ReprocessAsync"/>; null = die IT hat eine andere Stufe festgelegt.</summary>
+    /// <exception cref="ArgumentException">Unbekannt, nicht freigeschaltet oder kein solcher eigener Modus.</exception>
+    private Refinement? ReprocessRefinement(string stage)
+    {
+        if (ModeSlots.IsCustom(stage))
+        {
+            return StageLocked ? null : SelectionRefinement(stage); // dieselbe Auflösung wie bei der Markierung
+        }
+        var target = RefineModes.FromKey(stage);
+        if (target.Key() != stage || !ModeSlots.Stages(Settings.Refine).Contains(target))
+        {
+            throw new ArgumentException($"Modus nicht wählbar: {stage}", nameof(stage));
+        }
+        return StageLocked && target != Stage ? null : RefinementOf(WithStage(Settings.Refine, stage));
+    }
+
     /// <summary>
     /// Beendet die Aufnahme der Anweisung, schreibt <paramref name="selection"/> danach um und gibt das Ergebnis aus (ins
     /// gemerkte Ziel, wo es die Markierung ersetzt). Kein Verlaufseintrag und kein <see cref="LastResult"/>: die Markierung
-    /// stammt aus fremden Dokumenten. Bei einer IT-Sperre auf „Aus“ geht nichts ans Sprachmodell.
+    /// stammt aus fremden Dokumenten. Bei einer IT-Sperre auf „Aus“ geht nichts ans Sprachmodell, ebenso wenig ohne Freischaltung
+    /// (Vertrag Nachtrag V7): Die Abläufe fragen vorher, hier gilt es für jeden Aufrufer.
     /// </summary>
     /// <returns>"done" oder "error" (<see cref="LastErrorKey"/>; dann wurde nichts ausgegeben).</returns>
     public async Task<string> StopAndRewriteAsync(string selection)
@@ -257,6 +274,12 @@ public sealed partial class DictationController
             {
                 Fail("Rewrite_Locked", "StageLocked");
                 _log.Event("rewrite", ("status", "error"), ("errorClass", "StageLocked"));
+                return "error";
+            }
+            if (ModeSlots.IsLocked(Settings.Refine, ModeSlots.RewriteKey))
+            {
+                Fail("Nav_ModesLockedHint", "ModeLocked");
+                _log.Event("rewrite", ("status", "error"), ("errorClass", "ModeLocked"));
                 return "error";
             }
             // Die Anweisung: nur Erkennung und Regeln, keine Stufe.

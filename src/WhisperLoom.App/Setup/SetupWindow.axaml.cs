@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -26,12 +27,14 @@ public partial class SetupWindow : Window
         _micTimer.Tick += (_, _) => viewModel.Mic?.Tick();
         _micTimer.Start();
         viewModel.PropertyChanged += OnViewModelChanged;
+        viewModel.CommitInput += CommitServerFields;
         // Schließen per Fensterknopf: ein laufender Pegel-Test endet, die Aufnahme wird verworfen.
         Closed += (_, _) =>
         {
             _micTimer.Stop();
             viewModel.CloseRequested -= Close;
             viewModel.PropertyChanged -= OnViewModelChanged;
+            viewModel.CommitInput -= CommitServerFields;
             if (viewModel.Mic is { Running: true } mic)
             {
                 mic.Stop();
@@ -41,6 +44,20 @@ public partial class SetupWindow : Window
     }
 
     private SetupViewModel? ViewModel => DataContext as SetupViewModel;
+
+    /// <summary>Adresse und Modell des eigenen Servers geben ihren Text erst beim Verlassen ab (LostFocus): jetzt übernehmen.</summary>
+    private void CommitServerFields()
+    {
+        if (ViewModel is { ShowServer: true } vm)
+        {
+            // Doku: Avalonia 12 Avalonia.Base.xml, BindingExpressionBase.UpdateSource (abgerufen 2026-12-23).
+            if (vm.TakesServerUrl(ServerUrlBox.Text))
+            {
+                BindingOperations.GetBindingExpressionBase(ServerUrlBox, TextBox.TextProperty)?.UpdateSource();
+            }
+            BindingOperations.GetBindingExpressionBase(ServerModelBox, TextBox.TextProperty)?.UpdateSource();
+        }
+    }
 
     /// <summary>
     /// Sprung über die Schrittliste: Der fokussierte „Zurück zu Schritt n“-Knopf verschwindet mit dem Schrittwechsel; der Fokus
