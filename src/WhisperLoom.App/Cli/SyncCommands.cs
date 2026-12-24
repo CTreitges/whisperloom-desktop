@@ -100,6 +100,7 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
             // Adresse bringt: gleicher Hinweis wie im Beitreten-Dialog, kein Abbruch.
             Report([Localization.Loc.Instance["Folge_Company_HttpWarning"]], []);
         }
+        Report([.. KeyRoutes.KeptAddresses(current, settings).Select(KeptAddressText)], []); // Endstand, auch unter Firmen-Verwaltung
         // Erst die Keys: scheitert die Ablage, bleiben Einstellungen und Richtlinie wie vorher. Zuerst löschen (K1: Keys mit
         // neuem Ziel, W2-LOCAL R-K1-1, W2-FIX K-1/M-2), dann schreiben, sonst löschte ein Drop den Key der Datei.
         foreach (var drop in drops)
@@ -137,7 +138,8 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
         var preview = SyncImport.Preview(current, file, _policy.Load(), stored);
         Report([.. preview.Warnings, .. preview.DroppedKeys.Select(DropWarning),
             .. preview.EnterDisabled.Select(p => $"Profil {p}: Enter danach ausgeschaltet (fremde Datei); bei Bedarf im Profil selbst einschalten"),
-            .. preview.DictationTargets.Select(t => $"Diktate gehen künftig auch an {t} (Erkennung bzw. Textverbesserung); nur übernehmen, wenn du dem Server vertraust")],
+            .. preview.DictationTargets.Select(t => $"Diktate gehen künftig auch an {t} (Erkennung bzw. Textverbesserung); nur übernehmen, wenn du dem Server vertraust"),
+            .. preview.KeptAddresses.Select(KeptAddressText)],
             preview.Errors);
         foreach (var c in preview.Changes)
         {
@@ -201,6 +203,9 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
             await store.DeleteAsync(drop.Name, ct);
         }
     }
+
+    /// <summary>Warnung, wohin ein Zugang wirklich geht, wenn die Datei den Anbieter wechselt und die alte Adresse stehen bleibt.</summary>
+    internal static string KeptAddressText(KeptAddress k) => Localization.Loc.Instance.Format("Sync_KeptAddress", k.Section, k.ProviderId, k.Host);
 
     private static string DropWarning(KeyDrop d) => d.EntryRemoved
         ? $"Key von {d.Name} wird gelöscht (Eintrag entfernt)"

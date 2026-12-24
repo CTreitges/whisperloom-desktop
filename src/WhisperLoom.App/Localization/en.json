@@ -702,6 +702,7 @@
   "Sync_ImportDesc": "Choose a file; you see every change before applying.",
   "Sync_ImportTitle": "Import",
   "Sync_Invalid": "Cannot use this file:",
+  "Sync_KeptAddress": "Warning: \"{0}\" names the provider {1} but goes to {2}: the saved server address stays. To change the target, change the address as well.",
   "Sync_KeyDeleted": "deleted (new target {0})",
   "Sync_KeyDropRemoved": "The key of \"{0}\" is deleted (entry removed).",
   "Sync_KeyDropWarning": "Warning: the file would send the key \"{0}\" to {1}. It is deleted when applying. Only enter it again if you trust {1}.",

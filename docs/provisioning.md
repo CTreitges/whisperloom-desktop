@@ -71,6 +71,10 @@ Proxy), warnt die Vorschau und der Key wird beim Übernehmen gelöscht. Ein manu
 Windows-Anmeldung (NTLM/Kerberos); die gilt nur für den System-Proxy. Verlangt der Firmen-Proxy die Windows-Anmeldung,
 ihn als System-Proxy setzen (Interneteinstellungen bzw. PAC per Gruppenrichtlinie) und in WhisperLoom „System“ lassen.
 
+**Anbieter wechseln:** Setzt die Datei nur `providerId`, bleibt eine auf dem Gerät gespeicherte `baseUrl` stehen, und die
+Diktate gehen weiter dorthin. `import` und `provision` warnen dann und nennen den Host. Für den Server des Anbieters
+`"baseUrl": ""` mitgeben.
+
 ### Beispielskript (PowerShell, z. B. als Anmeldeskript oder per Softwareverteilung)
 
 ```powershell
@@ -232,6 +236,9 @@ address. If it would send a stored key to another host (address, provider or man
 key is deleted on apply. A manual proxy never gets the Windows sign-in (NTLM/Kerberos); that only applies to the system
 proxy. If the company proxy requires the Windows sign-in, set it as system proxy (Internet settings or PAC via group
 policy) and keep WhisperLoom on "System".
+
+**Changing the provider:** if the file sets only `providerId`, a `baseUrl` saved on the device stays and dictations keep
+going there. `import` and `provision` then warn and name the host. For the provider's own server, include `"baseUrl": ""`.
 
 On Linux the same command stores keys in the Secret Service (via `secret-tool`) or, if none is available, in
 `~/.config/whisperloom/secrets.json` with mode 600.
