@@ -304,10 +304,11 @@ public sealed class SetupReloadEdgeTest
         using var vm = new SetupViewModel(new SettingsViewModel(f.Controller, secrets, checker), new WhisperLoom.App.Setup.SetupState(f.DataDir),
             null, null, null, true, "whisperloom toggle");
         var check = vm.Settings.SttKey.CheckCommand.ExecuteAsync(null);
+        var checking = Loc.Instance["Access_Checking"]; // der Neuaufbau stellt auf die gespeicherte Sprache um („Wie System“)
 
         await f.Controller.ReloadSettingsAsync(SettingsMerge.FromJson(SettingsMerge.ToJson(f.Controller.Settings)));
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(Loc.Instance["Access_Checking"], vm.Settings.SttKey.Status);
+        Assert.Equal(checking, vm.Settings.SttKey.Status);
         checker.Result.SetResult(new AccessResult(true, "Access_Ok", 200));
         await check;
 

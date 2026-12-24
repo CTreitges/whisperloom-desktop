@@ -234,18 +234,32 @@ public sealed partial class SettingsViewModel
 
     /// <summary>
     /// Verwirft eine Sperre den Anbieter oder die Adresse des Nutzers, gilt für diesen Zugang der Server der IT ganz (wie
-    /// <see cref="KeepOneServer"/> beim Neuaufbau). Sonst stünde ihr Anbieter neben seiner Adresse, und ihr Key ginge dorthin.
+    /// <see cref="KeepOneServer"/> beim Neuaufbau). Sonst stünde ihr Anbieter neben seiner Adresse, und ihr Key ginge dorthin. Das
+    /// Modell geht nur mit, wenn die Sperre neu ist: Galt sie schon beim Öffnen, hat er es für den Server der IT gewählt.
     /// </summary>
-    private static WhisperLoomSettings KeepLockedServers(WhisperLoomSettings live, WhisperLoomSettings edited, PolicySettings policy)
+    private WhisperLoomSettings KeepLockedServers(WhisperLoomSettings live, WhisperLoomSettings edited, PolicySettings policy)
     {
         var paths = new List<string>();
         foreach (var section in SecretNames.All.Select(ConfigApply.Section))
         {
             var (provider, url, _) = ConfigApply.Access(edited, section);
             var (liveProvider, liveUrl, _) = ConfigApply.Access(live, section);
-            if ((provider != liveProvider && policy.IsLocked(section + ".providerId")) || (url != liveUrl && policy.IsLocked(section + ".baseUrl")))
+            var refused = new List<string>();
+            if (provider != liveProvider && policy.IsLocked(section + ".providerId"))
             {
-                paths.AddRange([section + ".providerId", section + ".baseUrl", section + ".model"]);
+                refused.Add(section + ".providerId");
+            }
+            if (url != liveUrl && policy.IsLocked(section + ".baseUrl"))
+            {
+                refused.Add(section + ".baseUrl");
+            }
+            if (refused.Count > 0)
+            {
+                paths.AddRange([section + ".providerId", section + ".baseUrl"]);
+                if (refused.Any(p => !_policy.IsLocked(p)))
+                {
+                    paths.Add(section + ".model");
+                }
             }
         }
         return paths.Count == 0 ? edited : SettingsMerge.Apply(edited, live, paths);

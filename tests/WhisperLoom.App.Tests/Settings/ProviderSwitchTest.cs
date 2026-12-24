@@ -383,6 +383,6 @@ public sealed class ProviderSwitchTest
         await w.Vm.ResetToDefaultAsync("stt.providerId", new PolicyManagedSource(policy, () => w.Saved));
 
         Assert.Equal((Server, ServerKey), await slot.TargetAsync(w.Saved, w.Secrets));
-        Assert.Equal(Loc.Instance["Key_LockedTarget"], w.Vm.SaveStatus);
+        Assert.Equal((Loc.Instance["Key_LockedTarget"], true), (w.View.Shell!.SaveNotice, w.View.Shell.SaveFailed)); // so sieht es der Nutzer
     }
 }

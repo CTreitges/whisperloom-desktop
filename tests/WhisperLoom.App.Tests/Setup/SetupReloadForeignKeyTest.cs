@@ -177,17 +177,23 @@ public sealed class SetupReloadForeignKeyTest
         Assert.Equal((url, ItKey), await DictationAsync(rig, await rig.FinishAsync()));
     }
 
-    /// <summary>„Fertig“, bevor der Neuaufbau lief: Die IT sperrt nur den Anbieter. Ihr Key ging mit der getippten Adresse an den Nutzer-Server.</summary>
+    /// <summary>
+    /// „Fertig“, bevor der Neuaufbau lief: Die IT sperrt nur den Anbieter. Ihr Key ging mit der getippten Adresse an den
+    /// Nutzer-Server. Auch das getippte Modell war für diesen gedacht.
+    /// </summary>
     [AvaloniaFact]
     public async Task A_locked_provider_is_not_saved_with_the_address_the_user_typed()
     {
         using var rig = Rig(ownServer: false);
         Choose(rig, ProviderCatalog.CustomId);
         rig.Vm.ServerUrl = ServerB;
+        rig.Vm.ServerModel = "mein-modell";
 
         await rig.QueueAsync("provision", ItOpenAiFixed);
 
-        Assert.Equal((OpenAi, ItKey), await DictationAsync(rig, await rig.FinishAsync()));
+        var saved = await rig.FinishAsync();
+        Assert.Equal((OpenAi, ItKey), await DictationAsync(rig, saved));
+        Assert.NotEqual("mein-modell", saved.Stt.Model);
     }
 
     /// <summary>
