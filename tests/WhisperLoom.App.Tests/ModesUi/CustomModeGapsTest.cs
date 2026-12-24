@@ -3,6 +3,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using WhisperLoom.App.Cli;
 using WhisperLoom.App.Localization;
+using WhisperLoom.App.Output;
 using WhisperLoom.App.Services;
 using WhisperLoom.App.Tests.Features;
 using WhisperLoom.App.Tests.Settings;
@@ -132,7 +133,8 @@ public sealed class CustomModeGapsTest : IDisposable
             host.Controller.Start();
             await host.Controller.StopAsync();
 
-            Assert.Equal("done", (await host.ExecuteAsync("reprocess", [])).Message);
+            var request = CommandLine.Parse(["reprocess"]); // wie „WhisperLoom reprocess“
+            Assert.Equal("done", (await host.ExecuteAsync(request.Verb!, request.Args)).Message);
 
             Assert.Equal((mode, id), (_pipeline.LastRefinement!.Mode, _pipeline.LastRefinement.Custom?.Id));
         }
@@ -140,6 +142,37 @@ public sealed class CustomModeGapsTest : IDisposable
         {
             Directory.Delete(data, recursive: true);
         }
+    }
+
+    /// <summary>Senke wie das Einfügen unter Windows: erfährt, ob der Text aus einem eigenen Modus stammt.</summary>
+    private sealed class AwareSink : IOutputSink, ICustomModeAwareOutput
+    {
+        public List<bool> CustomMode { get; } = [];
+
+        public string Kind => "Test";
+
+        public Task WriteAsync(string text, CancellationToken ct) => WriteAsync(text, false, ct);
+
+        public Task WriteAsync(string text, bool customMode, CancellationToken ct)
+        {
+            CustomMode.Add(customMode);
+            return Task.CompletedTask;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Reprocess_tells_the_output_that_the_text_comes_from_a_custom_mode()
+    {
+        var sink = new AwareSink();
+        using var f = new ControllerFixture(ModesUiKit.Settings(customs: 2), sink, pipeline: _pipeline);
+        f.Controller.Start();
+        await f.Controller.StopAsync();
+        sink.CustomMode.Clear();
+
+        Assert.Equal("done", await f.Controller.ReprocessAsync("custom:m1"));
+        Assert.Equal("done", await f.Controller.ReprocessAsync("polish"));
+
+        Assert.Equal([true, false], sink.CustomMode);
     }
 
     // --- 3. Seite „Modi“ unter IT-Sperre -----------------------------------------------------------------------------------
@@ -169,6 +202,21 @@ public sealed class CustomModeGapsTest : IDisposable
         Assert.Equal("", f.Controller.Settings.Refine.CustomActive);
         f.Controller.Policy = PolicySettings.None; // die Sperre fällt weg
         Assert.Equal("polish", f.Controller.ActiveModeKey);
+    }
+
+    /// <summary>Ein schon vorher aktiver Modus bleibt gespeichert; die Seite sagt, dass er nach der Sperre wieder gilt.</summary>
+    [AvaloniaFact]
+    public async Task Under_it_lock_the_page_names_the_mode_that_applies_again_later()
+    {
+        var f = Fixture("polish", "m1", policy: ItLock);
+        var page = new ModesPageViewModel(new SettingsViewModel(f.Controller, new MemorySecretStore(), new FakeAccessChecker()));
+
+        Assert.Equal(("", false), (page.Active!.Value, page.Modes.Any(m => m.IsActive)));
+        Assert.EndsWith("gilt wieder „Modus 1“.", page.ActiveLockedText, StringComparison.Ordinal);
+
+        page.Dispose();
+        Assert.Equal((false, true, ""), await ChooseAsync(f, "m2"));
+        Assert.Equal("m1", f.Controller.Settings.Refine.CustomActive);
     }
 
     [AvaloniaFact]

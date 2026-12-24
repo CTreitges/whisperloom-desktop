@@ -35,6 +35,11 @@ public sealed partial class ModesPageViewModel
     /// </summary>
     public bool CanChooseActive => !Session.LivePolicy.IsLocked("refine.stage");
 
+    /// <summary>Warum die Auswahl gesperrt ist, samt dem Modus, der vor der Sperre aktiv war und danach wieder gilt.</summary>
+    public string ActiveLockedText => CustomModeRules.Active(Refine) is { } later
+        ? Loc.Instance["Modes_ActiveLocked"] + " " + Loc.Instance.Format("Modes_ActiveLockedLater", ModeSlots.NameOf(later))
+        : Loc.Instance["Modes_ActiveLocked"];
+
     public Choice? Active
     {
         get => _active;
@@ -101,6 +106,7 @@ public sealed partial class ModesPageViewModel
         }
         _active = ActiveChoices.FirstOrDefault(c => c.Value == active) ?? ActiveChoices[0];
         OnPropertyChanged(nameof(Active));
+        OnPropertyChanged(nameof(ActiveLockedText));
         OnPropertyChanged(nameof(IsEmpty));
         _rebuilding = false;
     }
