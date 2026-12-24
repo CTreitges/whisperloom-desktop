@@ -133,20 +133,27 @@ public sealed class SettingsStore
 
     public static DesktopSettings Desktop(WhisperLoomSettings settings)
     {
-        if (settings.Extra is not null && settings.Extra.TryGetValue(DesktopSettings.SectionName, out var element))
+        if (settings.Extra is null || !settings.Extra.TryGetValue(DesktopSettings.SectionName, out var element))
         {
-            try
-            {
-                var desktop = element.Deserialize<DesktopSettings>(DesktopJson) ?? new DesktopSettings();
-                desktop.Profiles = Features.Profiles.AppProfiles.Clean(desktop.Profiles);
-                return desktop;
-            }
-            catch (JsonException)
-            {
-                return new DesktopSettings();
-            }
+            return new DesktopSettings();
         }
-        return new DesktopSettings();
+        DesktopSettings? desktop;
+        try
+        {
+            desktop = element.Deserialize<DesktopSettings>(DesktopJson);
+        }
+        catch (JsonException)
+        {
+            // Nur das unlesbare Feld fällt auf den Standard. Sonst gälte wegen einer falschen Schriftgröße der System-Proxy.
+            desktop = DesktopSection.Split(element).Readable.Deserialize<DesktopSettings>(DesktopJson);
+        }
+        desktop ??= new DesktopSettings();
+        desktop.Profiles = Features.Profiles.AppProfiles.Clean(desktop.Profiles);
+        if (!double.IsFinite(desktop.StageFontSize))
+        {
+            desktop.StageFontSize = DesktopSettings.DefaultStageFontSize; // 1e999: lesbar, aber SetDesktop könnte es nicht schreiben
+        }
+        return desktop;
     }
 
     public static void SetDesktop(WhisperLoomSettings settings, DesktopSettings desktop)
