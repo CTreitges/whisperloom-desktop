@@ -37,15 +37,25 @@ class DocsExamplesTest(unittest.TestCase):
             for label in labels:
                 self.assertIn(label, catalog, f"{language}: kein Text der Oberfläche")
 
+    def test_local_models_name_the_buttons_of_today(self):
+        german, english = text(DOCS / "local-models.md").split("## English")
+        for language, part in (("de", german), ("en", english)):
+            catalog = json.loads(text(ROOT / "src/WhisperLoom.App/Localization" / f"{language}.json"))
+            for key in ("Models_Load", "Key_Check"):
+                self.assertIn(catalog[key], part, key)
+
     def test_linux_shortcuts_name_every_mode(self):
+        """Alle Modi, die „stage“ annimmt; „readable“ gibt es nur noch als alten gespeicherten Wert, die App lehnt es ab."""
         keys = re.findall(r'RefineMode\.\w+ => "(\w+)"', text(ROOT / "src/WhisperLoom.Core/Contracts/RefineMode.cs"))
         self.assertIn("instruct", keys)
+        keys.remove("readable")
         german, english = text(DOCS / "linux-shortcuts.md").split("(English)", 1)
         row = next(line for line in german.splitlines() if line.startswith("| `stage prompt`"))
         listed = re.search(r"stage <([^>]+)>", english).group(1).split("|")
         for key in keys:
             self.assertIn(f"`{key}`", row)
             self.assertIn(key, listed)
+        self.assertNotIn("readable", row + english)
 
 
 if __name__ == "__main__":

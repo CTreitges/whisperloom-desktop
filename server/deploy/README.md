@@ -44,7 +44,8 @@ ein (Pflicht); Firmen-Admins können es überspringen („Später einrichten“)
 - Freigaben **immer mit Port** (W2-SFIX): Ohne Port gälte die Freigabe für alle Ports der IP, also auch für Dienste,
   die auf allen Adressen lauschen (`0.0.0.0`/`*`: sshd, rpcbind, Dev-Server). Basis-URLs mit `#`, `?`, `@` oder
   Backslash lehnt der Server ab, der Anbieter-Pfad lässt sich nicht abschneiden.
-- **Umstellen einer bestehenden Demo:** in `~/.config/whisperloom-admin/env` `WL_UPSTREAM_ALLOW=127.0.0.2:8100` und
+- **Umstellen einer bestehenden Demo:** erst das Update (unten; ein älterer Server kennt `WL_CLIENT_IP_PROXIES` nicht und
+  zählte dann alle Besucher als eine Adresse), danach in `~/.config/whisperloom-admin/env` `WL_UPSTREAM_ALLOW=127.0.0.2:8100` und
   `WL_AUTH_MODES=password_totp,password` setzen und eine Zeile mit `WL_TRUSTED_PROXIES` in `WL_CLIENT_IP_PROXIES`
   umbenennen (gleicher Wert; das Update ändert `env` nicht), dann `systemctl --user restart whisperloom-admin`.
 - **Update:** `git -C ~/whisperloom-admin/app pull --ff-only`, `sh ~/whisperloom-admin/app/server/deploy/setup-demo.sh`

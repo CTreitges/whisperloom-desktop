@@ -70,14 +70,14 @@ Text → Bei lokaler Erkennung „Ollama“ wählen. Adresse unter „Erweitert�
 ### Eigene Anbieter
 
 Ein eigener Anbieter (`providers.custom`) hat Name, Protokoll (OpenAI-kompatibel: Erkennung und Text; Ollama und
-Anthropic: Text; ElevenLabs: Erkennung), Adresse, optional Modell-IDs (leer = „Modelle vom Server laden“) und „Ohne
+Anthropic: Text; ElevenLabs: Erkennung), Adresse, optional Modell-IDs (leer = „Modellliste aktualisieren“) und „Ohne
 Key erlaubt“. Sein **Key gehört zum Eintrag** und geht nur an dessen Adresse; ein Zugang mit diesem Anbieter nutzt nie
 den Key eines Cloud-Anbieters. Ein Import, der die Adresse auf einen anderen Host ändert, löscht den gespeicherten Key
 (Warnung in der Vorschau).
 
 ### Modelle vom Server
 
-Bei jeder Modellwahl lädt „Modelle vom Server laden“ die Liste des Anbieters (OpenAI-Form `/models`, Ollama
+Bei jeder Modellwahl lädt „Modellliste aktualisieren“ die Liste des Anbieters (OpenAI-Form `/models`, Ollama
 `/api/tags`). Die Auswahl zeigt dann Katalog, Serverliste („· Server“) und „Eigenes Modell …“. Fehler stehen unter
 der Auswahl; die zuletzt geladene Liste bleibt.
 
@@ -107,7 +107,7 @@ starts with `-m <path>`. A missing or broken file gives a clear error — there 
 ### Local servers (OpenAI-compatible)
 
 An entry has a name, a kind (**Recognition** = `/audio/transcriptions`, **Text** = `/chat/completions`), an address
-(usually ending in `/v1`) and an optional model (empty = the server's first model). “Check access” calls `/models`.
+(usually ending in `/v1`) and an optional model (empty = the server's first model). “Test connection” calls `/models`.
 Local servers **never** receive a key. `http://` is only allowed to addresses in your own network.
 
 | Server | Kind | Example address |
@@ -149,5 +149,5 @@ moves the address to another host deletes the stored key (warning in the preview
 
 ### Models from the server
 
-“Load models from server” fetches the provider's list (`/models`, Ollama `/api/tags`). The picker then shows catalog,
+“Refresh model list” fetches the provider's list (`/models`, Ollama `/api/tags`). The picker then shows catalog,
 server list (“· server”) and “Custom model …”. Errors appear below the picker; the last list is kept.
