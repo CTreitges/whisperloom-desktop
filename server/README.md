@@ -37,7 +37,7 @@ landen beide in einer Datei mit Rechten 600 unter `/data/ausgabe/` statt auf dem
 
 Das Image läuft als Benutzer `whisperloom` (UID 10001), Daten liegen im Volume `/data`, der Healthcheck fragt
 `/healthz`. Das Compose-Beispiel setzt zusätzlich `read_only`, `cap_drop: ALL` und `no-new-privileges`, ein festes Netz
-und `WL_TRUSTED_PROXIES` für einen Reverse-Proxy auf dem Host (siehe „Reverse-Proxy“).
+und `WL_CLIENT_IP_PROXIES` für einen Reverse-Proxy auf dem Host (siehe „Reverse-Proxy“).
 
 ### Installation ohne Docker (systemd)
 
@@ -88,14 +88,15 @@ Für Tests (aus `server/`): `.venv/Scripts/python.exe -m pip install -r requirem
 | `WL_BASE_URL` | `http://127.0.0.1:8080` | Öffentliche Adresse; `https://` → Cookies `Secure` mit `__Host-`-Präfix |
 | `WL_AUTH_MODES` | `password_totp,password` | Anmeldearten, kommagetrennt (siehe unten) oder genau `file` |
 | `WL_TRUSTED_PROXIES` | – | Genaue Adresse(n) des Reverse-Proxys, z. B. `127.0.0.1/32` oder `172.30.0.10/32`; nie ganze Docker- oder Firmennetze (siehe trusted_header) |
+| `WL_CLIENT_IP_PROXIES` | – | Wie `WL_TRUSTED_PROXIES`, aber nur für `X-Forwarded-For` (Rate-Limits, Login-Sperre), nie für den Anmelde-Header von `trusted_header` |
 | `WL_TRUSTED_HEADER` | `Remote-User` | Header mit dem Benutzernamen (trusted_header) |
 | `WL_CONFIG_FILE` | – | YAML- oder JSON-Datei im Datei-Modus |
 | `WL_MASTER_KEY` / `WL_MASTER_KEY_FILE` | – | Hauptschlüssel (64 Hex-Zeichen) direkt bzw. als Datei |
 | `WL_MIN_APP_VERSION` | – | Ältere Apps erhalten beim Verbinden `426 client_outdated` |
 | `WL_UPSTREAM_ALLOW` | – | Interne Ziele, die Anbieter-Adressen des Proxys erreichen dürfen, am besten mit Port, z. B. `10.20.3.4:8000`, `[fd00::5]:8000` oder `10.20.0.0/16:8000` (siehe „SSRF-Schutz“) |
 
-Nur von `WL_TRUSTED_PROXIES` wertet der Server `X-Forwarded-For` aus (Client-IP für Rate-Limits); uvicorn läuft ohne
-`--proxy-headers`.
+Nur von `WL_TRUSTED_PROXIES` und `WL_CLIENT_IP_PROXIES` wertet der Server `X-Forwarded-For` aus (Client-IP für
+Rate-Limits); uvicorn läuft ohne `--proxy-headers`.
 
 ### Reverse-Proxy
 
@@ -134,11 +135,14 @@ Code-Ausführung auf dem Server-Rechner. Auf geteilten Rechnern den Proxy über 
 
 Im Docker-Beispiel ([`docker-compose.yml`](docker-compose.yml)) kommt ein Proxy auf dem Host (an `127.0.0.1:8080`) im
 Container vom Gateway des Compose-Netzes an. Das Beispiel legt das Netz fest (`172.30.0.0/24`) und setzt
-`WL_TRUSTED_PROXIES=172.30.0.1/32`; kollidiert das Netz mit einem vorhandenen, beide Werte zusammen ändern. Das gilt für
-Docker mit Root-Daemon; bei rootless Docker, Docker Desktop oder Podman kann die Gegenstelle eine andere sein (mit
-`docker network inspect` bzw. einem Test-Login prüfen). Die Achtung oben gilt hier genauso. Ohne `WL_TRUSTED_PROXIES` sieht der Server alle Besucher unter einer Adresse: Rate-Limits gelten
-für alle gemeinsam, und fünf Fehlversuche eines Fremden für einen Admin-Namen sperren diesen Admin für alle aus. `serve` warnt deshalb beim Start
-an einer Adresse außer Loopback, wenn `WL_TRUSTED_PROXIES` fehlt.
+`WL_CLIENT_IP_PROXIES=172.30.0.1/32`; kollidiert das Netz mit einem vorhandenen, beide Werte zusammen ändern. Die
+Variable gilt nur für die Client-Adresse: Stellt man das Beispiel auf `trusted_header` um, startet der Server erst, wenn
+auch `WL_TRUSTED_PROXIES` bewusst gesetzt ist (siehe „Anmeldearten“). Das gilt für Docker mit Root-Daemon; bei rootless
+Docker, Docker Desktop oder Podman kann die Gegenstelle eine andere sein. Prüfen: fünfmal mit falschem Passwort anmelden,
+dann von einem anderen Anschluss mit richtigem. Klappt das nicht, stimmt die Adresse nicht. Die Achtung oben zu
+gefälschten Adressen gilt hier genauso. Ohne beide Variablen sieht der Server alle Besucher unter einer Adresse:
+Rate-Limits gelten für alle gemeinsam, und fünf Fehlversuche eines Fremden für einen Admin-Namen sperren diesen Admin für
+alle aus. `serve` warnt deshalb beim Start an einer Adresse außer Loopback, wenn beide fehlen.
 
 ### Anmeldearten
 
@@ -369,7 +373,7 @@ docker compose exec whisperloom-server python -m whisperloom_server tenant-creat
 
 The output contains the company code and a one-time invitation link (72 h) for the first owner. Without `--show` both
 go to a file with mode 600 in `/data/ausgabe/`. The image runs as user `whisperloom` (UID 10001), data lives in the
-`/data` volume, the health check calls `/healthz`. The Compose example sets a fixed network and `WL_TRUSTED_PROXIES`
+`/data` volume, the health check calls `/healthz`. The Compose example sets a fixed network and `WL_CLIENT_IP_PROXIES`
 for a reverse proxy on the host (see “Reverse proxy”).
 
 ### Install without Docker (systemd)
@@ -389,10 +393,11 @@ directory). Reload file mode with `systemctl kill -s HUP whisperloom-server`.
 ### Configuration
 
 Environment variables as in the German table: `WL_DATA_DIR`, `WL_BASE_URL`, `WL_AUTH_MODES`, `WL_TRUSTED_PROXIES`,
+`WL_CLIENT_IP_PROXIES` (like `WL_TRUSTED_PROXIES`, but only for `X-Forwarded-For`, never for the sign-in header),
 `WL_TRUSTED_HEADER`, `WL_CONFIG_FILE`, `WL_MASTER_KEY` / `WL_MASTER_KEY_FILE`, `WL_MIN_APP_VERSION`,
 `WL_UPSTREAM_ALLOW` (internal targets the proxy may reach, preferably with port, e.g. `10.20.3.4:8000`, see “SSRF
 protection”). The server reads `X-Forwarded-For`
-only from `WL_TRUSTED_PROXIES`.
+only from `WL_TRUSTED_PROXIES` and `WL_CLIENT_IP_PROXIES`.
 
 ### Reverse proxy
 
@@ -405,11 +410,14 @@ On shared machines connect the proxy via its own loopback address or put server 
 
 In the Docker example (`docker-compose.yml`) a proxy on the host (at `127.0.0.1:8080`) reaches the container from the
 gateway of the Compose network. The example fixes the network (`172.30.0.0/24`) and sets
-`WL_TRUSTED_PROXIES=172.30.0.1/32`; if the network collides with an existing one, change both values together. This
-holds for Docker with a root daemon; with rootless Docker, Docker Desktop or Podman the peer may differ (check with
-`docker network inspect` or a test sign-in). The note above applies here as well. Without `WL_TRUSTED_PROXIES` the server sees all visitors as one address: rate limits apply
-to everyone together, and five failed attempts by a stranger lock that admin out for everyone. `serve` therefore warns
-at startup on a non-loopback address when `WL_TRUSTED_PROXIES` is missing.
+`WL_CLIENT_IP_PROXIES=172.30.0.1/32`; if the network collides with an existing one, change both values together. The
+variable covers only the client address: when you switch the example to `trusted_header`, the server starts only after
+`WL_TRUSTED_PROXIES` is set deliberately as well (see “Sign-in methods”). This holds for Docker with a root daemon; with
+rootless Docker, Docker Desktop or Podman the peer may differ. To check, sign in five times with a wrong password, then
+from another connection with the right one; if that fails, the address is wrong. The note above on forged addresses
+applies here as well. Without both variables the server sees all visitors as one address: rate limits apply to everyone
+together, and five failed attempts by a stranger lock that admin out for everyone. `serve` therefore warns at startup on
+a non-loopback address when both are missing.
 
 ### Sign-in methods
 

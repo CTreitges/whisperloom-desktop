@@ -2,7 +2,8 @@
 
 Dann teilen sich alle Besucher eine Adresse: Wenige Fehlversuche eines Dritten sperren alle aus (die Sperre je
 Benutzer und IP aus Review M-5 greift nicht mehr), und die Rate-Limits je IP gelten für alle gemeinsam.
-Abhilfe: Compose-Beispiel mit festem Netz und WL_TRUSTED_PROXIES, Warnung beim Start an Nicht-Loopback.
+Abhilfe: Compose-Beispiel mit festem Netz und WL_CLIENT_IP_PROXIES, Warnung beim Start an Nicht-Loopback.
+WL_CLIENT_IP_PROXIES gilt nur für X-Forwarded-For: Das Beispiel darf die Startsperre für trusted_header nicht aushebeln.
 """
 
 import ipaddress
@@ -13,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from whisperloom_server import cli
 from whisperloom_server.app import create_app
-from whisperloom_server.config import netze_lesen
+from whisperloom_server.config import Einstellungen, KonfigFehler, netze_lesen
 
 from .conftest import BASIS, PASSWORT, neue_einst, neue_firma, neuer_admin, passwort_login
 
@@ -46,11 +47,56 @@ def test_mit_vertrautem_proxy_bleibt_die_sperre_beim_angreifer(tmp_path, uhr):
     assert _angriff_dann_echter_admin(einst) == 303
 
 
-def test_compose_beispiel_setzt_festes_netz_und_vertrauten_proxy():
+def test_mit_client_ip_proxy_bleibt_die_sperre_beim_angreifer(tmp_path, uhr):
+    einst = neue_einst(tmp_path, uhr, client_ip_proxies=netze_lesen(f"{GATEWAY}/32"))
+    assert _angriff_dann_echter_admin(einst) == 303
+
+
+def test_client_ip_proxy_darf_den_anmelde_header_nicht_setzen(tmp_path, uhr):
+    """Review-Fund: Über das Gateway kommt jeder Besucher; sein Remote-User darf nie als Anmeldung gelten."""
+    einst = neue_einst(tmp_path, uhr, anmeldearten=("trusted_header",), vertraute_proxies=netze_lesen("172.30.0.10/32"),
+                       client_ip_proxies=netze_lesen(f"{GATEWAY}/32"))
+    app = create_app(einst)
+    neuer_admin(einst, neue_firma(einst, "muster")["id"], "chef", mit_totp=False)
+    kopf = {"Remote-User": "chef"}
+    vom_gateway = TestClient(app, base_url=BASIS, client=(GATEWAY, 1))
+    assert vom_gateway.get("/", headers=kopf, follow_redirects=False).status_code == 403
+    vom_proxy = TestClient(app, base_url=BASIS, client=("172.30.0.10", 1))
+    assert vom_proxy.get("/", headers=kopf, follow_redirects=False).status_code == 200
+
+
+def test_local_only_gilt_nicht_ueber_einen_client_ip_proxy(tmp_path, uhr):
+    einst = neue_einst(tmp_path, uhr, anmeldearten=("local_only",), basis_url="http://127.0.0.1:8080",
+                       client_ip_proxies=netze_lesen("127.0.0.1/32"))
+    c = TestClient(create_app(einst), base_url="http://127.0.0.1:8080", client=("127.0.0.1", 1))
+    assert c.get("/", follow_redirects=False).status_code == 403
+
+
+def test_compose_beispiel_mit_trusted_header_startet_nicht_ohne_bewusste_freigabe(monkeypatch, tmp_path):
+    """Review-Fund: Nur WL_AUTH_MODES im Beispiel umzustellen, muss wie vorher am Start scheitern."""
+    yaml = pytest.importorskip("yaml")
+    umgebung = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["services"]["whisperloom-server"]["environment"]
+    for name in ("WL_TRUSTED_PROXIES", "WL_CLIENT_IP_PROXIES", "WL_CONFIG_FILE", "WL_UPSTREAM_ALLOW"):
+        monkeypatch.delenv(name, raising=False)
+    for name, wert in {**umgebung, "WL_DATA_DIR": str(tmp_path)}.items():
+        monkeypatch.setenv(name, wert)
+    assert Einstellungen.aus_umgebung().client_ip_proxies == netze_lesen(f"{GATEWAY}/32")
+    monkeypatch.setenv("WL_AUTH_MODES", "trusted_header")
+    with pytest.raises(KonfigFehler, match="WL_TRUSTED_PROXIES"):
+        Einstellungen.aus_umgebung()
+
+
+def test_fehler_nennt_die_richtige_variable():
+    with pytest.raises(KonfigFehler, match="^WL_CLIENT_IP_PROXIES: "):
+        netze_lesen("kein-netz", "WL_CLIENT_IP_PROXIES")
+
+
+def test_compose_beispiel_setzt_festes_netz_und_client_ip_proxy():
     yaml = pytest.importorskip("yaml")
     compose = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
     dienst = compose["services"]["whisperloom-server"]
-    proxys = netze_lesen(dienst["environment"]["WL_TRUSTED_PROXIES"])
+    assert "WL_TRUSTED_PROXIES" not in dienst["environment"]
+    proxys = netze_lesen(dienst["environment"]["WL_CLIENT_IP_PROXIES"])
     assert proxys and all(n.prefixlen == n.max_prefixlen for n in proxys)  # genaue Adressen, nie ein ganzes Netz
     (netzname,) = dienst["networks"]
     ipam = compose["networks"][netzname]["ipam"]["config"][0]
@@ -72,12 +118,12 @@ def test_ci_override_gibt_nur_den_fake_anbieter_im_festen_netz_frei():
 def test_warnung_beim_start_an_nicht_loopback_ohne_vertraute_proxys(einst, capsys):
     cli.serve_pruefen(einst, "0.0.0.0")  # noqa: S104 (Docker-Standard, Test der Warnung)
     fehler = capsys.readouterr().err
-    assert "WL_TRUSTED_PROXIES" in fehler and fehler.startswith("warnung:")
+    assert "WL_CLIENT_IP_PROXIES" in fehler and fehler.startswith("warnung:")
 
 
 @pytest.mark.parametrize("host, proxys", [("127.0.0.1", ""), ("::1", ""), ("[::1]", ""), ("localhost", ""),
                                           ("0.0.0.0", "172.30.0.1/32")])  # noqa: S104
 def test_keine_warnung_an_loopback_oder_mit_vertrautem_proxy(tmp_path, uhr, capsys, host, proxys):
-    einst = neue_einst(tmp_path, uhr, vertraute_proxies=netze_lesen(proxys))
-    cli.serve_pruefen(einst, host)
-    assert capsys.readouterr().err == ""
+    for feld in ("vertraute_proxies", "client_ip_proxies"):
+        cli.serve_pruefen(neue_einst(tmp_path / feld, uhr, **{feld: netze_lesen(proxys)}), host)
+        assert capsys.readouterr().err == ""

@@ -12,13 +12,14 @@ services:
       WL_AUTH_MODES: "password_totp"             # siehe README „Anmeldearten“
       # Der Proxy auf dem Host (127.0.0.1:8080) erreicht den Container über das Gateway des Netzes unten. Ohne diese
       # Zeile sähe der Server alle Besucher unter einer Adresse: Fehlversuche eines Fremden sperrten alle aus.
-      WL_TRUSTED_PROXIES: "172.30.0.1/32"        # genau das Gateway von whisperloom-net, nie ein ganzes Netz
+      # Sie gilt nur für die Client-Adresse (X-Forwarded-For), nie für den Anmelde-Header von trusted_header.
+      WL_CLIENT_IP_PROXIES: "172.30.0.1/32"      # genau das Gateway von whisperloom-net, nie ein ganzes Netz
       # Hauptschlüssel aus einer Datei statt /data/master.key (empfohlen, getrennt vom Backup der DB):
       # WL_MASTER_KEY_FILE: /run/secrets/wl_master_key
       # Vorgeschaltete Anmeldung (Authelia, oauth2-proxy, README „Anmeldearten“): Der Header gilt von jeder Adresse in
-      # WL_TRUSTED_PROXIES, also auch vom Gateway oben. Der Proxy muss ihn deshalb bei JEDER Anfrage selbst setzen bzw.
-      # überschreiben (Caddy forward_auth + copy_headers); ein Header vom Besucher darf nie durchgehen. Läuft der Proxy
-      # als Container in whisperloom-net, WL_TRUSTED_PROXIES auf genau seine feste IP ändern statt auf das Gateway:
+      # WL_TRUSTED_PROXIES; ohne sie startet der Server mit trusted_header nicht. Der Proxy muss den Header bei JEDER
+      # Anfrage selbst setzen bzw. überschreiben (Caddy ab 2.11.2 mit forward_auth + copy_headers); ein Header vom
+      # Besucher darf nie durchgehen. Am besten läuft der Proxy als Container in whisperloom-net mit fester IP:
       # WL_AUTH_MODES: "trusted_header"
       # WL_TRUSTED_PROXIES: "172.30.0.10/32"
       # WL_TRUSTED_HEADER: "Remote-User"
@@ -40,7 +41,7 @@ volumes:
   whisperloom-data:
 
 networks:
-  whisperloom-net:                             # festes Netz, damit WL_TRUSTED_PROXIES stimmt
+  whisperloom-net:                             # festes Netz, damit WL_CLIENT_IP_PROXIES stimmt
     ipam:
       config:
         - subnet: 172.30.0.0/24
