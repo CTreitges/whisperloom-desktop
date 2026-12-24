@@ -584,6 +584,7 @@
   "Settings_Fallback": "Fallback",
   "Settings_FallbackEnabled": "Fallback-Anbieter nutzen, wenn der erste scheitert",
   "Settings_HistoryClearError": "Gespeichert, aber der Verlauf ließ sich nicht löschen",
+  "Settings_Recovered": "Ein Teil der Einstellungen war nicht lesbar, dort gilt der Standard. Die alte Datei liegt als settings.broken.json im Datenordner.",
   "Settings_HistoryEnabled": "Verlauf speichern (nur Text; Ausschalten löscht ihn)",
   "Settings_HistorySize": "Anzahl Einträge",
   "Settings_Hotkeys": "Tastenkürzel",

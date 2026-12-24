@@ -584,6 +584,7 @@
   "Settings_Fallback": "Fallback",
   "Settings_FallbackEnabled": "Use the fallback provider when the first one fails",
   "Settings_HistoryClearError": "Saved, but the history could not be deleted",
+  "Settings_Recovered": "Some settings could not be read and use the default. The old file is in the data folder as settings.broken.json.",
   "Settings_HistoryEnabled": "Keep history (text only; turning it off deletes it)",
   "Settings_HistorySize": "Number of entries",
   "Settings_Hotkeys": "Hotkeys",
