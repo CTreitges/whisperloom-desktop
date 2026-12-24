@@ -7,7 +7,11 @@ namespace WhisperLoom.Core.Settings;
 
 /// <summary>Eine Zeile der Import-Vorschau: Pfad, alter und neuer Wert als JSON-Text (null = fehlt).</summary>
 /// <param name="Locked">Von IT gesperrt: wird nicht übernommen, <see cref="Old"/> bleibt.</param>
-public sealed record SettingsChange(string Path, string? Old, string? New, bool Locked = false);
+/// <param name="HiddenDiffers">
+/// Die Werte sind verschieden, <see cref="Old"/> und <see cref="New"/> aber gleich: Der Unterschied steckt im verdeckten Teil einer
+/// Adresse (Zugangsdaten, Abfrage, Pfad). Die Oberfläche sagt das dazu.
+/// </param>
+public sealed record SettingsChange(string Path, string? Old, string? New, bool Locked = false, bool HiddenDiffers = false);
 
 /// <summary>Ergebnis der Vorschau. Übernehmen nur, wenn <see cref="Errors"/> leer ist.</summary>
 /// <param name="Settings">Die Einstellungen nach dem Import (Richtlinie schon angewandt); null bei Fehlern.</param>
@@ -144,7 +148,7 @@ public static class SyncImport
         };
         if (preview.Settings is null)
         {
-            return preview;
+            return preview with { EnterDisabled = [] }; // nichts übernommen, also auch nichts ausgeschaltet
         }
         ManagedDefaults.TrackOverrides(preview.Settings, policy);
         var drops = KeyRoutes.Dropped(current, preview.Settings, storedKeys);
@@ -152,7 +156,7 @@ public static class SyncImport
         var locked = drops.Where(d => policy.IsLocked("secrets." + d.Name))
             .Select(d => $"secrets.{d.Name}: von IT festgelegter Key ginge an {d.Target}").ToList();
         return locked.Count > 0
-            ? preview with { Settings = null, Errors = [.. preview.Errors, .. locked] }
+            ? preview with { Settings = null, Errors = [.. preview.Errors, .. locked], EnterDisabled = [] }
             : preview with
             {
                 DroppedKeys = drops, DictationTargets = KeyRoutes.NewDictationTargets(current, preview.Settings),
@@ -228,7 +232,8 @@ public static class SyncImport
         var changes = Diff(before, Tree(merged));
         var oldLeaves = SyncTree.Leaves(before);
         var newLeaves = SyncTree.Leaves(incoming);
-        changes.AddRange(skipped.Where(p => !IsAndroid(p)).Select(p => Change(p, oldLeaves.GetValueOrDefault(p), newLeaves.GetValueOrDefault(p), locked: true)));
+        changes.AddRange(skipped.Where(p => !IsAndroid(p)).Select(p =>
+            Change(p, oldLeaves.GetValueOrDefault(p), newLeaves.GetValueOrDefault(p), locked: true, isSection: ManagedPaths.Find(before, p) is JsonObject or JsonArray)));
         changes.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
         return new ImportPreview(errors.Count == 0 ? merged : null, changes, errors, warnings) { RetiredModels = retired, CustomModeWarnings = missing };
     }
@@ -342,16 +347,22 @@ public static class SyncImport
     /// <summary>
     /// Zeile der Änderungsliste (stdout von <c>import</c>, Vorschau im Fenster). Eine Proxy- oder Server-Adresse steht dort ohne
     /// Nutzer und Passwort (FIX-PROXY P3), ein falscher Typ nur als „…“. Den Feldnamen liest die App ohne Rücksicht auf
-    /// Groß-/Kleinschreibung. Ändern sich nur die Zugangsdaten, sehen beide Seiten gleich aus.
+    /// Groß-/Kleinschreibung. Ändern sich nur die Zugangsdaten, sehen beide Seiten gleich aus
+    /// (<see cref="SettingsChange.HiddenDiffers"/>).
     /// </summary>
-    private static SettingsChange Change(string path, JsonNode? old, JsonNode? incoming, bool locked)
+    /// <param name="isSection">
+    /// An <paramref name="path"/> steht ein Abschnitt oder eine Liste. Ein einzelner Wert ist dort ein falscher Typ, in einer gesperrten
+    /// Zeile also nur „…“: Eine Adresse stünde sonst samt Zugangsdaten da.
+    /// </param>
+    private static SettingsChange Change(string path, JsonNode? old, JsonNode? incoming, bool locked, bool isSection = false)
     {
         var isProxyUrl = path.Equals(SyncValidator.ProxyUrlPath, StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith(SyncValidator.ProxyUrlPath + ".", StringComparison.OrdinalIgnoreCase);
         var isServerUrl = path.Split('.').Contains(SyncTree.ServerUrlField, StringComparer.OrdinalIgnoreCase);
         Func<string, string>? shorten = isProxyUrl ? ProxyAddress.WithoutCredentials : isServerUrl ? ServerUrlCheck.WithoutCredentials : null;
         var (shownOld, shownNew) = shorten is null ? SyncTree.Show(old, incoming) : (ShownUrl(old, shorten), ShownUrl(incoming, shorten));
-        return new SettingsChange(path, shownOld, shownNew, locked);
+        shownNew = isSection && incoming is JsonValue ? "…" : shownNew;
+        return new SettingsChange(path, shownOld, shownNew, locked, shownOld is not null && shownOld == shownNew);
     }
 
     private static string? ShownUrl(JsonNode? value, Func<string, string> shorten) => value switch

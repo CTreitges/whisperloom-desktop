@@ -317,7 +317,8 @@ Ein neues Schema bekommt einen weiteren Schritt in `SyncMigration`; die Tabelle 
 ```
 WhisperLoom export <datei>              Einstellungen ohne Keys exportieren
 WhisperLoom import <datei> [--dry-run]  Vorschau („change pfad: alt -> neu“, „locked …“,
-                                        „change secrets.<zugang>: stored -> deleted (<ziel>)“) und übernehmen
+                                        „change secrets.<zugang>: stored -> deleted (<ziel>)“) und übernehmen;
+                                        Adressen ohne Zugangsdaten, ein Unterschied nur darin steht als Hinweis dahinter
 WhisperLoom provision <datei>           Keys, Einstellungen, Richtlinie (IT)
 ```
 
