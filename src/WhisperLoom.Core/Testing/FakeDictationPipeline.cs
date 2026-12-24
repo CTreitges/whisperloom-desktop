@@ -22,6 +22,9 @@ public enum FakeFailure
 
     /// <summary>Verbesserung scheitert: Ergebnis = Rohtext, <see cref="RefinedText.Skipped"/> gesetzt (kein Wurf).</summary>
     Refine,
+
+    /// <summary>Wie <see cref="Refine"/>, weil dem KI-Zugang der Key fehlt.</summary>
+    RefineNoKey,
 }
 
 /// <summary>
@@ -90,9 +93,9 @@ public sealed class FakeDictationPipeline : IDictationPipeline
         {
             return new RefinedText(refinement, raw);
         }
-        if (Failure == FakeFailure.Refine)
+        if (Failure is FakeFailure.Refine or FakeFailure.RefineNoKey)
         {
-            return new RefinedText(refinement, raw, Skipped: "Fake-Verbesserung gescheitert");
+            return new RefinedText(refinement, raw, Skipped: "Fake-Verbesserung gescheitert", KeyMissing: Failure == FakeFailure.RefineNoKey);
         }
         if (Unchanged)
         {

@@ -73,10 +73,10 @@ public static class AccessResolver
         var key = same ? stt.ApiKey
             : provider.IsEntry ? dir.KeyOf(provider)
             : !string.IsNullOrWhiteSpace(apiKey) ? apiKey.Trim()
-            : sameProvider && (SameServer(baseUrl, stt) || KeyRoutes.Origin(baseUrl) == KeyRoutes.Origin(stt.BaseUrl)) ? stt.ApiKey
+            : sameProvider && SameServer(baseUrl, stt) ? stt.ApiKey
             : "";
         return new ApiAccess(url, key, modelId, sameProvider ? stt.ReadTimeoutMs : TimeoutMs(0, provider), provider,
-            Option(provider, ModelKind.Llm, url, modelId, serverModels ?? ServerModelLookup.None));
+            Option(provider, ModelKind.Llm, url, modelId, serverModels ?? ServerModelLookup.None), KeyElsewhere: KeyElsewhere(provider, key, stt));
     }
 
     /// <summary>
@@ -93,13 +93,14 @@ public static class AccessResolver
         ProviderDirectory? providers = null)
     {
         var same = (providers ?? ProviderDirectory.Catalog).ById(providerId).Id == primary.Provider.Id;
-        return ResolveStt(
+        var access = ResolveStt(
             providerId,
             string.IsNullOrWhiteSpace(baseUrl) ? (same ? primary.BaseUrl : "") : baseUrl,
             string.IsNullOrWhiteSpace(apiKey) ? (same && SameServer(baseUrl, primary) ? primary.ApiKey : "") : apiKey,
             model,
             serverModels: serverModels,
             providers: providers);
+        return access with { KeyElsewhere = KeyElsewhere(access.Provider, access.ApiKey, primary) };
     }
 
     /// <summary>
@@ -130,8 +131,9 @@ public static class AccessResolver
         ApiAccess?[] donors = [primary.SameAsOffline ? null : primary, sttOffline ? null : stt];
         var donor = donors.FirstOrDefault(d => d is not null && d.Provider.Id == provider.Id && SameServer(baseUrl, d));
         var url = IfBlank(baseUrl.Trim(), donor?.BaseUrl ?? provider.BaseUrl);
-        return new ApiAccess(url, IfBlank(apiKey.Trim(), donor?.ApiKey ?? ""), modelId, TimeoutMs(0, provider), provider,
-            Option(provider, ModelKind.Llm, url, modelId, serverModels ?? ServerModelLookup.None));
+        var key = IfBlank(apiKey.Trim(), donor?.ApiKey ?? "");
+        return new ApiAccess(url, key, modelId, TimeoutMs(0, provider), provider,
+            Option(provider, ModelKind.Llm, url, modelId, serverModels ?? ServerModelLookup.None), KeyElsewhere: KeyElsewhere(provider, key, donors));
     }
 
     /// <summary>Einträge: immer ihre eigene Adresse; Katalog: Adresse des Zugangs, leer = die des Anbieters.</summary>
@@ -143,11 +145,19 @@ public static class AccessResolver
         provider.IsEntry ? dir.KeyOf(provider) : apiKey.Trim();
 
     /// <summary>
-    /// Darf ein leerer Key der Textverbesserung oder eines Fallbacks den von <paramref name="donor"/> erben? Bei fester Adresse ist derselbe Anbieter
-    /// derselbe Server; beim eigenen Server und Ollama lokal nur bei leerer oder gleicher Adresse.
+    /// Darf ein leerer Key der Textverbesserung oder eines Fallbacks den von <paramref name="donor"/> erben? Nur bei leerer Adresse
+    /// (= die des Zugangs) oder gleichem Schema, Host und Port. Auch bei Anbietern mit fester Adresse: Ein Import darf dort eine
+    /// fremde setzen.
     /// </summary>
     private static bool SameServer(string baseUrl, ApiAccess donor) =>
-        !donor.Provider.NeedsUrl || string.IsNullOrWhiteSpace(baseUrl) || Normalized(baseUrl) == Normalized(donor.BaseUrl);
+        string.IsNullOrWhiteSpace(baseUrl) || Normalized(baseUrl) == Normalized(donor.BaseUrl) || KeyRoutes.Origin(baseUrl) == KeyRoutes.Origin(donor.BaseUrl);
+
+    /// <summary>
+    /// Fehlt <paramref name="provider"/> hier der Key, obwohl einer der anderen Zugänge mit demselben Anbieter einen hat? Dann steht
+    /// dort ein anderer Server, sonst wäre der Key geerbt (<see cref="SameServer"/>).
+    /// </summary>
+    private static bool KeyElsewhere(ProviderInfo provider, string key, params ApiAccess?[] others) =>
+        provider.NeedsKey && !provider.IsEntry && key.Length == 0 && others.Any(o => o is not null && o.Provider.Id == provider.Id && o.ApiKey.Length > 0);
 
     private static string Normalized(string url) => url.Trim().TrimEnd('/').ToLowerInvariant();
 

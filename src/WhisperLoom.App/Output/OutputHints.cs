@@ -59,8 +59,10 @@ public static class OutputHints
     public static string Key(OutputHint hint, RefineNotice notice) => (hint, notice) switch
     {
         (OutputHint.None, RefineNotice.RawOnly) => "Output_Hint_RawOnly",
+        (OutputHint.None, RefineNotice.RawNoKey) => "Output_Hint_RawNoKey",
         (OutputHint.None, RefineNotice.Unchanged) => "Output_Hint_Unchanged",
         (OutputHint.Copied, RefineNotice.RawOnly) => "Output_Hint_CopiedRaw",
+        (OutputHint.Copied, RefineNotice.RawNoKey) => "Output_Hint_CopiedRawNoKey",
         (OutputHint.Copied, RefineNotice.Unchanged) => "Output_Hint_CopiedUnchanged",
         _ => Key(hint),
     };

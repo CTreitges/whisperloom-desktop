@@ -36,13 +36,16 @@ public sealed class ReprocessVersionTest : IDisposable
         Assert.DoesNotContain("roh", _f.LogText, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Ohne_KI_wird_nichts_gespeichert()
+    [Theory]
+    [InlineData(FakeFailure.Refine, "skipped")]
+    [InlineData(FakeFailure.RefineNoKey, "no-key")]
+    public async Task Ohne_KI_wird_nichts_gespeichert(FakeFailure failure, string code)
     {
         var e = await Add();
-        _f.Pipeline.Failure = FakeFailure.Refine;
+        _f.Pipeline.Failure = failure;
         var result = await _f.Controller.ReprocessVersionAsync(e.Id, "beautify");
-        Assert.Equal("skipped", result.Code);
+        Assert.Equal(code, result.Code);
+        Assert.NotEqual("History_Status_" + code, Localization.Loc.Instance["History_Status_" + code]);
         Assert.Null(HistoryVersions.Find((await _f.History.GetAsync(e.Id, CancellationToken.None))!, "beautify"));
     }
 

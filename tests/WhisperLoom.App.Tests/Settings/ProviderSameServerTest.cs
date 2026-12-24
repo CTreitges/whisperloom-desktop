@@ -116,11 +116,13 @@ public sealed class ProviderSameServerTest
         Assert.Equal(("https://neu.example.test/v1", ""), await Stt.TargetAsync(f.Controller.Settings, store));
     }
 
-    /// <summary>N4: Bei gleichem festem Anbieter geht der Key der Erkennung mit (wie Android). Dann muss die Seite es sagen.</summary>
+    /// <summary>N4: Beim selben Anbieter und Server geht der Key der Erkennung mit (wie Android). Dann muss die Seite es sagen.</summary>
     [AvaloniaFact]
     public async Task An_inherited_key_is_named()
     {
+        const string otherPath = "https://a.example.test/llm/v1";
         var s = TwoServers("openai");
+        s.Llm.BaseUrl = otherPath;
         using var f = new ControllerFixture(s);
         var store = new MemorySecretStore { Values = { [SecretNames.Stt] = KeyA } };
         var vm = Open(f, store);
@@ -129,12 +131,39 @@ public sealed class ProviderSameServerTest
         vm.PropertyChanged += (_, e) => raised += e.PropertyName == nameof(SettingsViewModel.LlmAddressHint) ? 1 : 0;
 
         await vm.LoadKeysAsync();
-        Assert.Equal((ServerB, KeyA), await Llm.TargetAsync(f.Controller.Settings, store));
+        Assert.Equal((otherPath, KeyA), await Llm.TargetAsync(f.Controller.Settings, store));
         Assert.Equal(Loc.Instance["Key_Inherited"], vm.LlmAddressHint);
         Assert.True(raised > 0);
 
         await TypeKey(vm.LlmKey, KeyB);
         Assert.Equal("", vm.LlmAddressHint);
+    }
+
+    /// <summary>Fremde Adresse bei einem festen Anbieter: Der Key der Erkennung bleibt bei seinem Server, die Seite sagt, dass hier einer fehlt.</summary>
+    [AvaloniaTheory]
+    [InlineData(ServerB, false, "Für https://b.example.test ist kein Key gespeichert. Braucht dieser Server einen, gib hier seinen Key ein, keinen anderen.")]
+    [InlineData("https://api.openai.com@b.example.test/v1", false,
+        "Für https://b.example.test ist kein Key gespeichert. Braucht dieser Server einen, gib hier seinen Key ein, keinen anderen.")]
+    [InlineData(ServerB, true, "")] // von der IT gesperrt: Hier lässt sich keiner eingeben
+    public async Task A_fixed_provider_at_another_address_inherits_no_key(string address, bool locked, string hint)
+    {
+        var s = TwoServers("openai");
+        s.Llm.BaseUrl = address;
+        using var f = new ControllerFixture(s);
+        f.Controller.Policy = locked ? new PolicySettings { Locked = ["secrets.llm"] } : f.Controller.Policy;
+        var store = new MemorySecretStore { Values = { [SecretNames.Stt] = KeyA } };
+        var vm = Open(f, store);
+
+        await vm.LoadKeysAsync();
+
+        Assert.Equal((address, ""), await Llm.TargetAsync(f.Controller.Settings, store));
+        Assert.Equal(hint, vm.LlmAddressHint);
+
+        if (!locked)
+        {
+            await TypeKey(vm.LlmKey, KeyB);
+            Assert.Equal("", vm.LlmAddressHint);
+        }
     }
 
     /// <summary>N7: Von außen kam eine Adresse, die das offene Fenster nicht zeigt. Der Wechsel speichert Anbieter und Adresse zusammen.</summary>

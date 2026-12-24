@@ -51,6 +51,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Privacy note names the program in the log**: help, settings and README now say that the log contains the name of the program
   the text goes into (Windows). It was already logged before; the text did not mention it. No window title and no path.
   The list is now marked as examples: the log also contains e.g. the mode, the model and character counts.
+- **Log no longer contains the path of a model file**: some local text servers report the path of the model file as its name, which
+  often includes the user name. The log now only contains the file name.
 - **Log names the reason when a local engine does not start**: `sidecar.failed` with the program name and the error
   code of the system or the exit code of the program (`-` if unknown, e.g. after a timeout), also when WhisperLoom then
   continues with the CPU variant. No path and no user name.
@@ -214,6 +216,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   file that sets the recognition (`engine`) or the company sets the target. Before, the key went to the default provider after the next save and restart. A section that appears twice
   now counts as damaged too. If the app cannot copy the damaged file or store the lock, it saves no settings until that works,
   instead of replacing the file. Switching the mode by hotkey or tray then still works, but only until the app closes.
+- **Keys stay with their server, also for fixed providers**: text improvement and the fallbacks without their own key take over the
+  key of another access with the same provider only for the same server (scheme, host and port). Before, a provider such as OpenAI
+  with a foreign address, e.g. from an imported file, got the recognition key. If you use such an address on purpose, enter the
+  key there as well. If it is missing, the settings and the hint after a dictation say so.
 - **Passwords in server addresses**: the import preview, `import` and `provision` no longer show user name, password or query
   of a server address (`baseUrl`, also of own providers); host and port stay visible. An unknown switch such as `--code=…` is
   named without its value.

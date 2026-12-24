@@ -19,6 +19,10 @@ public enum RefineBlock
 /// Aufgelöster Zugang zu einem Endpunkt — alles, was ein Aufruf braucht (Port von <c>ApiAccess</c>).
 /// <see cref="ModelOption"/> kommt aus dem Katalog oder <see cref="ModelLists.OptionFor"/>; null = konservative Standards.
 /// </summary>
+/// <param name="KeyElsewhere">
+/// Der Anbieter braucht einen Key, hier fehlt er, und für denselben Anbieter liegt nur einer für einen anderen Server
+/// (<see cref="AccessResolver"/>). Nur für den Hinweis an den Nutzer.
+/// </param>
 public sealed record ApiAccess(
     string BaseUrl,
     string ApiKey,
@@ -27,7 +31,8 @@ public sealed record ApiAccess(
     ProviderInfo Provider,
     ModelOption? ModelOption,
     bool SameAsOffline = false,
-    int OllamaMaxContext = OllamaApi.MaxNumCtx)
+    int OllamaMaxContext = OllamaApi.MaxNumCtx,
+    bool KeyElsewhere = false)
 {
     /// <summary>Warum dieser Zugang keinen Text verbessern kann; null = er kann es (soweit bekannt).</summary>
     public RefineBlock? RefineBlock

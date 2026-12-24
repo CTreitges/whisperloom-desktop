@@ -20,12 +20,14 @@ internal sealed class FakeRewriter : ISelectionRewriter
 
     public bool Fail { get; set; }
 
+    public bool KeyMissing { get; set; }
+
     public Task<RefinedText> RewriteAsync(string selection, string instruction, string language, CancellationToken ct)
     {
         Calls.Add((selection, instruction, language));
         var refinement = new Refinement(RefineMode.Prompt);
         return Task.FromResult(Fail
-            ? new RefinedText(refinement, selection, Skipped: "Fake-Umschreiben gescheitert")
+            ? new RefinedText(refinement, selection, Skipped: "Fake-Umschreiben gescheitert", KeyMissing: KeyMissing)
             : new RefinedText(refinement, $"[rewrite] {instruction}", Model: "Fake-LLM"));
     }
 }
@@ -251,16 +253,18 @@ public sealed class ExtrasFlowTest : IDisposable
         Assert.Equal("alt", _rig.Clipboard.Text);
     }
 
-    [AvaloniaFact]
-    public async Task Failed_rewrite_leaves_the_selection_and_disarms_the_target()
+    [AvaloniaTheory]
+    [InlineData(false, "Rewrite_Failed")]
+    [InlineData(true, "Selection_NoKey")]
+    public async Task Failed_rewrite_leaves_the_selection_and_disarms_the_target(bool keyMissing, string error)
     {
         _rig.Keys.Selection = "Original";
-        _rewriter.Fail = true;
+        (_rewriter.Fail, _rewriter.KeyMissing) = (true, keyMissing);
         await SelectionTesting.StartInstructionAsync(_flow);
         await _flow.HandleAsync(HotkeyAction.OverlaySend);
 
         Assert.Equal("", _rig.Keys.Target);
-        Assert.Equal("Rewrite_Failed", _flow.Overlay.ErrorKey);
+        Assert.Equal(error, _flow.Overlay.ErrorKey);
         // Ein späteres Ergebnis (Tray, CLI) geht nicht ins alte Ziel.
         await Sink.WriteAsync("später", CancellationToken.None);
         Assert.Equal(["später"], _inner.Written);

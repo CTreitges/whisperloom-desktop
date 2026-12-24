@@ -367,7 +367,7 @@ public sealed partial class DictationController : ObservableObject
                 ("stt", result.SttId),
                 ("sttFallback", result.UsedSttFallback),
                 ("stage", refinement.Mode.Key()),
-                ("model", result.Result.Model),
+                ("model", AppLog.ModelName(result.Result.Model)),
                 ("refineSkipped", result.Result.Skipped is not null),
                 // TS-WSTUFEN: warum ohne KI, als Fehlerklasse (z. B. RefineTruncatedException), nie die Meldung selbst.
                 ("refineErrorClass", result.Result.SkippedClass),
