@@ -32,7 +32,7 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
         }
         catch (SyncFormatException e) when (RejectionText(e.Code) is { } text)
         {
-            // FIX-CASE-KEYS: Köder-Name (Schreibweise, Punkt); Erkennung nur mit Metadaten.
+            // FIX-CASE-KEYS: Köder-Name (Schreibweise, Punkt) oder kaputte Datei; Erkennung nur mit Metadaten.
             new AppLog(dataDir).Event("import.rejected", ("reason", e.Code), ("verb", verb));
             errors.WriteLine($"error {text}");
             return 1;
@@ -44,11 +44,13 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
         }
     }
 
-    /// <summary>Übersetzte Meldung zu einem Ablehnungsgrund der Feldnamen-Prüfung; null = anderer Fehler.</summary>
+    /// <summary>Übersetzte Meldung zu einem Ablehnungsgrund mit Kennung; null = anderer Fehler.</summary>
     internal static string? RejectionText(string? code) => code switch
     {
         SyncFieldNames.CaseDuplicate => Localization.Loc.Instance["Fix_SyncFieldCase"],
         SyncFieldNames.DottedName => Localization.Loc.Instance["Fix_SyncFieldDot"],
+        SyncDocument.EmptyEntry => Localization.Loc.Instance["Fix_SyncEmptyEntry"],
+        SyncDocument.BrokenText => Localization.Loc.Instance["Fix_SyncBrokenText"],
         _ => null,
     };
 
