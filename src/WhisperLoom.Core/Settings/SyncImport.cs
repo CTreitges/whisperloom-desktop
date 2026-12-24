@@ -82,6 +82,9 @@ public static class SyncImport
     /// <summary>Abschnitt der lokalen Verarbeitung (Desktop, <c>LocalSettings</c> der App).</summary>
     private const string LocalSection = "local";
 
+    /// <summary>Liste der eigenen Anbieter: jeder Eintrag ein Objekt mit Adresse.</summary>
+    private const string OwnProvidersPath = "providers.custom";
+
     /// <summary>
     /// Vorschau eines Imports aus einer fremden Datei. Schutzregeln: <c>stt.vocabularyFile</c> wird nie übernommen;
     /// lenkt die Datei einen gespeicherten Key an ein neues Ziel (Adresse, Anbieter oder manueller Proxy), steht er in
@@ -233,7 +236,7 @@ public static class SyncImport
         var oldLeaves = SyncTree.Leaves(before);
         var newLeaves = SyncTree.Leaves(incoming);
         changes.AddRange(skipped.Where(p => !IsAndroid(p)).Select(p =>
-            Change(p, oldLeaves.GetValueOrDefault(p), newLeaves.GetValueOrDefault(p), locked: true, isSection: ManagedPaths.Find(before, p) is JsonObject or JsonArray)));
+            Change(p, oldLeaves.GetValueOrDefault(p), newLeaves.GetValueOrDefault(p), locked: true, expected: ManagedPaths.Find(before, p))));
         changes.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
         return new ImportPreview(errors.Count == 0 ? merged : null, changes, errors, warnings) { RetiredModels = retired, CustomModeWarnings = missing };
     }
@@ -350,18 +353,22 @@ public static class SyncImport
     /// Groß-/Kleinschreibung. Ändern sich nur die Zugangsdaten, sehen beide Seiten gleich aus
     /// (<see cref="SettingsChange.HiddenDiffers"/>).
     /// </summary>
-    /// <param name="isSection">
-    /// An <paramref name="path"/> steht ein Abschnitt oder eine Liste. Ein einzelner Wert ist dort ein falscher Typ, in einer gesperrten
-    /// Zeile also nur „…“: Eine Adresse stünde sonst samt Zugangsdaten da.
+    /// <param name="expected">
+    /// Was an <paramref name="path"/> steht: Bringt die Datei statt eines Abschnitts oder einer Liste etwas anderes, zeigt eine gesperrte
+    /// Zeile nur „…“. Eine Adresse stünde sonst samt Zugangsdaten da. Ohne Sperre gibt es dann keine Liste, sondern einen Fehler.
     /// </param>
-    private static SettingsChange Change(string path, JsonNode? old, JsonNode? incoming, bool locked, bool isSection = false)
+    private static SettingsChange Change(string path, JsonNode? old, JsonNode? incoming, bool locked, JsonNode? expected = null)
     {
+        if (path.Equals(OwnProvidersPath, StringComparison.OrdinalIgnoreCase) && incoming is JsonArray entries)
+        {
+            incoming = new JsonArray([.. entries.Select(e => e is JsonObject ? e.DeepClone() : JsonValue.Create("***"))]);
+        }
         var isProxyUrl = path.Equals(SyncValidator.ProxyUrlPath, StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith(SyncValidator.ProxyUrlPath + ".", StringComparison.OrdinalIgnoreCase);
         var isServerUrl = path.Split('.').Contains(SyncTree.ServerUrlField, StringComparer.OrdinalIgnoreCase);
         Func<string, string>? shorten = isProxyUrl ? ProxyAddress.WithoutCredentials : isServerUrl ? ServerUrlCheck.WithoutCredentials : null;
         var (shownOld, shownNew) = shorten is null ? SyncTree.Show(old, incoming) : (ShownUrl(old, shorten), ShownUrl(incoming, shorten));
-        shownNew = isSection && incoming is JsonValue ? "…" : shownNew;
+        shownNew = (expected, incoming) is (_, null) or (JsonObject, JsonObject) or (JsonArray, JsonArray) or (not (JsonObject or JsonArray), _) ? shownNew : "…";
         return new SettingsChange(path, shownOld, shownNew, locked, shownOld is not null && shownOld == shownNew);
     }
 

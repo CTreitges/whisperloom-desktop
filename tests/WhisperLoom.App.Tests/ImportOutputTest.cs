@@ -101,6 +101,7 @@ public sealed class ImportOutputTest : IDisposable
     [InlineData("Unbekannter Befehl: ***", "https://anna:geheim@wl.example.test")]
     [InlineData("Unbekannter Befehl: ***", "anna:geheim@wl.example.test", "join")]
     [InlineData("Unbekannter Befehl: ***", "ABC123")]
+    [InlineData("Unbekannter Befehl: ***", "ABCD-EFGH")]
     [InlineData("Unbekannter Befehl: ***", "")]
     [InlineData("Unbekannter Schalter: --code", "join", "--code geheim")]
     [InlineData("Unbekannter Schalter: --server", "--server https://anna:geheim@wl.example.test")]

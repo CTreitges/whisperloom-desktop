@@ -1,3 +1,4 @@
+using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
 using WhisperLoom.Core.Settings;
 
@@ -15,9 +16,11 @@ public class ImportShownValuesTest
     [InlineData("""{"stt":"URL"}""", "stt", "stt.baseUrl", "…")]
     [InlineData("""{"providers":"URL"}""", "providers", "providers.custom", "…")]
     [InlineData("""{"providers":{"custom":"URL"}}""", "providers.custom", "providers.custom", "…")]
-    [InlineData("""{"providers":{"custom":["URL"]}}""", "providers.custom", "providers.custom", """["https://***@stt.example/v1?***"]""")]
-    [InlineData("""{"stt":["URL"]}""", "stt", "stt.baseUrl", """["https://***@stt.example/v1?***"]""")]
-    public void An_address_in_place_of_a_section_is_not_spelled_out(string file, string path, string locked, string shown)
+    [InlineData("""{"providers":{"custom":["URL"]}}""", "providers.custom", "providers.custom", """["***"]""")]
+    [InlineData("""{"providers":{"custom":["anna:geheim@stt.example"]}}""", "providers.custom", "providers.custom", """["***"]""")]
+    [InlineData("""{"stt":["URL"]}""", "stt", "stt.baseUrl", "…")]
+    [InlineData("""{"providers":{"custom":{"a":"URL"}}}""", "providers.custom", "providers.custom", null)]
+    public void An_address_in_place_of_a_section_is_not_spelled_out(string file, string path, string locked, string? shown)
     {
         var preview = SyncFixtures.Import(file.Replace("URL", Secret, StringComparison.Ordinal), policy: new PolicySettings { Locked = [locked] });
 
@@ -33,6 +36,16 @@ public class ImportShownValuesTest
         var preview = SyncFixtures.Import("""{"stt":{"model":"m9"}}""", policy: new PolicySettings { Locked = ["stt.model"] });
 
         Assert.Equal("\"m9\"", Assert.Single(preview.Changes, c => c.Path == "stt.model").New);
+    }
+
+    /// <summary>Ein Listentext wird nicht verdeckt, nur weil <c>://</c> darin steht: Sonst versteckte eine Datei, was sie ändert.</summary>
+    [Fact]
+    public void Words_in_a_list_stay_readable()
+    {
+        var preview = SyncFixtures.Import("""{"polish":{"customFillers":["also ://", "https://a.example/?x=1"]}}""");
+
+        var row = Assert.Single(preview.Changes, c => c.Path.EndsWith("customFillers", StringComparison.Ordinal));
+        Assert.Equal("""["also ://","https://a.example/?x=1"]""", row.New);
     }
 
     [Theory]
@@ -81,6 +94,19 @@ public class ImportShownValuesTest
         var preview = SyncFixtures.Import($"{{{enter},{wrong}}}");
 
         Assert.False(preview.CanApply);
+        Assert.Empty(preview.EnterDisabled);
+    }
+
+    /// <summary>Dasselbe, wenn der Import nur an einem Key der IT scheitert, den er umlenken würde.</summary>
+    [Fact]
+    public void A_file_that_would_redirect_a_fixed_key_reports_no_disabled_enter()
+    {
+        var current = new WhisperLoomSettings { Stt = { ProviderId = "groq" } };
+
+        var preview = SyncFixtures.Import("""{"stt":{"providerId":"openai"},"output":{"pressEnter":true}}""", current,
+            new PolicySettings { Locked = ["secrets.stt"] }, [SecretNames.Stt]);
+
+        Assert.Contains(preview.Errors, e => e.StartsWith("secrets.stt:", StringComparison.Ordinal));
         Assert.Empty(preview.EnterDisabled);
     }
 }

@@ -35,6 +35,7 @@
   {"address": "http://1.2.3:3128", "app": true, "portal": false},
   {"address": "http://[fe80::1%25eth0]:3128", "app": true, "portal": false},
   {"address": "http://[fe80::1%25proxy.example]:3128", "app": false, "portal": false},
+  {"address": "http://[fe80::1%2510.0.0.5]:3128", "app": false, "portal": false},
   {"address": "http://[fe80::1%proxy.example:3128#]:80", "app": false, "portal": false},
   {"address": "HTTP://proxy.example:3128", "app": true, "portal": false}
 ]

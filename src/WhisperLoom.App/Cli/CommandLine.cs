@@ -178,8 +178,8 @@ internal static class CommandLine
         var verb = positional[0];
         if (!Verbs.Contains(verb))
         {
-            // Nur ein vertippter Befehl steht da, keine Adresse und kein Firmencode.
-            throw new UsageException($"Unbekannter Befehl: {(verb.Length is > 0 and <= 20 && verb.All(IsNameChar) && !verb.Any(char.IsAsciiDigit) ? verb : "***")}");
+            // Nur ein vertippter Befehl steht da (klein geschrieben, ohne Ziffern), keine Adresse und kein Firmencode.
+            throw new UsageException($"Unbekannter Befehl: {(verb.Length is > 0 and <= 20 && verb.All(c => char.IsAsciiLetterLower(c) || c == '-') ? verb : "***")}");
         }
         var rest = positional.Skip(1).ToList();
         var expected = verb switch
@@ -248,7 +248,7 @@ internal static class CommandLine
         return new CliRequest(verb, rest, options, json, dryRun);
     }
 
-    /// <summary>Zeichen in Namen von Schaltern und Befehlen.</summary>
+    /// <summary>Zeichen in Namen von Schaltern.</summary>
     private static bool IsNameChar(char c) => char.IsAsciiLetterOrDigit(c) || c is '-' or '_';
 
     /// <summary>localhost bzw. eine Loopback-Adresse (127.0.0.0/8, ::1).</summary>

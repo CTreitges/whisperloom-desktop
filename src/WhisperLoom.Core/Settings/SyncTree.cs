@@ -70,7 +70,7 @@ internal static class SyncTree
     /// <summary>
     /// Alter und neuer Blattwert für die Vorschau als JSON-Text. Lange Namen in Listen (eigene Modi, Profile, Anbieter) sind
     /// gekürzt. Alles andere bleibt ganz, ebenso Namen, die sich erst hinter der Kürzung unterscheiden: sonst versteckte die
-    /// Vorschau, was sie zeigen soll. Server-Adressen in Listen stehen ohne Zugangsdaten da, auch als bloßer Text statt eines Eintrags.
+    /// Vorschau, was sie zeigen soll. Server-Adressen in Listen stehen ohne Zugangsdaten da.
     /// </summary>
     public static (string? Old, string? New) Show(JsonNode? old, JsonNode? incoming)
     {
@@ -95,16 +95,9 @@ internal static class SyncTree
     {
         if (node is JsonArray list)
         {
-            for (var i = 0; i < list.Count; i++)
+            foreach (var item in list)
             {
-                if (list[i] is JsonValue text && text.TryGetValue<string>(out var address) && address.Contains("://", StringComparison.Ordinal))
-                {
-                    list[i] = ServerUrlCheck.WithoutCredentials(address);
-                }
-                else
-                {
-                    HideCredentials(list[i]);
-                }
+                HideCredentials(item);
             }
         }
         foreach (var (name, value) in (node as JsonObject)?.ToList() ?? [])
