@@ -84,7 +84,10 @@ internal sealed class IpcServer : IAsyncDisposable
                 await Task.Delay(RetryDelay, ct).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 continue;
             }
-            _ = Task.Run(() => ServeAsync(stream, ct), ct);
+            // Bewusst ohne ct an Task.Run: ein Abbruch vor dem Start verwirft die Arbeit („cancel the work if it has not
+            // yet started“), dann schlösse niemand die angenommene Verbindung. ServeAsync bricht selbst ab und schließt sie.
+            // Doku: learn.microsoft.com/dotnet/api/system.threading.tasks.task.run (abgerufen 2026-12-24).
+            _ = Task.Run(() => ServeAsync(stream, ct));
         }
     }
 
