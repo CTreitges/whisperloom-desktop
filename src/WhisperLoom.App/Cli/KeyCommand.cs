@@ -22,7 +22,7 @@ internal static class KeyCommand
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
-            errors.WriteLine("error policy.json ist unlesbar; key set|delete abgebrochen (Datei reparieren oder neu provisionieren).");
+            errors.WriteLine($"error policy.json ist unlesbar ({e.GetType().Name}); key set|delete abgebrochen (Datei reparieren oder neu provisionieren).");
             return 1;
         }
         var code = await RunAsync(action, name, readValue, store, policy, output, errors, ct);

@@ -36,7 +36,7 @@ public sealed class DataFolderAccessTest : IDisposable
         var code = await KeyCommand.RunAsync("set", SecretNames.Stt, () => "test-key-not-real-1", _secrets, _dir, _out, _err, CancellationToken.None);
 
         Assert.Equal((1, ""), (code, _out.ToString()));
-        Assert.StartsWith("error policy.json ist unlesbar", _err.ToString(), StringComparison.Ordinal);
+        Assert.StartsWith("error policy.json ist unlesbar (UnauthorizedAccessException)", _err.ToString(), StringComparison.Ordinal);
         Assert.Empty(_secrets.Values);
     }
 
@@ -159,11 +159,11 @@ public sealed class DataFolderAccessTest : IDisposable
         r.F.Store.Save(r.Settings);
 
         var code = await Provision(r.F.DataDir,
-            """{"refine":{"stage":"off"},"polish":{"trailingSpace":true},"management":{"allowLeave":false},"policy":{"lockSettings":true}}""");
+            """{"refine":{"stage":"off"},"polish":{"trailingSpace":false},"management":{"allowLeave":false},"policy":{"lockSettings":true}}""");
 
         Assert.Equal(0, code);
         Assert.Equal(["setting polish.trailingSpace", "ok provision (Speicher)"], Lines());
-        Assert.Equal("beautify", r.F.Store.Load().Refine.Stage);
+        Assert.Equal(("beautify", false), (r.F.Store.Load().Refine.Stage, r.F.Store.Load().Polish.TrailingSpace));
     }
 
     private Task<int> Provision(string dir, string json)

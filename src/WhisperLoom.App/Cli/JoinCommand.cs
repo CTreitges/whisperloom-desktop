@@ -57,7 +57,7 @@ internal static class JoinCommand
         }
         catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException)
         {
-            errors.WriteLine($"error {e.GetType().Name}");
+            errors.WriteLine($"error {(e is UnauthorizedAccessException ? e.Message : e.GetType().Name)}");
             return 1;
         }
         var m = target.Settings.Management;
