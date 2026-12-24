@@ -68,7 +68,7 @@ public static class ServerUrlCheck
         {
             return baseUrl;
         }
-        if (!AbsoluteUri.TryCreate(text, out var u) || u.Scheme is not ("http" or "https"))
+        if (!AbsoluteUri.TryParse(text, out var u) || u.Scheme is not ("http" or "https"))
         {
             return "***";
         }
@@ -83,6 +83,17 @@ public static class ServerUrlCheck
         return $"{u.Scheme}://{user}{u.Authority}{(hidesInPath ? "/***" : u.AbsolutePath)}{rest}";
     }
 
+    /// <summary>
+    /// Wie <see cref="Check"/> für ein Eingabefeld: Hier ist auch ein Name ohne DNS-Form (<c>https://server\uFF1A8000</c>) ein Fehler, denn
+    /// jeder Aufruf dorthin scheitert.
+    /// </summary>
+    public static Problem? CheckInput(string baseUrl, ProviderInfo provider)
+    {
+        if (string.IsNullOrWhiteSpace(baseUrl)) return new Problem(Severity.Error, MsgScheme);
+        var problem = Check(baseUrl, provider);
+        return problem?.Severity == Severity.Error || AbsoluteUri.TryCreate(baseUrl.Trim(), out _) ? problem : new Problem(Severity.Error, MsgInvalid);
+    }
+
     /// <summary>null = in Ordnung. Der /v1-Hinweis gilt nur für den eigenen Server.</summary>
     public static Problem? Check(string baseUrl, ProviderInfo provider)
     {
@@ -91,7 +102,7 @@ public static class ServerUrlCheck
         var sep = trimmed.IndexOf("://", StringComparison.Ordinal);
         var scheme = sep < 0 ? "" : trimmed[..sep].ToLowerInvariant();
         if (scheme is not ("http" or "https")) return new Problem(Severity.Error, MsgScheme);
-        if (!AbsoluteUri.TryCreate(trimmed, out var u)) return new Problem(Severity.Error, MsgInvalid);
+        if (!AbsoluteUri.TryParse(trimmed, out var u)) return new Problem(Severity.Error, MsgInvalid);
         if (string.IsNullOrWhiteSpace(u.Host)) return new Problem(Severity.Error, MsgNoHost);
         if (scheme == "http")
         {

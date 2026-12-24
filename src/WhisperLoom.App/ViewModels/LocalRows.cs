@@ -84,9 +84,7 @@ public sealed partial class LocalServerRow : ObservableObject
         set
         {
             var url = value.Trim();
-            var problem = AbsoluteUri.TryCreate(url, out var u) && u.Scheme is "http" or "https"
-                ? ServerUrlCheck.Check(url, ProviderCatalog.Custom)
-                : new ServerUrlCheck.Problem(ServerUrlCheck.Severity.Error, ServerUrlCheck.MsgScheme);
+            var problem = ServerUrlCheck.CheckInput(url, ProviderCatalog.Custom);
             // Unverschlüsselt über das Internet ist hier ein Fehler: lokale Server sind LAN, VPN oder dieses Gerät.
             if (problem is { } p && (p.Severity == ServerUrlCheck.Severity.Error || p.Message == ServerUrlCheck.MsgPublicHttp))
             {

@@ -163,8 +163,7 @@ public sealed partial class CustomProviderRow : ObservableObject
     /// <summary>http(s) mit Host; http nur zu privaten Adressen (wie der Import, <see cref="ServerUrlCheck"/>).</summary>
     private string? UrlError(string url)
     {
-        if (!(AbsoluteUri.TryCreate(url, out var u) && u.Scheme is "http" or "https")) return ServerUrlCheck.MsgScheme;
-        return ServerUrlCheck.Check(url, CustomProviderSource.ToProvider(Entry)) is { } p &&
+        return ServerUrlCheck.CheckInput(url, CustomProviderSource.ToProvider(Entry)) is { } p &&
                (p.Severity == ServerUrlCheck.Severity.Error || p.Message == ServerUrlCheck.MsgPublicHttp)
             ? p.Message
             : null;

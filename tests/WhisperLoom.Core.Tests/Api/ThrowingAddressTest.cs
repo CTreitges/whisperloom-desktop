@@ -12,13 +12,28 @@ public class ThrowingAddressTest
 {
     private const string Broken = "//\u202E";
 
-    [Fact]
-    public async Task A_call_ends_with_the_usual_network_error()
+    [Theory]
+    [InlineData(Broken)]
+    [InlineData("https://server\uFF1A8000/v1")]
+    [InlineData("https://b\u00FCro-.example/v1")]
+    public async Task A_call_ends_with_the_usual_network_error(string address)
     {
         using var http = new HttpClient();
 
         await Assert.ThrowsAsync<ApiNetworkException>(() =>
-            Http.PostAsync(http, Broken, "test-key-not-real-1", [], "application/json", null, TestContext.Current.CancellationToken));
+            Http.PostAsync(http, address, "test-key-not-real-1", [], "application/json", null, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Modell-Liste: Ein fehlerhafter Server schickt den Aufruf an ein Ziel, das es nicht geben kann.</summary>
+    [Theory]
+    [InlineData("//")]
+    [InlineData("https://server\uFF1A8000/v1")]
+    public async Task A_redirect_to_nowhere_ends_with_the_usual_network_error(string target)
+    {
+        using var http = new HttpClient(new Redirect(target));
+
+        await Assert.ThrowsAsync<ApiNetworkException>(() => Http.GetAsync(http, "https://stt.example/v1/models", "test-key-not-real-1",
+            new HttpCallOptions { FollowRedirects = true }, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -44,5 +59,17 @@ public class ThrowingAddressTest
         Assert.False(CompanyProvider.Targets(proxy, address));
         Assert.False(CompanyProvider.Targets(address, proxy));
         Assert.True(CompanyProvider.Targets(proxy, proxy + "/"));
+    }
+
+    /// <summary>Wie <see cref="HttpClient"/>: Schon das Anlegen der Anfrage an den Namen ohne DNS-Form scheitert.</summary>
+    private sealed class Redirect(string target) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            _ = request.RequestUri!.IdnHost;
+            var response = new HttpResponseMessage(System.Net.HttpStatusCode.Found);
+            response.Headers.Location = new Uri(target, UriKind.RelativeOrAbsolute);
+            return Task.FromResult(response);
+        }
     }
 }

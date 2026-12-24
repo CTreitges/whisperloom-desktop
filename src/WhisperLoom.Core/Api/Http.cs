@@ -208,6 +208,10 @@ public static class Http
         {
             throw ApiErrors.Network(e);
         }
+        catch (UriFormatException e)
+        {
+            throw ApiErrors.Network(e); // unbrauchbares Ziel einer Weiterleitung
+        }
     }
 
     private static Uri ParseUrl(string url)

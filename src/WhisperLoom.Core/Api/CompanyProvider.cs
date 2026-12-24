@@ -46,18 +46,11 @@ public static class CompanyProvider
         {
             return false;
         }
-        try
-        {
-            return proxy.Scheme == access.Scheme
-                && string.Equals(proxy.IdnHost, access.IdnHost, StringComparison.OrdinalIgnoreCase)
-                && proxy.Port == access.Port
-                && string.IsNullOrEmpty(proxy.Query) && string.IsNullOrEmpty(access.Query)
-                && proxy.AbsolutePath.TrimEnd('/') == access.AbsolutePath.TrimEnd('/');
-        }
-        catch (UriFormatException)
-        {
-            return false; // Name ohne DNS-Form (fremd\uFF0Fserver.example): Dorthin geht ohnehin kein Aufruf.
-        }
+        return proxy.Scheme == access.Scheme
+            && string.Equals(proxy.IdnHost, access.IdnHost, StringComparison.OrdinalIgnoreCase)
+            && proxy.Port == access.Port
+            && string.IsNullOrEmpty(proxy.Query) && string.IsNullOrEmpty(access.Query)
+            && proxy.AbsolutePath.TrimEnd('/') == access.AbsolutePath.TrimEnd('/');
     }
 
     /// <summary>

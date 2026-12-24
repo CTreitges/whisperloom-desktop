@@ -151,7 +151,7 @@ internal static partial class FeatureValidator
         {
             return;
         }
-        if (!(AbsoluteUri.TryCreate(url, out var u) && u.Scheme is "http" or "https"))
+        if (!(AbsoluteUri.TryParse(url, out var u) && u.Scheme is "http" or "https"))
         {
             errors.Add($"{path}: http(s)-URL");
         }

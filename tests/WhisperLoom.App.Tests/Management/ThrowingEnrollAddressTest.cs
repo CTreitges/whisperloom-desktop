@@ -13,6 +13,8 @@ public class ThrowingEnrollAddressTest
     [Theory]
     [InlineData("//\u202E")]
     [InlineData("\\\\\u200E")]
+    [InlineData("https://server\uFF1A8000")]
+    [InlineData("https://fremd\uFF0Fserver.example")]
     public void It_is_refused_as_a_server(string text) => Assert.Equal((null, "Company_ServerInvalid"), EnrollInput.NormalizeServer(text));
 
     [Theory]
