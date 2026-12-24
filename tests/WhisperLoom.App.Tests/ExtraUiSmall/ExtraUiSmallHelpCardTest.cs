@@ -44,6 +44,7 @@ public sealed class ExtraUiSmallHelpCardTest
         Assert.Contains("WhisperLoom process-selection", texts);
         Assert.Contains(Loc.Instance["Extra_Short_WhereLinux"], texts);
         Assert.DoesNotContain(Loc.Instance["Help_Short_Hold"], texts); // Halten geht über Desktop-Kürzel nicht
+        Assert.DoesNotContain(texts, t => t is not null && t.Contains("Overlay", StringComparison.Ordinal)); // Linux hat kein Overlay
         Assert.DoesNotContain(texts, t => t is not null && (t.Contains("Win", StringComparison.Ordinal) || t.Contains("Ctrl+", StringComparison.Ordinal)));
         HelpButtonTest.Snap(host.Window!, "EXTRA-UI-SMALL-U1.png");
         host.Window!.Close();

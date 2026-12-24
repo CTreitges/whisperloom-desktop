@@ -27,23 +27,45 @@ public sealed class SelectionCapture(IClipboardAdapter clipboard, IKeySender key
     /// <summary>Nachfrist nach der Wartezeit: kopiert das Ziel noch, wird die alte Zwischenablage zurückgeschrieben (N-7).</summary>
     public static readonly TimeSpan DefaultLateCopyGrace = TimeSpan.FromMilliseconds(500);
 
-    // Konsolen (Strg+C = Abbruch) und Editoren mit eingebettetem Terminal; alle kopieren mit Strg+Einfg.
+    // Konsolen (Strg+C = Abbruch) und Editoren mit eingebettetem Terminal, die mit Strg+Einfg kopieren. Verglichen wird der
+    // ganze Name des Prozesses, dem das Fenster gehört: Git Bash läuft in mintty; Windsurf heißt seit Juni 2026 „Devin
+    // Desktop“ (Devin).
+    // Doku: mintty.github.io/mintty.1.html, chiark.greenend.org.uk/~sgtatham/putty/latest.html,
+    // docs.devin.ai/desktop/devin-desktop-faq; KiTTY: Inhalt von kitty-bin-0.76.1.13.zip (abgerufen 2026-12-16)
     private static readonly HashSet<string> CtrlInsertPrograms = new(StringComparer.OrdinalIgnoreCase)
     {
         "WindowsTerminal", "OpenConsole", "conhost", "cmd", "powershell", "pwsh", "wsl", "wslhost",
-        "Code", "idea64", "pycharm64", "rider64", "webstorm64", "clion64", "goland64", "phpstorm64", "datagrip64",
+        "mintty", "putty", "puttytel", "pterm", "kitty", "kitty_portable", "kitty_nocompress", "kitty-beta",
+        "Code", "Cursor", "Windsurf", "Devin", "idea64", "pycharm64", "rider64", "webstorm64", "clion64", "goland64", "phpstorm64", "datagrip64",
+    };
+
+    // Terminals, die ab Werk nicht mit Strg+Einfg kopieren (ConEmu und Tabby kopieren die Markierung mit Strg+C): sie zählen
+    // für den Konsolen-Schutz, die Erfassung bleibt dort bei Strg+C. WezTerm zeigt sein Fenster in wezterm-gui. Eine
+    // umbenannte oder versionierte Exe (Alacritty-v<Version>-portable) erkennt der Vergleich nicht.
+    // Doku: alacritty.org/config-alacritty-bindings.html, wezterm.org/config/default-keys.html,
+    // conemu.github.io/en/KeyboardShortcuts.html, Tabby tabby-terminal/src/config.ts (abgerufen 2026-12-16)
+    private static readonly HashSet<string> CtrlCTerminals = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "alacritty", "wezterm-gui", "ConEmu", "ConEmu64", "Tabby",
     };
 
     /// <summary>
-    /// Programm, in dem Strg+C ohne Markierung den laufenden Befehl abbricht (Konsole, Terminal im Editor), Prozessname ohne
-    /// .exe: dort kopiert die Erfassung mit Strg+Einfg.
+    /// Konsole oder Terminal (auch im Editor), Prozessname ohne .exe: dort führt Enter die Zeile aus — Grundlage des
+    /// Konsolen-Schutzes beim Tippen und Einfügen.
     /// </summary>
-    public static bool IsConsole(string process) => CtrlInsertPrograms.Contains(Profiles.AppProfiles.NormalizeProcess(process));
+    public static bool IsConsole(string process) =>
+        CopiesWithCtrlInsert(process) || CtrlCTerminals.Contains(Profiles.AppProfiles.NormalizeProcess(process));
+
+    /// <summary>
+    /// Programm, in dem Strg+C ohne Markierung den laufenden Befehl abbricht und das mit Strg+Einfg kopiert, Prozessname
+    /// ohne .exe: dort kopiert die Erfassung mit Strg+Einfg.
+    /// </summary>
+    public static bool CopiesWithCtrlInsert(string process) => CtrlInsertPrograms.Contains(Profiles.AppProfiles.NormalizeProcess(process));
 
     /// <param name="target">Das Fenster, in dem der Nutzer das Kürzel gedrückt hat.</param>
-    /// <param name="console">Strg+Einfg statt Strg+C (<see cref="IsConsole"/>).</param>
+    /// <param name="ctrlInsert">Strg+Einfg statt Strg+C (<see cref="CopiesWithCtrlInsert"/>).</param>
     /// <exception cref="IOException">Zwischenablage belegt (beim Sichern).</exception>
-    public async Task<Capture> CaptureAsync(IntPtr target, bool console, CancellationToken ct)
+    public async Task<Capture> CaptureAsync(IntPtr target, bool ctrlInsert, CancellationToken ct)
     {
         // Noch gehaltenes Strg+Alt+Umschalt des Kürzels machte aus Strg+C eine andere Kombi.
         await keys.WaitForModifiersReleasedAsync(TextInserter.ModifierWait, ct).ConfigureAwait(false);
@@ -57,7 +79,7 @@ public sealed class SelectionCapture(IClipboardAdapter clipboard, IKeySender key
         }
         var snapshot = clipboard.Save();
         var before = clipboard.SequenceNumber;
-        if (!keys.SendCopy(ctrlInsert: console))
+        if (!keys.SendCopy(ctrlInsert))
         {
             return Capture.Nothing;
         }

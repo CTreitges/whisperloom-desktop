@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 
 namespace WhisperLoom.App.Platform.Sidecar;
 
@@ -20,12 +21,13 @@ public sealed class LlamaServerProcess : IAsyncDisposable
     private readonly Process _process;
     private readonly ProcessGuard _guard;
 
-    private LlamaServerProcess(Process process, int port, string model, string backend)
+    private LlamaServerProcess(Process process, int port, string model, string backend, string apiKey)
     {
         _process = process;
         Port = port;
         Model = model;
         Backend = backend;
+        ApiKey = apiKey;
         _guard = ProcessGuard.Attach(process, "llama-server");
     }
 
@@ -42,6 +44,16 @@ public sealed class LlamaServerProcess : IAsyncDisposable
     public string BaseUrl => $"http://{Host}:{Port}/v1";
 
     public bool HasExited => _process.HasExited;
+
+    /// <summary>Zufalls-Token dieses Starts: außer <c>/health</c> beantwortet der Server nur Anfragen mit diesem Token.</summary>
+    internal string ApiKey { get; }
+
+    /// <summary>
+    /// Das Token geht über die Umgebung statt über <c>--api-key</c>: Die Befehlszeile ist für andere lokale Konten lesbar
+    /// (Linux: <c>/proc/&lt;pid&gt;/cmdline</c>), die Umgebung nicht.
+    /// </summary>
+    // Doku: llama-server --help (Release b11569): „--api-key KEY … (env: LLAMA_API_KEY)“ (geprüft 2026-12-16)
+    internal const string ApiKeyVariable = "LLAMA_API_KEY";
 
     /// <summary>Argumente: Modell, nur 127.0.0.1, eine Anfrage zur Zeit, ohne Web-Oberfläche; GPU-Schichten nur mit Vulkan.</summary>
     internal static IReadOnlyList<string> Arguments(string model, int port, bool gpu) =>
@@ -66,6 +78,8 @@ public sealed class LlamaServerProcess : IAsyncDisposable
             WorkingDirectory = Path.GetDirectoryName(exe)!,
         };
         foreach (var a in Arguments(model, port, gpu)) psi.ArgumentList.Add(a);
+        var apiKey = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+        psi.Environment[ApiKeyVariable] = apiKey;
         Process process;
         try
         {
@@ -78,7 +92,7 @@ public sealed class LlamaServerProcess : IAsyncDisposable
         LlamaServerProcess server;
         try
         {
-            server = new LlamaServerProcess(process, port, model, gpu ? "vulkan" : "cpu");
+            server = new LlamaServerProcess(process, port, model, gpu ? "vulkan" : "cpu", apiKey);
         }
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
@@ -128,7 +142,15 @@ public sealed class LlamaServerProcess : IAsyncDisposable
             if (Environment.TickCount64 > deadline) throw new SidecarStartException($"llama-server nicht bereit nach {timeout.TotalSeconds:0} s");
             await Task.Delay(200, ct).ConfigureAwait(false);
         }
+        // „Gesund“ zählt nur, wenn der eigene Prozess den Port hält; sonst antwortet ein fremdes Programm (Audit F8).
+        if (!OwnsPort()) throw new SidecarStartException($"llama-server: Port {Port} gehört nicht dem eigenen Prozess");
     }
+
+    /// <summary>
+    /// Wahr, solange der eigene Prozess läuft und allein auf dem Port lauscht. Vor jeder Wiederverwendung zu prüfen: unter
+    /// Windows kann ein fremdes Programm auch nach dem Start noch auf demselben Port lauschen (Audit F8).
+    /// </summary>
+    public bool OwnsPort() => !_process.HasExited && PortOwner.HeldOnlyBy(Port, _process.Id);
 
     /// <summary>Beendet den eigenen Prozess (gespeicherte PID), nie einen anderen.</summary>
     public async ValueTask DisposeAsync()

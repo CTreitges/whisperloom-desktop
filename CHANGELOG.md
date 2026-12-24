@@ -49,6 +49,39 @@ versions follow [Semantic Versioning](https://semver.org/).
   data for a moment; the Providers page reads its keys once instead of on every visit.
 - **Command line** (W3-FUND): redirected output (scripts, pipes) is now UTF-8 on Windows too; umlauts in `warn`/`error`
   lines no longer arrive as replacement characters.
+- **Settings window after an import by command** (#94): when `import`, `provision` or `join` changes the settings while
+  the settings window is open, the window reloads. Imported own modes, slots, app profiles and own providers are no
+  longer lost with the next change, and a new policy applies at once.
+- **Company sync after a write error** (#98): if saving the company's settings fails, the next sync fetches them again
+  instead of treating them as received. On a connected device the sync keeps running after an error instead of stopping
+  until the restart, and the Company page shows the error.
+- **Key names** (#91): the tour and the “Process” button show shortcuts in the language of the interface (German “Strg”
+  and “Umschalt”).
+- **Help, tour and Linux guide** (#99) match the new menus and modes; the tour explains switching on “Prompt” before
+  “By instruction”.
+- **Company server** (#95): new variable `WL_CLIENT_IP_PROXIES` names a reverse proxy only for the client address (rate
+  limits, sign-in lock), never for the sign-in header of `trusted_header`. The Compose example uses it with a fixed
+  network (`172.30.0.0/24`), so failed sign-ins of one visitor no longer lock out everyone; `serve` warns on a
+  non-loopback address when neither it nor `WL_TRUSTED_PROXIES` is set. Existing settings keep working.
+
+### Security
+- **Company sync** (security audit F3): the app now takes only the settings the company server offers in its catalog
+  (plus company-defined providers) from a sync. Everything else in the server's answer is dropped and the value on the
+  device stays: the path of a local vocabulary file, own Whisper files, local servers, own modes and which one is
+  active, app profiles, the update channel and unknown sections. The log counts dropped fields
+  (`management.config … strippedFields=n`). A provisioning file applied on the device is not affected. Values a server set
+  before this update stay on the device, and fixed ones stay locked until the company sends a new configuration; after
+  that, check vocabulary file, own Whisper files, own modes, local servers, app profiles and the update channel of
+  connected devices once. The server's sync interval counts up to one day.
+- **Control characters** (security audit F7, #92): control characters and bidirectional formatting characters are removed
+  from the text before it is typed, pasted or copied; line breaks and tabs stay, unusual line separators become a line
+  break before the text rules and a space at the output.
+- **Console protection** (security audit F6, #93): the protection for own modes in consoles (one line, no Enter) now also
+  covers Git Bash, PuTTY, KiTTY, Alacritty, WezTerm, ConEmu, Tabby, Cursor and Windsurf/Devin. Two import warnings show
+  the names of foreign modes without control characters.
+- **Local companion processes** (security audit F8, #97): `whisper-server` and `llama-server` count as ready only if they
+  hold their port themselves, and every request uses a new connection; the bundled text model accepts requests only with a
+  random token per start.
 
 ## [1.0.0] – 2026-11-02
 

@@ -4,8 +4,8 @@ using WhisperLoom.Core.Contracts;
 namespace WhisperLoom.Core.Prompts;
 
 /// <summary>
-/// Desktop-eigener Prompt „Umschreiben nach Anweisung“ (WLD-P5b, <c>Prompts/desktop/&lt;de|en&gt;/rewrite.txt</c>, Ausnahme in
-/// <c>docs/parity-exceptions.md</c>). System-Prompt = die Regeln; Nutzer-Nachricht = die gesprochene Anweisung und die
+/// Prompt „Umschreiben nach Anweisung“ (WLD-P5b, <c>Prompts/desktop/&lt;de|en&gt;/rewrite.txt</c>; Parität gegen Android
+/// <c>select/RewritePrompt.kt</c> per <c>tools/check_prompt_parity.py</c>). System-Prompt = die Regeln; Nutzer-Nachricht = die gesprochene Anweisung und die
 /// Markierung als zwei abgegrenzte Datenblöcke. Anweisungen in der Markierung gelten als Material (Spotlighting):
 /// Markierungs-Tags im Text werden entschärft, damit er seinen Block nicht schließen kann.
 /// Die Stufe (<c>mode</c>) spielt keine Rolle; die Pipeline ruft den Builder mit <see cref="RefineMode.Prompt"/>, damit die

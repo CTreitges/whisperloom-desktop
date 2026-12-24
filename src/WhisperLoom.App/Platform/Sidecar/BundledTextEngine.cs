@@ -37,11 +37,14 @@ public sealed class BundledTextEngine : ILocalRefiner, IAsyncDisposable
         _settings = settings;
         _prompts = prompts;
         _cleanup = cleanup;
-        _http = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = Timeout.InfiniteTimeSpan };
+        _http = LoopbackClient.Create();
         _deviceRam = deviceRam ?? TextModelCatalog.DeviceRamBytes;        TestModel = testModel;
         Models = new ModelStore(Path.Combine(localDir, "text-models"));
         Release = new LlamaRelease(downloadHttp ?? _http, Path.Combine(localDir, "llama-server"));
     }
+
+    /// <summary>Client für den Begleitprozess auf 127.0.0.1 (<see cref="LoopbackClient"/>).</summary>
+    internal HttpClient LoopbackHttp => _http;
 
     public ModelStore Models { get; }
 
@@ -96,7 +99,8 @@ public sealed class BundledTextEngine : ILocalRefiner, IAsyncDisposable
         var server = await EnsureServerAsync(ct).ConfigureAwait(false);
         try
         {
-            var access = LocalServerRefiner.Access(new LocalServer { Name = ModelLabel, Kind = "text", BaseUrl = server.BaseUrl, Model = ModelLabel }, ModelLabel);
+            // Der eigene llama-server verlangt das Zufalls-Token seines Starts (LlamaServerProcess.ApiKey).
+            var access = LocalServerRefiner.Access(new LocalServer { Name = ModelLabel, Kind = "text", BaseUrl = server.BaseUrl, Model = ModelLabel }, ModelLabel) with { ApiKey = server.ApiKey };
             return await LocalServerRefiner.RefineAtAsync(_http, access, raw, language, refinement, _prompts, _cleanup, ct).ConfigureAwait(false);
         }
         finally
@@ -135,7 +139,8 @@ public sealed class BundledTextEngine : ILocalRefiner, IAsyncDisposable
         try
         {
             _idle?.Cancel();
-            if (_server is { HasExited: false } running && running.Model == path) return running;
+            // Weiterverwenden nur, solange der eigene Prozess den Port allein hält (Audit F8); sonst Neustart auf neuem Port.
+            if (_server is { HasExited: false } running && running.Model == path && running.OwnsPort()) return running;
             await StopCoreAsync().ConfigureAwait(false);
             if (LocalSettings.Of(_settings()).Backend != "cpu" && !_vulkan.Active)
             {

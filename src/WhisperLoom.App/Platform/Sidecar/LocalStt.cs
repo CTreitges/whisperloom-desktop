@@ -30,7 +30,8 @@ public sealed class LocalStt : ILocalStt, IAsyncDisposable
     public LocalStt(string localDir, Func<WhisperLoomSettings> settings, HttpClient? downloadHttp = null, Func<WhisperLoomSettings, string>? prompt = null)
     {
         _settings = settings;
-        _prompt = prompt ?? (_ => "");        _http = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = Timeout.InfiniteTimeSpan };
+        _prompt = prompt ?? (_ => "");
+        _http = LoopbackClient.Create();
         Models = new ModelStore(Path.Combine(localDir, "models"));
         Release = new SidecarRelease(downloadHttp ?? _http, Path.Combine(localDir, "whisper-server"));
     }
@@ -57,7 +58,7 @@ public sealed class LocalStt : ILocalStt, IAsyncDisposable
 
     public SidecarRelease Release { get; }
 
-    /// <summary>Client ohne Proxy für den Begleitprozess auf 127.0.0.1.</summary>
+    /// <summary>Client für den Begleitprozess auf 127.0.0.1 (<see cref="LoopbackClient"/>).</summary>
     internal HttpClient LoopbackHttp => _http;
 
     /// <summary>Der laufende Begleitprozess (null = keiner).</summary>
@@ -99,7 +100,8 @@ public sealed class LocalStt : ILocalStt, IAsyncDisposable
         {
             _idle?.Cancel();
             var path = model.Path;
-            if (_server is { HasExited: false } running && running.Model == path) return running;
+            // Weiterverwenden nur, solange der eigene Prozess den Port allein hält (Audit F8); sonst Neustart auf neuem Port.
+            if (_server is { HasExited: false } running && running.Model == path && running.OwnsPort()) return running;
             await StopCoreAsync().ConfigureAwait(false);
             var cpuOnly = LocalSettings.Of(_settings()).Backend == "cpu";
             if (!cpuOnly && !_vulkan.Active)

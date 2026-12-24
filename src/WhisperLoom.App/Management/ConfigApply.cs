@@ -23,6 +23,12 @@ public sealed record ConfigPlan(WhisperLoomSettings? Settings, PolicySettings Po
     /// <summary>Verteilt-Modus: Key-Name → Ziel, für das der Firmen-Key bestimmt ist (Zugang bzw. eigener Anbieter).</summary>
     public IReadOnlyDictionary<string, KeyTarget> KeyTargets { get; init; } = new Dictionary<string, KeyTarget>();
 
+    /// <summary>
+    /// F3: Felder der Server-Antwort, die nicht auf der Positivliste stehen und verworfen wurden (<see cref="ConfigFields"/>).
+    /// Die Namen stammen vom Server: fürs Log nur die Anzahl.
+    /// </summary>
+    public IReadOnlyList<string> StrippedFields { get; init; } = [];
+
     public override string ToString() => $"ConfigPlan(keyMode={KeyMode}, keys={CompanyKeys.Count}, drops={DroppedKeys.Count}, errors={Errors.Count})";
 }
 
@@ -45,6 +51,33 @@ public static class ConfigApply
 {
     private static readonly string[] Sections = ["stt", "sttFallback", "llm", "llmFallback"];
 
+    /// <summary>
+    /// Entfernt aus <c>policy.levels</c> und der Liste <c>policy.lockSettings</c> jeden Pfad, der nur noch auf Gestrichenes
+    /// zeigt: ein gestrichenes Feld, etwas darunter oder einen Abschnitt, von dem nach dem Streichen nichts übrig ist.
+    /// Verglichen wird wie in der Richtlinie ohne Groß-/Kleinschreibung (<see cref="ManagedPaths"/>), in der Liste ohne
+    /// Leerraum am Rand (den kürzt <see cref="PolicySettings"/> später auch).
+    /// </summary>
+    private static void DropFromPolicy(SyncDocument file, IReadOnlyList<string> stripped)
+    {
+        bool Gone(string path) => stripped.Any(s => ManagedPaths.IsAtOrBelow(path, s)
+            || (ManagedPaths.IsAtOrBelow(s, path) && ManagedPaths.Find(file.Settings, path) is null));
+
+        if (file.Policy?["levels"] is JsonObject levels)
+        {
+            foreach (var path in levels.Select(l => l.Key).Where(Gone).ToList())
+            {
+                levels.Remove(path);
+            }
+        }
+        if (file.Policy?["lockSettings"] is JsonArray locks)
+        {
+            foreach (var entry in locks.Where(n => n is JsonValue v && v.TryGetValue<string>(out var path) && Gone(path.Trim())).ToList())
+            {
+                locks.Remove(entry);
+            }
+        }
+    }
+
     /// <param name="storedKeys">Namen der eigenen Keys im rohen Nutzer-Store (<see cref="StoredKeyCandidates"/>); null = alle
     /// Zugänge und eigenen Anbieter gelten als gespeichert (lieber einmal zu viel löschen).</param>
     public static ConfigPlan Plan(WhisperLoomSettings current, JsonObject config, long nowMs, IReadOnlyCollection<string>? storedKeys = null)
@@ -53,10 +86,18 @@ public static class ConfigApply
         var root = Root(config, keyMode);
 
         ProvisioningPlan plan;
+        IReadOnlyList<string> stripped;
         try
         {
+            var file = SyncDocument.Parse(root.ToJsonString());
+            // F3: nach Parse (Migration, Köder-Namen abgewiesen) und vor jeder Regel nur die Felder der Positivliste.
+            stripped = ConfigFields.Strip(file.Settings);
+            // Was gestrichen ist, hinterlässt auch keine Stufe (sonst „Vorgabe ohne Wert“ für die ganze Antwort bzw. eine
+            // Sperre auf dem Gerätewert) und keinen Namen bei den abgeschalteten Modellen (deren Pfade gehen ins Log).
+            DropFromPolicy(file, stripped);
+            file = file with { RetiredModels = [.. (file.RetiredModels ?? []).Where(p => ConfigFields.Allowed.Contains(p))] };
             // Keine Drops hier: die zählen erst nach Attach/Detach auf dem Endstand (unten).
-            plan = Provisioning.Plan(current, SyncDocument.Parse(root.ToJsonString()), []);
+            plan = Provisioning.Plan(current, file, []);
         }
         catch (Exception e) when (e is SyncFormatException or NotSupportedException)
         {
@@ -119,7 +160,10 @@ public static class ConfigApply
         var drops = Provisioning.KeyDrops(current, settings,
             storedKeys ?? Provisioning.CandidateKeys(current, settings.Providers.Custom.Select(c => ProvidersSettings.CustomPrefix + c.Id)), []);
         warnings.AddRange(Provisioning.DropWarnings(drops));
-        return new ConfigPlan(settings, policy, keyMode, keys, [], warnings) { DroppedKeys = drops, KeyTargets = targets, RetiredFixed = plan.RetiredFixed };
+        return new ConfigPlan(settings, policy, keyMode, keys, [], warnings)
+        {
+            DroppedKeys = drops, KeyTargets = targets, RetiredFixed = plan.RetiredFixed, StrippedFields = stripped,
+        };
     }
 
     /// <summary>

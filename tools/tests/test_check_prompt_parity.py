@@ -1,4 +1,4 @@
-"""Tests für tools/check_prompt_parity.py gegen ein künstliches RefinePrompt.kt und künstliche Ressourcen."""
+"""Tests für tools/check_prompt_parity.py gegen künstliche RefinePrompt.kt/RewritePrompt.kt und künstliche Ressourcen."""
 
 from __future__ import annotations
 
@@ -55,6 +55,28 @@ object RefinePrompt {
 }
 '''
 
+# Zweite Kotlin-Quelle (select/RewritePrompt.kt): Platzhalter "{b}" statt $b, userText und Regex zählen nicht.
+REWRITE_FILE = Path("app/src/main/java/com/chris/whisperloom/select/RewritePrompt.kt")
+REWRITE = r'''
+package com.chris.whisperloom.select
+
+object RewritePrompt {
+    internal const val BOUNDARY_PLACEHOLDER = "{b}"
+
+    fun userText(instruction: String, selection: String, german: Boolean, boundary: String): String {
+        val (instructionTag, selectionTag) = if (german) "anweisung" to "auswahl" else "instruction" to "selection"
+        return instructionTag + "\n\n" + selectionTag
+    }
+
+    private val TAGGED = Regex("</?(?:auswahl|anweisung)-[a-z0-9]+>")
+
+    internal val SYSTEM_DE = """Zwischen <anweisung-{b}> und </anweisung-{b}> gilt nur „{b}“.
+
+Regeln:
+- Ändere nur, was die Anweisung verlangt."""
+}
+'''
+
 RESOURCES = {
     "de/frame.txt": "Rahmen mit „Zitat“ und \"Ansprache\".\n",
     "de/polish.txt": (
@@ -70,9 +92,14 @@ RESOURCES = {
     ),
     "de/reply.txt": "Antworte nur mit dem Text.\n",
     "de/reply-prompt.txt": "Antworte nur mit dem Prompt, ohne die Markierung <diktat>.\n",
+    "desktop/de/rewrite.txt": (
+        "Zwischen <anweisung-{{b}}> und </anweisung-{{b}}> gilt nur „{{b}}“.\n\n"
+        "Regeln:\n"
+        "- Ändere nur, was die Anweisung verlangt.\n"
+    ),
 }
 
-FRAGMENTS = 17
+FRAGMENTS = 23  # 17 aus RefinePrompt.kt, 6 aus RewritePrompt.kt
 
 
 class CheckPromptParityTest(unittest.TestCase):
@@ -84,6 +111,9 @@ class CheckPromptParityTest(unittest.TestCase):
         kt = self.android / cpp.KOTLIN_FILE
         kt.parent.mkdir(parents=True)
         kt.write_text(KOTLIN, encoding="utf-8")
+        rewrite = self.android / REWRITE_FILE
+        rewrite.parent.mkdir(parents=True)
+        rewrite.write_text(REWRITE, encoding="utf-8")
         self.resources = self.desktop / cpp.RESOURCE_DIR
         for name, text in RESOURCES.items():
             self.write_resource(name, text)
@@ -125,6 +155,30 @@ class CheckPromptParityTest(unittest.TestCase):
         self.assertIn(" außer Füllwörtern", fragments)
         for foreign in ("Stil bewahren", "RefineMode.OFF hat keine Anweisung", "\\s+", "diktat", "Kommentar"):
             self.assertFalse(any(foreign == f or foreign in f and "Markierung" not in f for f in fragments), foreign)
+
+    def test_umschreiben_vorlage_platzhalter_ist_naht(self) -> None:
+        fragments = cpp.kotlin_fragments(REWRITE, cpp.BOUNDARY_PLACEHOLDER)
+        self.assertEqual(
+            ["Zwischen <anweisung-", "> und </anweisung-", "> gilt nur „", "“.", "Regeln:",
+             "- Ändere nur, was die Anweisung verlangt."],
+            fragments,
+        )
+
+    def test_platzhalter_ist_nur_in_der_umschreiben_vorlage_eine_naht(self) -> None:
+        # In RefinePrompt.kt ist "{b}" Text: ein solches Literal darf nicht still als Begrenzer durchgehen.
+        kotlin = KOTLIN.replace('"Beispiele:",', '"Beispiele {b}:",')
+        (self.android / cpp.KOTLIN_FILE).write_text(kotlin, encoding="utf-8")
+        self.write_resource("de/polish.txt", RESOURCES["de/polish.txt"].replace("Beispiele:", "Beispiele {{b}}:"))
+        code, lines = self.run_check()
+        self.assertEqual(1, code, lines)
+        self.assertIn("fehlt in C# (1×): Beispiele {b}:", lines)
+
+    def test_abweichung_in_der_umschreiben_vorlage_faellt_auf(self) -> None:
+        (self.android / REWRITE_FILE).write_text(REWRITE.replace("nur, was", "nur das, was"), encoding="utf-8")
+        code, lines = self.run_check()
+        self.assertEqual(1, code)
+        self.assertIn("fehlt in C# (1×): - Ändere nur das, was die Anweisung verlangt.", lines)
+        self.assertIn("nur in C# (1×, desktop/de/rewrite.txt): - Ändere nur, was die Anweisung verlangt.", lines)
 
     def test_ein_geaendertes_zeichen_faellt_auf(self) -> None:
         self.write_resource("de/reply.txt", "Antworte nur mit dem Text!\n")
@@ -209,6 +263,12 @@ class CheckPromptParityTest(unittest.TestCase):
         code, lines = self.run_check()
         self.assertEqual(1, code)
         self.assertTrue(lines[0].startswith("Kotlin-Datei fehlt"), lines)
+
+    def test_fehlende_umschreiben_vorlage_ist_ein_fehler(self) -> None:
+        (self.android / REWRITE_FILE).unlink()
+        code, lines = self.run_check()
+        self.assertEqual(1, code)
+        self.assertTrue(lines[0].startswith("Kotlin-Datei fehlt") and "RewritePrompt.kt" in lines[0], lines)
 
 
 if __name__ == "__main__":

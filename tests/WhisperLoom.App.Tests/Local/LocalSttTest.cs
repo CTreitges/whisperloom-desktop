@@ -101,6 +101,28 @@ public sealed class LocalSttTest
             $"whisper-server {sidecarPid} läuft nach dem Kill des Hosts {hostPid} weiter");
     }
 
+    /// <summary>
+    /// Audit F8: Lauscht nach dem Start ein zweiter Listener auf dem Port des Begleitprozesses, nutzt die App den Prozess
+    /// nicht weiter, sondern startet neu auf einem anderen Port.
+    /// </summary>
+    [Fact]
+    public async Task FremderListenerAufDemPortFuehrtZumNeustart()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Ein zweiter Listener neben einem lauschenden Socket geht nur unter Windows");
+        await LocalAssets.EnsureAsync();
+        var settings = CpuTiny();
+        await using var stt = new LocalStt(LocalAssets.LocalDir, () => settings);
+        var first = await stt.EnsureServerAsync(CancellationToken.None);
+        var (pid, port) = (first.Pid, first.Port);
+        Assert.Same(first, await stt.EnsureServerAsync(CancellationToken.None)); // ungestört: derselbe Prozess
+
+        using var foreign = LocalAssets.ListenBeside(port);
+        var second = await stt.EnsureServerAsync(CancellationToken.None);
+
+        Assert.NotEqual(port, second.Port);
+        Assert.NotEqual(pid, second.Pid);
+    }
+
     [Fact]
     public async Task EndetNachLeerlauf()
     {

@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using WhisperLoom.App.Design;
 using WhisperLoom.App.ViewModels;
+using WhisperLoom.Core.Output;
 
 namespace WhisperLoom.App.Views;
 
@@ -97,10 +98,12 @@ public partial class StageWindow : Window
 
     private async void Copy(string? text)
     {
+        // Wie jede Ausgabe ohne Steuerzeichen (Sicherheits-Audit F7): der Rohtext kann aus einem alten Verlaufseintrag stammen.
+        var clean = OutputText.CleanForOutput(text ?? "");
         // Doku: Avalonia 12 Avalonia.Base.xml, ClipboardExtensions.SetTextAsync (abgerufen 2026-10-30).
-        if (!string.IsNullOrEmpty(text) && Clipboard is { } clipboard)
+        if (clean.Length > 0 && Clipboard is { } clipboard)
         {
-            await clipboard.SetTextAsync(text);
+            await clipboard.SetTextAsync(clean);
         }
     }
 }

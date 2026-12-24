@@ -141,7 +141,10 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
         }
     }
 
-    /// <summary>Abgleich beim Start und danach im Intervall des Servers (Standard 15 min), bis <paramref name="ct"/> endet.</summary>
+    /// <summary>
+    /// Abgleich beim Start und danach im Intervall des Servers (Standard 15 min), bis <paramref name="ct"/> endet. Ein Fehler
+    /// beendet ihn nur, solange das Gerät noch nicht verbunden ist.
+    /// </summary>
     public async Task RunAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
@@ -151,9 +154,30 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
                 await SyncAsync(ct).ConfigureAwait(false);
                 await Task.Delay(TimeSpan.FromSeconds(SyncIntervalSec), ct).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 return;
+            }
+            catch (Exception e)
+            {
+                // Todo 27: ein Schreibfehler darf den Abgleich nicht für die ganze Laufzeit beenden; nur die Fehlerklasse ins Log.
+                LastError = ManagementTexts.ApplyFailed; // die Seite „Firma“ zeigt ihn als Hinweis
+                log?.Event("management.sync", ("outcome", "error"), ("error", e.GetType().Name));
+                Changed?.Invoke();
+                if (target.Settings.Management.State is not ("pending" or "approved" or "blocked"))
+                {
+                    // Noch nicht verbunden: Schon der erste Beitritt per Firmencode ließ sich nicht festhalten. Jeder weitere
+                    // Versuch legte beim Server ein neues Gerät an; der nächste kommt mit dem Neustart oder von Hand.
+                    return;
+                }
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(SyncIntervalSec), ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
             }
         }
     }
