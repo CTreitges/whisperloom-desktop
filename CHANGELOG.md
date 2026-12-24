@@ -51,7 +51,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   a fixed provider (company proxy) still works; the pages now show where an access goes, also when it uses the address of
   another access. Deleting a key beside an unsaved address removes the saved one at once in the
   settings window (a newly entered key that still waits goes first, the stored one stays); setup says that it only goes when
-  you finish. If the key storage fails while saving, the old key does not go to the new address. Saved
+  you finish. A key marked for deletion never goes to the new address, even if the key storage fails while saving. Saved
   settings are not rewritten. “Reset to company default” deletes a key that does not fit the default only once the reset is
   saved; if saving fails or the policy refuses it, the key is still there and the message says so. In setup, the reset also
   drops the model of the own server. Text improvement on a second own server (other host or port) without a key no longer gets
