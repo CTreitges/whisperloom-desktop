@@ -105,7 +105,7 @@ public static class ConfigApply
         }
         catch (Exception e)
         {
-            // Hier ist noch nichts geschrieben: Was sich nicht berechnen lässt (z. B. die Zahl 1e99999999999), ist abgelehnt.
+            // Hier ist noch nichts geschrieben: Was sich nicht berechnen lässt, ist abgelehnt.
             var reason = e is SyncFormatException or NotSupportedException ? e.Message : e.GetType().Name;
             return new ConfigPlan(null, PolicySettings.None, keyMode, new Dictionary<string, string>(), [reason], [])
             {

@@ -154,8 +154,11 @@ Antwort `304 Not Modified` ohne Body, wenn sich nichts geändert hat. Sonst `200
   },
   "policy": {
     "levels": {
-      "stt": "fixed",
-      "llm": "fixed",
+      "stt.providerId": "fixed",
+      "stt.baseUrl": "fixed",
+      "stt.model": "fixed",
+      "llm.providerId": "fixed",
+      "llm.model": "fixed",
       "refine.stage": "default",
       "output.alwaysCopy": "default",
       "selection.floatingButton": "fixed",
@@ -187,7 +190,7 @@ Antwort `304 Not Modified` ohne Body, wenn sich nichts geändert hat. Sonst `200
 - Eine fehlerhafte Konfiguration lehnt die App ganz ab und schreibt nichts: doppelte Felder, falsche Typen (außer bei
   Feldern und Abschnitten, die sie wie oben beschrieben nur verwirft), fehlende Pflichtteile (`keyMode`, `settings`,
   `policy.levels`, bei `proxy` auch `proxy.baseUrl`, bei `distribute` auch `secrets`), halbe
-  Zeichenpaare (`"\ud800"`) und leere Einträge (`null`) in Listen, die die App kennt, auch in solchen, die sie sonst nur
+  Zeichenpaare (`"\ud800"`), Zahlen mit riesiger Hochzahl (`1e99999999999`) und leere Einträge (`null`) in Listen, die die App kennt, auch in solchen, die sie sonst nur
   verwirft. Status 200 ohne lesbaren Body ist
   ein Fehler; unverändert ist nur 304.
 - **`keyMode: "proxy"`**: `secrets` fehlt. Erkennung und Textmodell zeigen auf `proxy.baseUrl`; die App
@@ -197,7 +200,7 @@ Antwort `304 Not Modified` ohne Body, wenn sich nichts geändert hat. Sonst `200
   Die App legt die Keys im Secret-Store ab; verteilte Keys sind gesperrt (`secrets.<zugang>` gilt als Fest). `proxy`
   fehlt.
   ```json
-  {"configVersion": "c_44", "keyMode": "distribute", "secrets": {"groq": "test-key-not-real-1"}, "settings": {"stt": {"providerId": "groq"}}, "policy": {"levels": {"stt": "fixed"}}}
+  {"configVersion": "c_44", "keyMode": "distribute", "secrets": {"groq": "test-key-not-real-1"}, "settings": {"stt": {"providerId": "groq"}}, "policy": {"levels": {"stt.providerId": "fixed"}}}
   ```
 
 Fehler: `401 device_unknown`, `403 device_pending`, `403 device_blocked`, `403 tenant_blocked`, `429 rate_limited`.

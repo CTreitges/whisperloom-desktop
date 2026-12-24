@@ -1271,5 +1271,7 @@
   "Fix_SyncPolicyPath": "The policy of the file (policy.levels) names a path in other upper/lower case than the field, e.g. \"Language\" instead of \"language\". Nothing was imported. Write the paths exactly like the field names.",
   "Fix_SyncEmptyEntry": "The file contains a list with an empty entry (null), e.g. in own modes or providers. Nothing was imported. Remove the entry or choose a file created with \"Export\".",
   "Fix_SyncBrokenText": "The file contains a text with an incomplete character (e.g. half an emoji). Nothing was imported. Choose a file created with \"Export\".",
+  "Fix_SyncNumber": "The file contains a number with a far too large exponent (e.g. 1e99999999999). Nothing was imported. Correct the number or choose a file created with \"Export\".",
+  "Fix_KeyTargetNotSaved": "The key {0} is stored, but the target it belongs to could not be saved. Under company management WhisperLoom may therefore not use it. Check that the data folder is writable and set the key again.",
   "Folge_SyncModeActiveEnded": "This import ends the custom mode “{0}”; no custom mode is active."
 }

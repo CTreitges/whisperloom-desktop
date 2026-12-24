@@ -92,7 +92,7 @@ public sealed partial class HotkeysViewModel : ObservableObject
     {
         _desktop = desktop;
         _selection = selection ?? new Core.Contracts.Settings.SelectionSettings();
-        _selectionOn = !string.IsNullOrWhiteSpace(_selection.HotkeyCombo); // wie WindowsInput: nur Leerzeichen = aus
+        _selectionOn = Hotkey.ForSelection(_selection.HotkeyCombo) is not null;
         Hold = new HotkeyRowViewModel(this, "desktop.hotkeyHold", "Hotkey_Hold", desktop.HotkeyHold, record);
         Toggle = new HotkeyRowViewModel(this, "desktop.hotkeyToggle", "Hotkey_Toggle", desktop.HotkeyToggle, record);
         Stage = new HotkeyRowViewModel(this, "desktop.hotkeyStage", "Hotkey_Stage", desktop.HotkeyStage, record);

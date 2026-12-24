@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -33,6 +34,9 @@ public sealed record SyncDocument(
     /// <summary>Grund der Ablehnung: Text oder Feldname mit einem halben Zeichenpaar (z. B. <c>"\ud800"</c>).</summary>
     public const string BrokenText = "text-broken-character";
 
+    /// <summary>Grund der Ablehnung: Zahl, deren Hochzahl nicht in 32 Bit passt (z. B. <c>1e99999999999</c>).</summary>
+    public const string HugeExponent = "number-exponent";
+
     /// <summary>Ist es eine Provisioning-Datei (mit Keys oder Richtlinie)?</summary>
     public bool IsProvisioning => Secrets.Count > 0 || Policy is not null;
 
@@ -67,8 +71,21 @@ public sealed record SyncDocument(
         _ => false,
     };
 
+    /// <summary>
+    /// Zahl mit einer Hochzahl außerhalb von 32 Bit? <see cref="JsonNode.DeepEquals"/> wirft daran
+    /// <see cref="ArgumentOutOfRangeException"/> (gemessen mit .NET 9.0.10), die Vorschau vergleicht damit jedes Feld.
+    /// </summary>
+    private static bool HasHugeExponent(JsonNode? node) => node switch
+    {
+        JsonObject o => o.Any(p => HasHugeExponent(p.Value)),
+        JsonArray a => a.Any(HasHugeExponent),
+        JsonValue v when v.GetValueKind() == JsonValueKind.Number => v.ToJsonString() is var text && text.IndexOfAny(['e', 'E']) is >= 0 and var at
+            && !int.TryParse(text.AsSpan(at + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _),
+        _ => false,
+    };
+
     /// <summary>Liest eine fremde Datei (Import, Provisioning, Firmen-Server); lehnt Namen in zweiter Schreibweise ab.</summary>
-    /// <exception cref="SyncFormatException">Kein JSON-Objekt, falscher Typ in secrets/policy, leerer Listeneintrag, kaputter Text.</exception>
+    /// <exception cref="SyncFormatException">Kein JSON-Objekt, falscher Typ in secrets/policy, leerer Listeneintrag, kaputter Text, unlesbare Zahl.</exception>
     /// <exception cref="NotSupportedException">Schema einer neueren Version.</exception>
     public static SyncDocument Parse(string json) => Parse(json, checkFieldNames: true);
 
@@ -105,14 +122,9 @@ public sealed record SyncDocument(
             throw new SyncFormatException("Die Datei muss ein JSON-Objekt sein.");
         }
         // FIX-CASE-KEYS: vor Migration, Regeln und Merge, damit Regel, Binder und App dieselben Felder sehen.
-        if (checkFieldNames && SyncFieldNames.HasCaseVariant(root))
+        var caseVariant = checkFieldNames && SyncFieldNames.HasCaseVariant(root);
+        if (caseVariant && !SyncFieldNames.OnlyPolicyPaths(root))
         {
-            if (SyncFieldNames.OnlyPolicyPaths(root))
-            {
-                throw new SyncFormatException(
-                    "policy.levels nennt einen Pfad in anderer Groß-/Kleinschreibung als das Feld (z. B. „Language“ statt „language“). Nichts übernommen; Pfade wie die Feldnamen schreiben.",
-                    SyncFieldNames.PolicyPathCase);
-            }
             // Den Namen nicht nennen (könnte ein Key sein).
             throw new SyncFormatException(
                 "Die Datei enthält einen Feldnamen in zweiter Schreibweise (nur Groß-/Kleinschreibung anders). Nichts übernommen; eine mit „Exportieren“ erzeugte Datei wählen.",
@@ -125,11 +137,24 @@ public sealed record SyncDocument(
                 "Die Datei enthält einen Feldnamen mit Punkt (z. B. „output.pressEnter“ als eigenes Feld). Nichts übernommen; eine mit „Exportieren“ erzeugte Datei wählen.",
                 SyncFieldNames.DottedName);
         }
+        if (caseVariant)
+        {
+            throw new SyncFormatException(
+                "policy.levels nennt einen Pfad in anderer Groß-/Kleinschreibung als das Feld (z. B. „Language“ statt „language“). Nichts übernommen; Pfade wie die Feldnamen schreiben.",
+                SyncFieldNames.PolicyPathCase);
+        }
         if (checkFieldNames && root.Any(p => p.Key != AndroidSection && HasEmptyEntry(p.Key, p.Value)))
         {
             throw new SyncFormatException(
                 "Die Datei enthält eine Liste mit einem leeren Eintrag (null). Nichts übernommen; eine mit „Exportieren“ erzeugte Datei wählen.",
                 EmptyEntry);
+        }
+        // Auch unter „android“: Dort gespeichert, scheiterten daran später das Einstellungsfenster und der Start der App.
+        if (checkFieldNames && HasHugeExponent(root))
+        {
+            throw new SyncFormatException(
+                "Die Datei enthält eine Zahl mit einer viel zu großen Hochzahl. Nichts übernommen; eine mit „Exportieren“ erzeugte Datei wählen.",
+                HugeExponent);
         }
         SyncMigration.Migrate(root);
         // Teil-Datei: nur Abschnitte mit eigenem providerId; den Rest stellt SyncImport.Merge auf dem vollen Stand um.

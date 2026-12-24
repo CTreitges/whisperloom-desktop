@@ -35,6 +35,20 @@ public class SyncBrokenFileTest
         Assert.DoesNotContain("test-key", e.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>Eine Hochzahl außerhalb von 32 Bit kann .NET nicht vergleichen: Die Vorschau stürzte daran ab.</summary>
+    [Theory]
+    [InlineData("""{"desktop":{"stageFontSize":1e99999999999}}""")]
+    [InlineData("""{"desktop":{"stageFontSize":1E+2147483648}}""")]
+    [InlineData("""{"history":{"size":0e-99999999999}}""")]
+    [InlineData("""{"neu":[{"wert":1e-2147483649}]}""")]
+    [InlineData("""{"android":{"wert":1e99999999999}}""")]
+    public void A_number_with_a_huge_exponent_is_rejected(string json)
+    {
+        var e = Assert.Throws<SyncFormatException>(() => SyncDocument.Parse(json));
+        Assert.Equal("number-exponent", e.Code);
+        Assert.DoesNotContain("99999", e.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>Nicht strenger als nötig: ganze Zeichenpaare, leere Listen, <c>null</c> als Feldwert, fremde und unbekannte Listen.</summary>
     [Theory]
     [InlineData("""{"refine":{"customModes":[{"id":"a","name":"\ud83d\ude00","instruction":"i"}]}}""")]
@@ -42,6 +56,7 @@ public class SyncBrokenFileTest
     [InlineData("""{"desktop":{"profiles":[{"name":"A","pressEnter":null}]}}""")]
     [InlineData("""{"android":{"profiles":[null]}}""")]
     [InlineData("""{"neuerAbschnitt":{"werte":[1,null]}}""")]
+    [InlineData("""{"neuerAbschnitt":{"werte":[1e300,1E+2147483647,1e-2147483648,1e0000000000005,"1e99999999999"]}}""")]
     public void Valid_files_still_pass(string json)
     {
         var preview = SyncImport.Preview(new WhisperLoomSettings(), SyncDocument.Parse(json), PolicySettings.None, []);

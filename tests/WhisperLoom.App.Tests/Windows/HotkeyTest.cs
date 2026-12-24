@@ -1,4 +1,7 @@
 using WhisperLoom.App.Platform.Windows.Input;
+using WhisperLoom.App.Services;
+using WhisperLoom.App.ViewModels;
+using WhisperLoom.Core.Contracts.Settings;
 
 namespace WhisperLoom.App.Tests.Windows;
 
@@ -12,6 +15,19 @@ public class HotkeyTest
     [InlineData("Win+F12")]
     [InlineData("Alt+Pause")]
     public void Parse_and_format_round_trip(string text) => Assert.Equal(text, Hotkey.Parse(text)!.ToString());
+
+    /// <summary>„Markierung verarbeiten“: Nur Leerzeichen heißt aus, in der Funktion für den Hook und in den Einstellungen.</summary>
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("   ", null)]
+    [InlineData("\t", null)]
+    [InlineData("Ctrl+Alt+Space", "Ctrl+Alt+Space")]
+    [InlineData("unsinn", SelectionSettings.DefaultHotkey)] // kaputt = Standard
+    public void Selection_shortcut_of_spaces_only_is_off(string combo, string? expected)
+    {
+        Assert.Equal(expected, Hotkey.ForSelection(combo)?.ToString());
+        Assert.Equal(expected is not null, new HotkeysViewModel(new DesktopSettings(), null, new SelectionSettings { HotkeyCombo = combo }).SelectionOn);
+    }
 
     [Fact]
     public void Defaults_match_the_goal()

@@ -51,26 +51,25 @@ internal static class ParentConsole
 
     private static void Attach()
     {
-        var (input, output, error) = (GetStdHandle(StdInput), GetStdHandle(StdOutput), GetStdHandle(StdError));
-        var (hasOutput, hasError) = (HasTarget(output), HasTarget(error));
-        if (hasOutput && hasError)
+        var (input, output, error) = (GetStdHandle(StdInput), Usable(GetStdHandle(StdOutput)), Usable(GetStdHandle(StdError)));
+        if (output != 0 && error != 0)
         {
             return; // beide umgeleitet
         }
         // Ohne Ziel erst auf NULL: Git Bash übergibt teils -1 oder ein veraltetes Handle, das ließe AttachConsole stehen und die
         // Ausgabe bliebe unsichtbar (gemessen 2026-12-24).
-        SetStdHandle(StdOutput, hasOutput ? output : 0);
-        SetStdHandle(StdError, hasError ? error : 0);
+        SetStdHandle(StdOutput, output);
+        SetStdHandle(StdError, error);
         if (!AttachConsole(ParentProcess))
         {
             return; // der Aufrufer hat keine Konsole (Explorer), oder diese hängt schon
         }
         _before = (output, error);
-        if (hasOutput)
+        if (output != 0)
         {
             SetStdHandle(StdOutput, output);
         }
-        if (hasError)
+        if (error != 0)
         {
             SetStdHandle(StdError, error);
         }
@@ -79,8 +78,8 @@ internal static class ParentConsole
         SetStdHandle(StdInput, input);
     }
 
-    /// <summary>Zeigt das Handle auf eine Datei, Pipe oder Konsole? 0, -1 und veraltete Werte nicht.</summary>
-    private static bool HasTarget(nint handle) => handle is not (0 or -1) && GetFileType(handle) != FileTypeUnknown;
+    /// <summary>Das Handle, wenn es auf eine Datei, Pipe oder Konsole zeigt; sonst 0 (auch für -1 und veraltete Werte).</summary>
+    private static nint Usable(nint handle) => handle is not (0 or -1) && GetFileType(handle) != FileTypeUnknown ? handle : 0;
 
 #pragma warning disable SYSLIB1054 // DllImport reicht hier; LibraryImport bräuchte AllowUnsafeBlocks.
     [DllImport("kernel32.dll")]
