@@ -8,7 +8,8 @@ import re
 
 log = logging.getLogger("whisperloom_server")
 
-FELDER = {"geraet", "firma", "admin", "anbieter", "ms", "fehler", "status", "art", "route", "http", "zugang"}
+FELDER = {"geraet", "firma", "admin", "anbieter", "ms", "fehler", "status", "art", "route", "http", "zugang", "gruppe",
+          "feld"}
 _SICHER = re.compile(r"[^A-Za-z0-9_.:-]")
 
 

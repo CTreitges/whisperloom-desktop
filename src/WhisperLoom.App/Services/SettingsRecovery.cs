@@ -9,7 +9,8 @@ namespace WhisperLoom.App.Services;
 /// Laden beim Start der App: Eine kaputte settings.json hält ihn nicht auf. Im Abschnitt <c>desktop</c> fallen nur die unlesbaren
 /// Felder auf den Standard, der Rest der Datei gilt. Ist etwas anderes unlesbar, gelten überall die Standardwerte, und ohne
 /// gewählte Erkennung (<see cref="WhisperLoomSettings.Engine"/> leer) startet kein Diktat: Einzeln gerettete Zugänge zeigten sonst
-/// womöglich auf ein anderes Ziel. Das nächste Speichern ersetzt die Datei, deshalb liegt vorher eine Kopie daneben.
+/// womöglich auf ein anderes Ziel. Die gespeicherten Keys sperrt dann <see cref="Secrets.KeyLock"/>, auch über Neustarts. Das nächste
+/// Speichern ersetzt die Datei, deshalb liegt vorher eine Kopie daneben.
 /// </summary>
 internal static class SettingsRecovery
 {
@@ -25,9 +26,12 @@ internal static class SettingsRecovery
     /// <summary>Wie <see cref="NoticeKey"/>, wenn sich keine Kopie anlegen ließ.</summary>
     public const string NoCopyKey = "Settings_NoCopy";
 
-    /// <returns>Notice = Hinweis, wenn etwas unlesbar war (<see cref="NoticeKey"/> u. a.), sonst null; Broken = etwas war unlesbar.</returns>
+    /// <summary>Wie <see cref="ResetKey"/>, wenn sich keine Kopie anlegen ließ.</summary>
+    public const string ResetNoCopyKey = "Settings_ResetNoCopy";
+
+    /// <returns>Notice = Hinweis, wenn etwas unlesbar war (<see cref="NoticeKey"/> u. a.), sonst null; Broken = etwas war unlesbar; Reset = überall Standardwerte.</returns>
     /// <param name="now">Uhrzeit für den Namen einer zweiten Kopie; Tests geben sie vor.</param>
-    public static (WhisperLoomSettings Settings, bool Broken, string? Notice) Load(SettingsStore store, AppLog log, DateTime? now = null)
+    public static (WhisperLoomSettings Settings, bool Broken, bool Reset, string? Notice) Load(SettingsStore store, AppLog log, DateTime? now = null)
     {
         string reason;
         try
@@ -35,7 +39,7 @@ internal static class SettingsRecovery
             var settings = store.Load();
             if (settings.Extra?.TryGetValue(DesktopSettings.SectionName, out var section) != true || DesktopSection.Split(section).Broken.Count == 0)
             {
-                return (settings, false, null);
+                return (settings, false, false, null);
             }
             reason = "desktop";
         }
@@ -44,9 +48,21 @@ internal static class SettingsRecovery
             reason = e.GetType().Name;
         }
         var copied = Copy(store.FilePath, now ?? DateTime.Now);
+        if (!copied)
+        {
+            store.BeforeReplace = () =>
+            {
+                if (File.Exists(store.FilePath) && !Copy(store.FilePath, now ?? DateTime.Now))
+                {
+                    throw new IOException("Keine Kopie der unlesbaren settings.json möglich, deshalb nicht ersetzt.");
+                }
+            };
+        }
         var recovered = WithoutBrokenFields(store);
         log.Event("settings", ("status", recovered is null ? "unreadable" : "recovered"), ("errorClass", reason), ("copy", copied));
-        return (recovered ?? new WhisperLoomSettings(), true, !copied ? NoCopyKey : recovered is null ? ResetKey : NoticeKey);
+        return recovered is null
+            ? (new WhisperLoomSettings(), true, true, copied ? ResetKey : ResetNoCopyKey)
+            : (recovered, true, false, copied ? NoticeKey : NoCopyKey);
     }
 
     /// <summary>Legt eine Kopie an, wenn es noch keine gleiche gibt: Bis die App speichert, liest jeder Start dieselbe kaputte Datei.</summary>
@@ -74,7 +90,7 @@ internal static class SettingsRecovery
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // Name belegt: der nächste. Geht keiner, startet die App trotzdem, mit eigenem Hinweis.
+                // Name belegt: der nächste. Geht keiner, startet die App trotzdem, mit eigenem Hinweis, und versucht es vor dem Speichern noch einmal.
             }
         }
         return false;
@@ -89,11 +105,15 @@ internal static class SettingsRecovery
             var root = new JsonObject();
             foreach (var field in document.RootElement.EnumerateObject())
             {
+                if (root.ContainsKey(field.Name))
+                {
+                    return null; // doppelter Abschnitt: Welcher gemeint war, ist offen
+                }
                 root[field.Name] = field.NameEquals(DesktopSettings.SectionName)
                     ? DesktopSection.Split(field.Value).Readable
                     : JsonNode.Parse(field.Value.GetRawText());
             }
-            return SettingsStore.Complete(root.ToJsonString());
+            return SettingsStore.Complete(root.ToJsonString(), store.EngineLocked);
         }
         catch (Exception e) when (e is JsonException or NotSupportedException or InvalidOperationException or IOException)
         {

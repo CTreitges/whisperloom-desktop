@@ -109,6 +109,12 @@ public sealed class BundledTextEngine : ILocalRefiner, IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Ein Startversuch des Begleitprozesses ist gescheitert (je Variante einmal, auch wenn danach die CPU rechnet): für das
+    /// Log der App. Download- und Dateifehler zählen nicht dazu.
+    /// </summary>
+    internal Action<SidecarStartException>? StartFailed { get; set; }
+
     /// <summary>Vorladen gescheitert (Modell fehlt, Prozess startet nicht): für das Log der App; der Nutzer sieht nichts Neues.</summary>
     internal Action<Exception>? WarmUpFailed { get; set; }
 
@@ -151,6 +157,7 @@ public sealed class BundledTextEngine : ILocalRefiner, IAsyncDisposable
                 catch (Exception e) when (IsStartFailure(e) && !ct.IsCancellationRequested)
                 {
                     _vulkan.Failed(e); // Startfehler: Sitzung auf CPU; Download/Netz: 10 min
+                    if (e is SidecarStartException start) StartFailed?.Invoke(start);
                 }
             }
             try
@@ -159,6 +166,7 @@ public sealed class BundledTextEngine : ILocalRefiner, IAsyncDisposable
             }
             catch (Exception e) when (IsStartFailure(e) && !ct.IsCancellationRequested)
             {
+                if (e is SidecarStartException start) StartFailed?.Invoke(start);
                 throw new LocalNotAvailableException($"{MsgStartFailed}: {e.Message}");
             }
         }

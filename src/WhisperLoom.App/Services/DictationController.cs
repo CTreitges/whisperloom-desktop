@@ -259,7 +259,7 @@ public sealed partial class DictationController : ObservableObject
         }
         Settings.Refine.CustomActive = "";
         Settings.Refine.Stage = target.Key();
-        _saveSettings(Settings);
+        SaveMode();
         OnPropertyChanged(nameof(Stage));
         _log.Event("stage.set", ("stage", target.Key()));
         return target;
@@ -267,6 +267,22 @@ public sealed partial class DictationController : ObservableObject
 
     /// <summary>Der Verlauf ist aus, ließ sich aber noch nicht leeren.</summary>
     internal bool HistoryClearPending { get; set; }
+
+    /// <summary>
+    /// Speichert einen Moduswechsel über Kürzel, Tray, Overlay oder Befehl. Lässt sich die Datei nicht ersetzen (auch: ohne Kopie einer
+    /// kaputten, <see cref="SettingsStore.Save"/>), gilt der Modus für diesen Lauf: Eine Ausnahme aus dem Kürzel beendete die App.
+    /// </summary>
+    private void SaveMode()
+    {
+        try
+        {
+            _saveSettings(Settings);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _log.Event("settings.save", ("status", "error"), ("errorClass", e.GetType().Name));
+        }
+    }
 
     /// <summary>
     /// Übernimmt geänderte Einstellungen (Einstellungsfenster) und speichert sie. Schaltet die Änderung den Verlauf

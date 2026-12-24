@@ -4,7 +4,7 @@ Basis: whisperloom-android feat/simple-portal server/simple-whisper/app.py
 Proxy (W2-SRV2): proxy.router, auch im Datei-Modus.
 """
 
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import api_v1, dateimodus, db, fehler, log, proxy
+from . import api_v1, dateimodus, db, fehler, log, proxy, richtlinie
 from .config import Einstellungen, lade_master
 from .krypto import Krypto
 from .ratelimit import Begrenzer
@@ -67,6 +67,8 @@ def create_app(einst: Einstellungen | None = None) -> FastAPI:
         app.state.datei = dateimodus.Beobachter(einst, app.state.krypto)
         app.state.datei.laden(streng=True)
     else:
+        with closing(db.verbinden(einst.db_pfad)) as con:
+            richtlinie.unbrauchbare_melden(con)
         from . import portal
         from .portal.basis import Weiter, weiter_antwort
 

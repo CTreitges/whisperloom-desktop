@@ -83,7 +83,7 @@ nennen Meldung, Verlauf und Log weder Nutzer noch Passwort. Verlaufseinträge au
 2. Meldet die Prüfung „Netzwerkfehler“ oder HTTP 407 (Proxy-Anmeldung verlangt):
    - Modus **Manuell** mit der Adresse aus der PAC-Datei versuchen;
    - prüfen, ob die IT den Anbieter-Host freigegeben hat (Liste unten);
-   - im Log (`%APPDATA%\WhisperLoom\logs`) steht nur die Fehlerklasse, nie Key oder Text.
+   - im Log (`%APPDATA%\WhisperLoom\logs`) stehen nur Fehlerklasse oder -code, nie Key oder Text.
 
 ## Linux
 

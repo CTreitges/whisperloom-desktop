@@ -58,6 +58,12 @@ public sealed class LocalStt : ILocalStt, IAsyncDisposable
 
     public SidecarRelease Release { get; }
 
+    /// <summary>
+    /// Ein Startversuch des Begleitprozesses ist gescheitert (je Variante einmal, auch wenn danach die CPU rechnet): für das
+    /// Log der App. Download- und Dateifehler zählen nicht dazu.
+    /// </summary>
+    internal Action<SidecarStartException>? StartFailed { get; set; }
+
     /// <summary>Client für den Begleitprozess auf 127.0.0.1 (<see cref="LoopbackClient"/>).</summary>
     internal HttpClient LoopbackHttp => _http;
 
@@ -113,6 +119,7 @@ public sealed class LocalStt : ILocalStt, IAsyncDisposable
                 catch (Exception e) when (IsStartFailure(e) && !ct.IsCancellationRequested)
                 {
                     _vulkan.Failed(e); // Startfehler: Sitzung auf CPU; Download/Netz: 10 min
+                    if (e is SidecarStartException start) StartFailed?.Invoke(start);
                 }
             }
             try
@@ -121,6 +128,7 @@ public sealed class LocalStt : ILocalStt, IAsyncDisposable
             }
             catch (Exception e) when (IsStartFailure(e) && !ct.IsCancellationRequested)
             {
+                if (e is SidecarStartException start) StartFailed?.Invoke(start);
                 throw new LocalNotAvailableException($"{MsgSidecarFailed}: {e.Message}");
             }
         }

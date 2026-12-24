@@ -178,6 +178,8 @@ Antwort `304 Not Modified` ohne Body, wenn sich nichts geändert hat. Sonst `200
 - Ein Pfad ohne Eintrag in `levels` ist für das Gerät **Frei**: Was ein früherer Abgleich dort fest gesetzt hatte, wird
   wieder freigegeben (der Wert bleibt). Tastenkürzel sind nie `fixed` (der Client behandelt sie als `default`).
   `management.*` darf der Server nur als `management.allowLeave` setzen.
+- Eine gespeicherte `desktop.proxyUrl`, die das Portal heute ablehnt, schickt der Server nicht mit: Mit einer, die die App nicht
+  annimmt, lehnte sie die ganze Konfiguration ab. Gibt es dann keine Adresse mehr, fehlt auch `desktop.proxyMode: "manual"`.
 - Die App übernimmt aus `settings` nur die Felder aus dem Katalog des Servers (`server/whisperloom_server/katalog.py`)
   und die eigenen Anbieter `providers.custom`. Alles andere verwirft sie, auch gerätebezogene Ziele
   (`stt.vocabularyFile`, `offline.customModels`, `local`), eigene Modi (`refine.customModes`, `refine.customActive`),
