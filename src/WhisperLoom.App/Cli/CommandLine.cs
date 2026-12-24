@@ -51,13 +51,13 @@ internal sealed class UsageException(string message) : Exception(message);
 
 /// <summary>Zerlegt die Befehlszeile. Verben: toggle, start, stop, cancel, pause, resume, stage next|&lt;name&gt;, status [--json], show, setup,
 /// settings, help (wie Tray → Einstellungen bzw. Hilfe; auch Messzugang für Performance-Messungen), key set|delete &lt;name&gt;, quit,
-/// reprocess &lt;modus&gt; [&lt;id&gt;], reinsert, recent-insert &lt;n&gt; (WLD-P5b), history-copy &lt;n&gt; (W2-OUT: wie „Kopieren“ im Verlauf), focus-probe (W2-OUT: Fokus-Klasse des Vordergrundfensters, nur lesen).</summary>
+/// reprocess [&lt;modus&gt; [&lt;id&gt;]], reinsert, recent-insert &lt;n&gt; (WLD-P5b), history-copy &lt;n&gt; (W2-OUT: wie „Kopieren“ im Verlauf), focus-probe (W2-OUT: Fokus-Klasse des Vordergrundfensters, nur lesen).</summary>
 internal static class CommandLine
 {
     public const string Usage =
         "Aufruf: WhisperLoom [toggle|start|stop|cancel|pause|resume|stage next|stage <name>|status [--json]|show|setup|settings|help|quit|key set <name>|key delete <name>]\n" +
         "        [provision <datei>|import <datei> [--dry-run]|export <datei>]\n" +
-        "        [reprocess <modus> [<id>]|reinsert|recent-insert <n>|history-copy <n>|focus-probe|retry]\n" +
+        "        [reprocess [<modus> [<id>]]|reinsert|recent-insert <n>|history-copy <n>|focus-probe|retry]\n" +
         "        [process-selection [--stage <modus>]]\n" +
         "        [join --server <url> --code <code> [--device-name <name>]|sync|whisperloom://join?server=<url>&code=<code>]\n" +
         "        [--data-dir <pfad>] [--test-audio <wav>] [--output-file <pfad>] [--secret-prefix <präfix>] [--hotkeys] [--test-text-model <gguf>]\n" +
@@ -182,8 +182,7 @@ internal static class CommandLine
         var expected = verb switch
         {
             "stage" or "recent-insert" or "history-copy" => 1,
-            "reprocess" when rest.Count == 2 => 2,
-            "reprocess" => 1,
+            "reprocess" when rest.Count <= 2 => rest.Count, // ohne Modus: der, der gerade gilt
             "key" => 2,
             "provision" or "import" or "export" => 1,
             "join" when joinArgs.Count == 0 => 2,

@@ -1109,6 +1109,8 @@
   "Modes_ActiveTitle": "Active custom mode",
   "Modes_ActiveDesc": "Applies to every dictation instead of the mode until another mode is picked.",
   "Modes_ActiveNone": "None",
+  "Modes_ActiveLocked": "Your IT team has set the mode, so custom modes do not apply right now.",
+  "Modes_ActiveLockedLater": "Once that ends, “{0}” applies again.",
   "Modes_Add": "Add mode",
   "Modes_Edit": "Edit",
   "Modes_EditList": "Edit …",

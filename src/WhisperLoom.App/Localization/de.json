@@ -1109,6 +1109,8 @@
   "Modes_ActiveTitle": "Aktiver eigener Modus",
   "Modes_ActiveDesc": "Gilt statt des Modus für jedes Diktat, bis ein anderer Modus gewählt wird.",
   "Modes_ActiveNone": "Keiner",
+  "Modes_ActiveLocked": "Deine IT hat den Modus festgelegt. Eigene Modi gelten deshalb gerade nicht.",
+  "Modes_ActiveLockedLater": "Fällt die Vorgabe weg, gilt wieder „{0}“.",
   "Modes_Add": "Modus hinzufügen",
   "Modes_Edit": "Bearbeiten",
   "Modes_EditList": "Bearbeiten …",
