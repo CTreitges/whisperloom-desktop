@@ -53,6 +53,9 @@ public sealed class FixCaseKeysNamesTest
     [InlineData("""{"Language":"de","policy":{"levels":{"language":"fixed"}}}""", "field-case-duplicate")]
     [InlineData("""{"output":{"pressEnter":true,"PressEnter":false},"policy":{"levels":{"Language":"fixed"}}}""", "field-case-duplicate")] // Köder geht vor
     [InlineData("""{"language":"de","policy":{"AllowLeave":true,"allowLeave":false}}""", "field-case-duplicate")]
+    [InlineData("""{"language":"de","policy":{"levels":{"language":"fixed"},"Levels":{"language":"free"}}}""", "field-case-duplicate")]
+    [InlineData("""{"language":"de","policy":{"levels":{"Language":"fixed"},"Levels":{}}}""", "field-case-duplicate")]
+    [InlineData("""{"language":"de","output.pressEnter":true,"policy":{"levels":{"Language":"fixed"}}}""", "field-dotted-name")] // auch dieser Köder
     public void A_policy_path_in_other_case_has_its_own_code(string json, string code) =>
         Assert.Equal(code, Assert.Throws<SyncFormatException>(() => SyncDocument.Parse(json)).Code);
 

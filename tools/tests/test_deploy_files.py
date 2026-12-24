@@ -33,7 +33,12 @@ class TemplateTest(unittest.TestCase):
         env = env_values()
         self.assertEqual("password_totp,password", env["WL_AUTH_MODES"])  # W2-SFIX: Zwei-Faktor optional
         self.assertTrue(env["WL_BASE_URL"].startswith("https://whisperloom-admin."))
-        self.assertEqual("127.0.0.1/32", env["WL_TRUSTED_PROXIES"])
+        # Caddy liefert nur die Client-IP. WL_TRUSTED_PROXIES gäbe jedem lokalen Prozess auch den Anmelde-Header von trusted_header.
+        self.assertEqual("127.0.0.1/32", env["WL_CLIENT_IP_PROXIES"])
+        self.assertNotIn("WL_TRUSTED_PROXIES", env)
+        readme = (DEPLOY / "README.md").read_text(encoding="utf-8")
+        self.assertIn("`WL_CLIENT_IP_PROXIES=127.0.0.1/32`", readme)
+        self.assertNotIn("`WL_TRUSTED_PROXIES=", readme)
         self.assertFalse(env["WL_MASTER_KEY_FILE"].startswith(env["WL_DATA_DIR"]), "Schlüssel nicht im Datenordner")
 
     def test_upstream_allow_is_exactly_the_fake_address(self):

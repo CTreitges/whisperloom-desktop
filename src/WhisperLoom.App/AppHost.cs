@@ -127,7 +127,7 @@ public sealed partial class AppHost
         return migrated;
     }
 
-    /// <summary>Eine kaputte policy.json gilt als keine Richtlinie (geloggt), statt den Start zu verhindern.</summary>
+    /// <summary>Nur beim Start: Eine kaputte policy.json gilt als keine Richtlinie (geloggt), statt ihn zu verhindern.</summary>
     private PolicySettings LoadPolicy()
     {
         try
@@ -141,13 +141,17 @@ public sealed partial class AppHost
         }
     }
 
-    /// <summary>Nach <c>provision</c>/<c>import</c> aus einem zweiten Prozess: Einstellungen und Richtlinie neu lesen.</summary>
+    /// <summary>
+    /// Nach <c>provision</c>/<c>import</c> aus einem zweiten Prozess: Einstellungen und Richtlinie neu lesen. Scheitert das, gelten
+    /// beide weiter wie vorher; eine unlesbare Richtlinie heißt hier nicht „keine“, sonst fielen die Sperren der IT weg.
+    /// </summary>
     private async Task<string> ReloadAsync()
     {
+        var (oldSettings, oldPolicy) = (Controller.Settings, Controller.Policy);
         try
         {
             var settings = Store.Load();
-            var policy = LoadPolicy();
+            var policy = Policies.Load();
             settings = EnforceFixed(settings, policy);
             policy = RetireDefaults(policy, settings);
             policy.Enforce(settings);
@@ -165,6 +169,12 @@ public sealed partial class AppHost
         }
         catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException or IOException or UnauthorizedAccessException)
         {
+            // Gelten noch die alten Einstellungen, scheiterte schon das Lesen oder Speichern; bis dahin wartet nichts, niemand anderes
+            // konnte etwas ändern. Scheitert erst das Leeren des Verlaufs, gilt der neue Stand oder einer, der danach gespeichert wurde.
+            if (ReferenceEquals(Controller.Settings, oldSettings))
+            {
+                Controller.Policy = oldPolicy;
+            }
             Log.Event("settings.reload", ("status", "failed"), ("errorClass", e.GetType().Name));
             return "error";
         }

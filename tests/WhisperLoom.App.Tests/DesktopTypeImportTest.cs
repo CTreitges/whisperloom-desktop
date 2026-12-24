@@ -105,6 +105,23 @@ public sealed class DesktopTypeImportTest : IDisposable
         Assert.Contains("speech.example.com", (await Run("import", file.Replace("\"x\"", "40"), dryRun: true)).Errors, StringComparison.Ordinal);
     }
 
+    /// <summary>Dasselbe für den gespeicherten Key: Er bleibt, also kündigt <c>provision</c> seine Löschung nicht an.</summary>
+    [Fact]
+    public async Task Eine_abgelehnte_Datei_kuendigt_keine_Loeschung_an()
+    {
+        var settings = WithProxy();
+        settings.Stt.ProviderId = "groq";
+        new SettingsStore(_dir).Save(settings);
+        const string file = """{"schemaVersion":1,"stt":{"providerId":"openai"},"desktop":{"stageFontSize":"x"}}""";
+        Assert.Equal(SecretNames.Stt, Assert.Single(Provisioning.Plan(settings, SyncDocument.Parse(file), [SecretNames.Stt]).DroppedKeys).Name);
+
+        var (code, _, errors) = await Run("provision", file);
+
+        Assert.Equal(1, code);
+        Assert.Contains(Loc.Instance.Format("Sync_DesktopType", "desktop.stageFontSize"), errors, StringComparison.Ordinal);
+        Assert.DoesNotContain("secrets.stt", errors, StringComparison.Ordinal);
+    }
+
     /// <summary>Auch unter Sperre: Vorher schaltete die Datei den gesperrten Proxy ab, obwohl sie ihn gar nicht nannte.</summary>
     [Fact]
     public async Task Ein_gesperrter_Proxy_bleibt()

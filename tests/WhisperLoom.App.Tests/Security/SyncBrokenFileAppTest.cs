@@ -16,6 +16,7 @@ public sealed class SyncBrokenFileAppTest : IDisposable
     private const string EmptyProvider = """{"providers":{"custom":[null]}}""";
     private const string EmptyMode = """{"refine":{"customModes":[null]}}""";
     private const string HalfValue = """{"neu":"\ud800"}""";
+    private const string HugeNumber = """{"desktop":{"stageFontSize":1e99999999999}}""";
     private const string HalfName = """{"neu":{"\ud800":1}}""";
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "wl-broken-" + Guid.NewGuid().ToString("N"));
@@ -29,10 +30,12 @@ public sealed class SyncBrokenFileAppTest : IDisposable
     [InlineData("import", EmptyMode, "Fix_SyncEmptyEntry")]
     [InlineData("import", HalfValue, "Fix_SyncBrokenText")]
     [InlineData("import", HalfName, "Fix_SyncBrokenText")]
+    [InlineData("import", HugeNumber, "Fix_SyncNumber")]
     [InlineData("provision", EmptyProvider, "Fix_SyncEmptyEntry")]
     [InlineData("provision", EmptyMode, "Fix_SyncEmptyEntry")]
     [InlineData("provision", HalfValue, "Fix_SyncBrokenText")]
     [InlineData("provision", HalfName, "Fix_SyncBrokenText")]
+    [InlineData("provision", HugeNumber, "Fix_SyncNumber")]
     public async Task Command_reports_the_broken_file_and_writes_nothing(string verb, string json, string key)
     {
         var store = new SettingsStore(_dir);
@@ -60,6 +63,7 @@ public sealed class SyncBrokenFileAppTest : IDisposable
         foreach (var (json, key) in new[]
         {
             (EmptyProvider, "Fix_SyncEmptyEntry"), (EmptyMode, "Fix_SyncEmptyEntry"), (HalfValue, "Fix_SyncBrokenText"), (HalfName, "Fix_SyncBrokenText"),
+            (HugeNumber, "Fix_SyncNumber"),
         })
         {
             await vm.Preview(json);
