@@ -164,7 +164,7 @@ public sealed partial class ManagementService
         // scheitert es, holt der nächste Abgleich die volle Konfiguration statt 304 (Todo 27).
         cache.Save(null, response.Body, plan.KeyTargets);
         await target.SaveAsync(plan.Settings!, plan.Policy).ConfigureAwait(false);
-        cache.Save(response.ETag, response.Body, plan.KeyTargets);
+        cache.Save(response.ETag, response.Body, plan.KeyTargets, incomplete: plan.StrippedFields.Count > 0);
         LastError = null;
         // F3: verworfene Felder nur als Zahl (die Namen stammen vom Server); unlock = der Server hat „Nach Anweisung“ freigeschaltet.
         log?.Event("management.config", ("status", "applied"), ("keyMode", plan.KeyMode), ("keys", plan.CompanyKeys.Count),
