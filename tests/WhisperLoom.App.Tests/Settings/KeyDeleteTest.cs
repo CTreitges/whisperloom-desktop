@@ -288,4 +288,67 @@ public sealed class KeyDeleteTest
 
         Assert.Equal((ServerA, KeyA), await Stt.TargetAsync(f.Controller.Settings, store));
     }
+
+    /// <summary>
+    /// Dasselbe in umgekehrter Reihenfolge: erst die Adresse zurück, dann „Löschen“. Weg ist nur Key B, Key A bleibt in der Ablage.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Deleting_the_new_key_after_going_back_to_the_stored_address_leaves_its_key()
+    {
+        using var f = new ControllerFixture(Stt.Saved("custom", ServerA));
+        var store = Store(KeyA);
+        var vm = await Open(f, store, autoSave: false);
+        vm.SttBaseUrl = ServerB;
+        await TypeKey(vm.SttKey, KeyB);
+        vm.SttBaseUrl = ServerA;
+        Assert.Equal(Loc.Instance["Key_State_Held"], vm.SttKey.StateText);
+
+        await vm.SttKey.DeleteCommand.ExecuteAsync(null);
+
+        Assert.Equal(KeyA, store.Values[SecretNames.Stt]);
+        Assert.Equal((Loc.Instance["Key_NewDropped"], Loc.Instance["Key_State_Set"]), (vm.SttKey.Status, vm.SttKey.StateText));
+        await vm.Save();
+        Assert.Equal((ServerA, KeyA), await Stt.TargetAsync(f.Controller.Settings, store));
+    }
+
+    /// <summary>„Rückgängig“ legte Key B sofort für Server A ab. Er wartet jetzt wieder wie vor dem „Löschen“.</summary>
+    [AvaloniaFact]
+    public async Task Undo_makes_the_new_key_wait_again_and_does_not_replace_the_stored_one()
+    {
+        using var f = new ControllerFixture(Stt.Saved("custom", ServerA));
+        var store = Store(KeyA);
+        var vm = await Open(f, store, autoSave: false);
+        vm.SttBaseUrl = ServerB;
+        await TypeKey(vm.SttKey, KeyB);
+        vm.SttBaseUrl = ServerA;
+        await vm.SttKey.DeleteCommand.ExecuteAsync(null);
+
+        await vm.SttKey.UndoCommand.ExecuteAsync(null);
+
+        Assert.Equal(KeyA, store.Values[SecretNames.Stt]);
+        Assert.Equal((Loc.Instance["Key_Restored"], Loc.Instance["Key_State_Held"]), (vm.SttKey.Status, vm.SttKey.StateText));
+        vm.SttBaseUrl = ServerB;
+        await vm.Save();
+        Assert.Equal((ServerB, KeyB), await Stt.TargetAsync(f.Controller.Settings, store));
+    }
+
+    /// <summary>Ein zweites „Löschen“ meint den gespeicherten Key, denn der steht jetzt im Feld.</summary>
+    [AvaloniaFact]
+    public async Task Deleting_again_removes_the_stored_key_and_undo_brings_that_one_back()
+    {
+        using var f = new ControllerFixture(Stt.Saved("custom", ServerA));
+        var store = Store(KeyA);
+        var vm = await Open(f, store, autoSave: false);
+        vm.SttBaseUrl = ServerB;
+        await TypeKey(vm.SttKey, KeyB);
+        vm.SttBaseUrl = ServerA;
+        await vm.SttKey.DeleteCommand.ExecuteAsync(null);
+
+        await vm.SttKey.DeleteCommand.ExecuteAsync(null);
+        Assert.Empty(store.Values);
+        Assert.Equal(Loc.Instance["Key_Deleted"], vm.SttKey.Status);
+
+        await vm.SttKey.UndoCommand.ExecuteAsync(null);
+        Assert.Equal((ServerA, KeyA), await Stt.TargetAsync(f.Controller.Settings, store));
+    }
 }

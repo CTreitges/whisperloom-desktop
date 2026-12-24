@@ -22,7 +22,7 @@ internal enum KeyDeletion
     /// <summary>Assistent: Der gespeicherte Key verlässt die Ablage erst mit dem Speichern.</summary>
     WithSave,
 
-    /// <summary>Einstellungsfenster: nur der wartende Key ist weg, der gespeicherte gilt bei der gespeicherten Adresse weiter.</summary>
+    /// <summary>Nur der wartende Key ist weg, der gespeicherte gilt bei der gespeicherten Adresse weiter.</summary>
     StoredKept,
 }
 
@@ -46,6 +46,7 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
     private readonly Dictionary<string, Held> _held = new(StringComparer.Ordinal);
     private (AccessTarget From, string Key)? _released;
     private AccessTarget? _deletedFrom;
+    private (string Choice, Held Held)? _droppedNew;
     private bool _switched;
 
     /// <summary>
@@ -81,8 +82,9 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
     public Task<bool> SetAsync(string value, AccessTarget target) => Queued(() => PutAsync(value, target));
 
     /// <summary>
-    /// Löscht den angezeigten Key: einen wartenden, sonst den der Ablage. Gilt dort ein anderes Ziel als gezeigt (abgelehnte
-    /// Adresse, Änderung von außen), wäre „gelöscht“ sonst nur vorgemerkt, und der Key bliebe in Gebrauch.
+    /// Löscht den angezeigten Key: einen wartenden, sonst den der Ablage. Liegt neben dem wartenden ein anderer in der Ablage
+    /// (Adresse geändert, Key eingegeben, Adresse zurückgestellt), bleibt der liegen. Gilt dort ein anderes Ziel als gezeigt
+    /// (abgelehnte Adresse, Änderung von außen), wäre „gelöscht“ sonst nur vorgemerkt, und der Key bliebe in Gebrauch.
     /// </summary>
     /// <returns>Key: der eigene für „Rückgängig“ (nie ein Firmen-Key), null = keiner.</returns>
     public Task<(string? Key, KeyDeletion Result)> DeleteAsync(AccessTarget target) => Queued(async () =>
@@ -90,9 +92,16 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
         var waiting = HeldFor(target)?.Key;
         var atOnce = savesAtOnce?.Invoke() == true;
         _deletedFrom = null;
+        _droppedNew = null;
         if (IsSaved(target) || (atOnce && waiting is null))
         {
-            var own = waiting ?? await Own.GetAsync(name, CancellationToken.None);
+            var kept = await Own.GetAsync(name, CancellationToken.None);
+            if (waiting is not null && kept is not null && kept != waiting && _held.Remove(target.Choice, out var dropped))
+            {
+                _droppedNew = (target.Choice, dropped);
+                return (waiting, KeyDeletion.StoredKept);
+            }
+            var own = waiting ?? kept;
             await store.DeleteAsync(name, CancellationToken.None);
             _held.Remove(target.Choice);
             _deletedFrom = saved?.Invoke();
@@ -123,6 +132,12 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
     /// <returns>false = inzwischen ist ein anderes Ziel gespeichert, der Key bleibt gelöscht.</returns>
     public Task<bool> UndoDeleteAsync(string value, AccessTarget target) => Queued(async () =>
     {
+        if (_droppedNew is { } dropped && dropped.Choice == target.Choice)
+        {
+            _droppedNew = null;
+            _held[target.Choice] = dropped.Held; // wartet wieder; in der Ablage liegt noch der andere
+            return true;
+        }
         if (_held.TryGetValue(target.Choice, out var held) && held is { Key: null, NewOnly: false })
         {
             return _held.Remove(target.Choice); // nur vorgemerkt: Der Key liegt noch in der Ablage
@@ -157,7 +172,8 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
 
     /// <summary>
     /// Vor dem Speichern: Wechselt die Auswahl, verlässt der Key der alten die Ablage. Ebenso ein Key, der von außen mit einem
-    /// anderen Ziel kam, wenn das Fenster jetzt seine eigene Adresse darüber schreibt.
+    /// anderen Ziel kam, wenn das Fenster jetzt seine eigene Adresse darüber schreibt, und einer mit vorgemerkter Löschung, wenn die
+    /// Adresse wechselt: Scheiterte die Ablage erst nach dem Speichern, ginge er sonst an die neue.
     /// </summary>
     /// <param name="fits">Der gespeicherte Key war schon für <paramref name="next"/> gedacht (Firmen-Verwaltung): Er bleibt.</param>
     /// <param name="pinned">Die IT hat den gespeicherten Key gesperrt: Er bleibt, und damit auch sein Ziel.</param>
@@ -171,7 +187,8 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
         }
         // Vor dem Speichern prüfen: Danach ist das gezeigte Ziel das gespeicherte, und der Key der IT ginge mit der Vormerkung.
         var dropped = _held.TryGetValue(next.Choice, out var held) && IsForeignDelete(held, old) && _held.Remove(next.Choice);
-        var leaves = old.Choice != next.Choice || (IsOutdated && !old.Matches(next));
+        var deleting = _held.TryGetValue(next.Choice, out held) && held is { Key: null, Home: { } home } && home.Matches(old);
+        var leaves = old.Choice != next.Choice || ((IsOutdated || deleting) && !old.Matches(next));
         _switched = leaves || dropped;
         if (leaves && !fits && await Own.GetAsync(name, CancellationToken.None) is { } key)
         {
