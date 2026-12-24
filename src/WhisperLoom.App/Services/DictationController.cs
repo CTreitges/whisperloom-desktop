@@ -265,6 +265,9 @@ public sealed partial class DictationController : ObservableObject
         return target;
     }
 
+    /// <summary>Der Verlauf ist aus, ließ sich aber noch nicht leeren.</summary>
+    internal bool HistoryClearPending { get; set; }
+
     /// <summary>
     /// Speichert einen Moduswechsel über Kürzel, Tray, Overlay oder Befehl. Lässt sich die Datei nicht ersetzen (auch: ohne Kopie einer
     /// kaputten, <see cref="SettingsStore.Save"/>), gilt der Modus für diesen Lauf: Eine Ausnahme aus dem Kürzel beendete die App.
@@ -283,7 +286,8 @@ public sealed partial class DictationController : ObservableObject
 
     /// <summary>
     /// Übernimmt geänderte Einstellungen (Einstellungsfenster) und speichert sie. Schaltet die Änderung den Verlauf
-    /// aus, wird er geleert (wie Android <c>History.setEnabled(false)</c>): danach liegt kein Diktattext mehr ab.
+    /// aus, wird er geleert (wie Android <c>History.setEnabled(false)</c>): danach liegt kein Diktattext mehr ab. Scheitert das, holt
+    /// es das nächste Übernehmen nach, z. B. der nächste Abgleich; scheitert es auch dort, steht das nur im Log.
     /// </summary>
     /// <exception cref="IOException">Verlauf ließ sich nicht leeren (die Einstellung ist trotzdem übernommen).</exception>
     public async Task ApplySettingsAsync(WhisperLoomSettings settings)
@@ -291,14 +295,34 @@ public sealed partial class DictationController : ObservableObject
         var historyTurnedOff = Settings.History.Enabled && !settings.History.Enabled;
         _saveSettings(settings);
         Settings = settings;
+        HistoryClearPending &= !settings.History.Enabled;
         if (historyTurnedOff)
         {
-            await _history.ClearAsync(CancellationToken.None);
-            _log.Event("history.cleared", ("reason", "disabled"));
-            // Auch Tray-Liste und „erneut einfügen“ zeigen danach keinen alten Text mehr.
+            // Auch „erneut einfügen“ zeigt danach keinen alten Text mehr. Nicht beim Nachholen: Dann stammt er von einem späteren Diktat.
             LastRaw = "";
             LastResult = "";
-            HistoryChanged?.Invoke();
+        }
+        if (historyTurnedOff || HistoryClearPending)
+        {
+            try
+            {
+                await _history.ClearAsync(CancellationToken.None);
+            }
+            catch (IOException e)
+            {
+                // Erst jetzt vormerken: Während des Leerens wartet sonst jedes weitere Übernehmen mit. Inzwischen wieder an: nichts nachholen.
+                HistoryClearPending = !Settings.History.Enabled;
+                if (historyTurnedOff)
+                {
+                    throw;
+                }
+                // Dieser Aufruf hat mit dem Verlauf nichts zu tun, und gespeichert ist er: kein Fehler für Abgleich, Beitritt oder reload.
+                _log.Event("history.cleared", ("status", "error"), ("errorClass", e.GetType().Name));
+                return;
+            }
+            HistoryClearPending = false;
+            _log.Event("history.cleared", ("reason", "disabled"));
+            HistoryChanged?.Invoke(); // auch die Tray-Liste zeigt danach keinen alten Text mehr
         }
     }
 

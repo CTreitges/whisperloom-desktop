@@ -324,6 +324,9 @@ public sealed class ResetKeepsKeyTest
         Assert.Equal("https://neu.example.test/v1", r.Controller.Settings.Stt.BaseUrl);
         Assert.Empty(r.Store.Values);
         Assert.Equal(Lines("Settings_ResetFailed", "Key_ResetLost"), r.Notice);
+        // Den alten Key neu einzugeben wäre hier falsch, er ginge an den neuen Server: Die Meldung schickt erst zur Adresse.
+        Assert.Contains("Prüfe Anbieter und Adresse", Loc.LoadTable("de")["Key_ResetLost"], StringComparison.Ordinal);
+        Assert.Contains("Check the provider and address", Loc.LoadTable("en")["Key_ResetLost"], StringComparison.Ordinal);
     }
 
     /// <summary>Unter Firmen-Verwaltung liest die Ablage evtl. den Key der Firma: Zurück kommt nur der eigene.</summary>

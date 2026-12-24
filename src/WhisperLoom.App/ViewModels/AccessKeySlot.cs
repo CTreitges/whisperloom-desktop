@@ -87,7 +87,13 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
     /// (abgelehnte Adresse, Änderung von außen), wäre „gelöscht“ sonst nur vorgemerkt, und der Key bliebe in Gebrauch.
     /// </summary>
     /// <returns>Key: der eigene für „Rückgängig“ (nie ein Firmen-Key), null = keiner.</returns>
-    public Task<(string? Key, KeyDeletion Result)> DeleteAsync(AccessTarget target) => Queued(async () =>
+    public Task<(string? Key, KeyDeletion Result)> DeleteAsync(AccessTarget target)
+    {
+        var home = saved?.Invoke(); // beim Klick: Kommt vor der Antwort der Ablage ein anderes Ziel samt Key, gilt die Löschung dem nicht
+        return Queued(() => DeleteAsync(target, home));
+    }
+
+    private async Task<(string? Key, KeyDeletion Result)> DeleteAsync(AccessTarget target, AccessTarget? home)
     {
         var waiting = HeldFor(target)?.Key;
         var atOnce = savesAtOnce?.Invoke() == true;
@@ -113,9 +119,9 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
             return (waiting, KeyDeletion.Done);
         }
         // Bis zum Speichern gilt noch die alte Adresse mit ihrem Key. War nur der neue Key gemeint, bleibt er dort auch danach.
-        _held[target.Choice] = new Held(null, saved!(), NewOnly: waiting is not null);
+        _held[target.Choice] = new Held(null, home, NewOnly: waiting is not null);
         return (waiting ?? stored, atOnce ? KeyDeletion.StoredKept : KeyDeletion.WithSave);
-    });
+    }
 
     /// <summary>Adresse geändert: Zeigt das Fenster wieder das Ziel des gespeicherten Keys, gilt er; gelöscht war nur der neue.</summary>
     /// <returns>true = die Anzeige „gesetzt“ stimmt nicht mehr.</returns>
@@ -168,6 +174,30 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
         {
             _held[target.Choice] = held;
         }
+    }
+
+    /// <summary>
+    /// In der alten Arbeitskopie endete ein Speichern oder Löschen erst nach dem Neuaufbau: Was dort jetzt gilt, gilt auch hier. Ein
+    /// Key, der hier wartet, ist älter.
+    /// </summary>
+    /// <returns>false = gilt hier nicht: anderes Ziel, jetzt gesperrt, oder die Löschung galt einem anderen Key.</returns>
+    public bool TakeLate(AccessKeySlot old)
+    {
+        var choice = old.ShownChoice;
+        _held.Remove(choice);
+        if (!old._held.TryGetValue(choice, out var late))
+        {
+            return true;
+        }
+        if (late.Key is not null)
+        {
+            TakeHeld(old);
+        }
+        else if (!IsLocked && !IsForeignDelete(late, saved!()))
+        {
+            _held[choice] = late; // auch bei anderer Adresse: Gemeint war der gespeicherte Key
+        }
+        return _held.ContainsKey(choice);
     }
 
     /// <summary>
@@ -278,6 +308,8 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
 
     /// <summary>Vorgemerkte Löschung, seit der von außen ein anderes Ziel samt Key kam: Gemeint war der vorige Key.</summary>
     private static bool IsForeignDelete(Held held, AccessTarget stored) => held is { Key: null, Home: { } home } && !home.Matches(stored);
+
+    private string ShownChoice => shown().Choice;
 
     private bool IsShown(AccessTarget target) => shown().Matches(target);
 

@@ -81,6 +81,7 @@ public sealed partial class SetupViewModel
     {
         settings.LiveReloaded += OnLiveReloaded;
         settings.SttKey.Saving = key => RememberKeyAsync(settings, key);
+        settings.SttKey.Acting = () => _lastKeyField = settings.SttKey;
         if (settings.Company is { } company)
         {
             company.Changed += OnManagementChanged;

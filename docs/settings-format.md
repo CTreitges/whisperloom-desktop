@@ -49,6 +49,9 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
   sind auch die neu eingegebenen Keys wieder gesperrt. Wer `settings.json` aus der Kopie repariert zurücklegt, löscht
   `key-lock.json` bei beendeter App: Dann gelten die alten Keys wieder, und zwar für die Ziele, die jetzt eingestellt sind, auch die
   aus einem Import seitdem. Diese Ziele vorher prüfen. Einen von IT festgelegten Key bringt nur ein neues `provision` zurück.
+- Eine Server-Adresse (`baseUrl`, auch bei eigenen Anbietern) zeigen die Vorschau und die Ausgabe von `import` ohne Zugangsdaten: Für Nutzer und Passwort steht `***`, für
+  Abfrage und Fragment `?***`. Host, Port und Pfad bleiben sichtbar; steht irgendwo hinter dem Host noch ein `@`, fehlt auch der Pfad. Von einem Text, der keine
+  http(s)-Adresse ist, bleibt nur `***`. Übernommen wird die ganze Adresse. Für den Proxy siehe [proxy.md](proxy.md).
 - **„Übernehmen“ schreibt nur, was die Vorschau gezeigt hat.** Ergibt der Import inzwischen etwas anderes (Modus aktiviert,
   Key gespeichert, Einstellung oder Richtlinie geändert), erscheint zuerst die neue Vorschau; geschrieben wird erst beim
   nächsten Klick, frühestens nach einer Sekunde. Eine gehaltene Eingabetaste zählt nur einmal. Lädt die App ihre
@@ -176,7 +179,7 @@ in `secrets` einer Datei (Fehler).
 |---|---|---|
 | `desktop` | Desktop: `uiLanguage` (`""`/`de`/`en`), `output`, `microphone` (gerätebezogen), `stageFontSize`, `stageDark` (Bühne „Dunkel für Beamer“, Standard `false` = folgt dem System), `proxyMode` (`system`/`off`/`manual`), `proxyUrl` (leer oder http(s)-URL mit Host; ein neuer ungültiger Wert lehnt die Datei ab, außer der Nutzer hat die Vorgabe durch eine eigene Adresse ersetzt: dann nur eine Warnung, `docs/proxy.md`; ein manueller Proxy bekommt nie die Windows-Anmeldung NTLM/Kerberos, nur der System-Proxy); Windows: `hotkeysEnabled`, `hotkeyHold`, `hotkeyToggle`, `hotkeyStage`, `hotkeyReinsert` (`Ctrl+Alt+Shift+V`), `hotkeyRewrite` (bis W2-SEL; wird beim Laden nach `selection.hotkeyCombo` migriert und entfernt), `insertMode` (`paste`/`type`/`clipboard`; `type` in Konsolen und Editoren mit Terminal tippt Zeilenumbrüche als Leerzeichen, sonst führte Umschalt+Enter die Zeile aus), `profiles` (App-Profile, siehe unten) | Android liest ihn nicht, speichert ihn beim Import und gibt ihn beim Export unverändert zurück |
 | `local` | Desktop (`LocalSettings`): `ollamaModel`, `ollamaUrl` (gerätebezogen), `ollamaMaxContext` (Obergrenze für `num_ctx` der lokalen Ollama-Verbesserung, 4096–262144, Standard 16384, gerätebezogen), `backend` (`auto`/`cpu`), `idleMinutes`; W2: `textEngine` (`ollama` Standard, `bundled`, `server`), `bundledModel` (ID, `""` = Empfehlung), `servers` (Liste `{name, kind: stt\|text, baseUrl, model}`, gerätebezogen), W2-LOCAL: `textServer` (Name des Text-Servers bei `textEngine = "server"`, `""` = erster; gerätebezogen) | Android liest ihn nicht |
-| `android` | Android-eigene Felder (Inhalt bestimmt die Android-App) | Desktop liest ihn nicht, zeigt ihn nicht in der Vorschau, prüft seine Werte nicht und gibt ihn unverändert weiter; nur halbe Zeichenpaare und riesige Hochzahlen (`1e99999999999`) lehnen auch hier die ganze Datei ab |
+| `android` | Android-eigene Felder (Inhalt bestimmt die Android-App) | Desktop liest ihn nicht, zeigt ihn nicht in der Vorschau, prüft seine Werte nicht und gibt ihn unverändert weiter; doppelte Feldnamen, Feldnamen in zweiter Schreibweise (`Language` und `language`), halbe Zeichenpaare und riesige Hochzahlen (`1e99999999999`) lehnen auch hier die ganze Datei ab |
 
 ### App-Profile (`desktop.profiles`, Windows)
 
@@ -262,7 +265,8 @@ Gespeichert wird die Richtlinie getrennt in `<Datenordner>/policy.json` (Felder 
 `historyEnabled`, `updatesEnabled`, `allowedProviders`; W2: `defaults` = Blatt-Pfad → Firmenwert); `status --json`
 zeigt sie unter `policy`. W2-ENR: Daneben `<Datenordner>/policy-fixed.json` (Blatt-Pfad → Wert der festen Pfade zum
 Zeitpunkt von Provisioning bzw. Abgleich); Start und Neuladen setzen diese Werte wieder ein, solange der Pfad Fest ist
-(lokal geänderte `settings.json`). `management-cache.json` hält ETag, Proxy-Adresse und die letzte Server-Konfiguration
+(lokal geänderte `settings.json`). Fehlt die Datei oder ist sie nicht lesbar, behält die laufende App beim Neuladen ihren bisherigen
+Stand; beim Start gilt dann `settings.json`, bis ein Abgleich oder `provision` die Datei neu schreibt. `management-cache.json` hält ETag, Proxy-Adresse und die letzte Server-Konfiguration
 ohne `secrets`. Pfade der Sperre vergleichen ohne Rücksicht auf Groß-/Kleinschreibung (W2-C0: vorher umging
 `desktop.ProxyMode` die Sperre `desktop.proxyMode`).
 

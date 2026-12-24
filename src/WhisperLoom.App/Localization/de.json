@@ -928,7 +928,7 @@
   "Key_LockedTarget": "Der Key ist von IT festgelegt und gilt nur für den bisherigen Anbieter und dessen Adresse. Beides lässt sich darum hier nicht ändern.",
   "Key_NotSaved": "Der Key wurde nicht gespeichert: Anbieter oder Adresse sind inzwischen anders festgelegt. Prüfe beides und gib den Key neu ein.",
   "Key_ResetKept": "Der bisherige Key ist weiter gespeichert.",
-  "Key_ResetLost": "Der bisherige Key ist nicht mehr gespeichert. Gib ihn neu ein.",
+  "Key_ResetLost": "Der bisherige Key ist nicht mehr gespeichert. Prüfe Anbieter und Adresse und gib den passenden Key ein.",
   "Settings_ResetFailed": "Nicht zurückgesetzt: Die Einstellungsdatei ließ sich nicht schreiben.",
   "Key_ResetRemoved": "Zurückgesetzt. Der bisherige Key passt nicht zur Firmenvorgabe und wurde gelöscht. Gib bei Bedarf einen neuen ein.",
   "Action_Copied": "Kopiert",
@@ -1273,6 +1273,8 @@
   "Fix_SyncEmptyEntry": "Die Datei enthält eine Liste mit einem leeren Eintrag (null), z. B. bei eigenen Modi oder Anbietern. Es wurde nichts übernommen. Entferne den Eintrag oder wähle eine mit „Exportieren“ erzeugte Datei.",
   "Fix_SyncBrokenText": "Die Datei enthält einen Text mit einem unvollständigen Zeichen (z. B. ein halbes Emoji). Es wurde nichts übernommen. Wähle eine mit „Exportieren“ erzeugte Datei.",
   "Fix_SyncNumber": "Die Datei enthält eine Zahl mit einer viel zu großen Hochzahl (z. B. 1e99999999999). Es wurde nichts übernommen. Korrigiere die Zahl oder wähle eine mit „Exportieren“ erzeugte Datei.",
+  "Fix_ReloadUnreachable": "WhisperLoom läuft, hat die Änderung aber nicht übernommen: App und Befehl laufen mit verschiedenen Rechten, z. B. eins davon als Administrator. Beende WhisperLoom, führe den Befehl noch einmal aus und starte es wieder.",
+  "Fix_ReloadUnreachableJoin": "WhisperLoom läuft, hat die Änderung aber nicht übernommen: App und Befehl laufen mit verschiedenen Rechten, z. B. eins davon als Administrator. Beende WhisperLoom und starte es wieder. Führe den Befehl nur noch einmal aus, wenn das Gerät danach nicht verbunden ist.",
   "Fix_KeyTargetNotSaved": "Der Key {0} ist gespeichert, aber das zugehörige Ziel ließ sich nicht festhalten. Unter Firmen-Verwaltung nutzt WhisperLoom ihn deshalb womöglich nicht. Prüfe, ob der Datenordner beschreibbar ist, und setze den Key erneut.",
   "Folge_SyncModeActiveEnded": "Dieser Import beendet den eigenen Modus „{0}“; es gilt kein eigener Modus."
 }

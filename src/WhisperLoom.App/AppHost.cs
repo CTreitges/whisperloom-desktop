@@ -38,7 +38,7 @@ public sealed partial class AppHost
         var settings = LoadSettings();
         Policies = new PolicyStore(options.DataDir);
         var policy = LoadPolicy();
-        settings = EnforceFixed(settings, policy);
+        settings = EnforceFixed(settings, policy).Settings; // ohne die festen Werte gilt hier die Datei: Es gibt keinen vorigen Stand
         policy = RetireDefaults(policy, settings);
         policy.Enforce(settings);
         History = new FileHistoryStore(Path.Combine(options.DataDir, "history"), () => Controller!.Settings.History);
@@ -55,7 +55,8 @@ public sealed partial class AppHost
 
     /// <summary>
     /// Verlauf aus (Einstellung oder Richtlinie, auch bei geschlossener App gesetzt): alte Diktate löschen, wie beim Ausschalten
-    /// im laufenden Betrieb (<see cref="DictationController.ApplySettingsAsync"/>). Ein Fehler verhindert den Start nicht.
+    /// im laufenden Betrieb (<see cref="DictationController.ApplySettingsAsync"/>). Ein Fehler verhindert den Start nicht; das nächste
+    /// Übernehmen von Einstellungen holt es nach.
     /// </summary>
     private void ClearHistoryIfDisabled(WhisperLoomSettings settings)
     {
@@ -70,6 +71,7 @@ public sealed partial class AppHost
         }
         catch (IOException e)
         {
+            Controller.HistoryClearPending = true;
             Log.Event("history.cleared", ("status", "error"), ("errorClass", e.GetType().Name));
         }
     }
@@ -83,7 +85,11 @@ public sealed partial class AppHost
     public JoinLink? PendingJoin { get; set; }
 
     /// <summary>Werte fester Pfade aus policy-fixed.json wieder einsetzen (lokal geänderte settings.json, auch offline).</summary>
-    private WhisperLoomSettings EnforceFixed(WhisperLoomSettings settings, PolicySettings policy)
+    /// <returns>
+    /// Lost = Es gibt feste Pfade, aber ihre Datei fehlt oder ist nicht lesbar. Ein einzelner unlesbarer Wert zählt nicht: Ohne
+    /// Firmen-Server scheiterte sonst jedes weitere Neuladen daran.
+    /// </returns>
+    private (WhisperLoomSettings Settings, bool Lost) EnforceFixed(WhisperLoomSettings settings, PolicySettings policy)
     {
         var (enforced, changed, retired) = Policies.EnforceFixed(settings, policy);
         foreach (var path in retired)
@@ -93,9 +99,9 @@ public sealed partial class AppHost
         }
         if (changed != 0)
         {
-            Log.Event("policy.fixed", ("restored", changed));
+            Log.Event("policy.fixed", ("restored", Math.Max(changed, -1)));
         }
-        if (changed == -1)
+        if (changed < 0)
         {
             // W2-FIX N-1: ohne Fest-Werte keine 304 auf dem lokalen Stand; der nächste Abgleich holt alles neu.
             if (Manager is { } management)
@@ -107,7 +113,7 @@ public sealed partial class AppHost
                 new ManagementCache(Options.DataDir).Load().ForgetETag();
             }
         }
-        return enforced;
+        return (enforced, changed == PolicyStore.FileUnreadable && policy.Locked.Count > 0);
     }
 
     /// <summary>
@@ -145,16 +151,30 @@ public sealed partial class AppHost
 
     /// <summary>
     /// Nach <c>provision</c>/<c>import</c> aus einem zweiten Prozess: Einstellungen und Richtlinie neu lesen. Scheitert das, gelten
-    /// beide weiter wie vorher; eine unlesbare Richtlinie heißt hier nicht „keine“, sonst fielen die Sperren der IT weg.
+    /// beide weiter wie vorher; eine unlesbare Richtlinie heißt hier nicht „keine“, sonst fielen die Sperren der IT weg. Ebenso ohne
+    /// die Werte der festen Pfade: Sonst gälte, was jemand von Hand in settings.json geschrieben hat.
     /// </summary>
     private async Task<string> ReloadAsync()
     {
+        // Vor dem Laden: Was der Nutzer während des Wartens speichert, steht dann schon in der Datei.
+        await Policies.WaitForFixedAsync();
         var (oldSettings, oldPolicy) = (Controller.Settings, Controller.Policy);
         try
         {
             var settings = Store.Load();
             var policy = Policies.Load();
-            settings = EnforceFixed(settings, policy);
+            (settings, var lost) = EnforceFixed(settings, policy);
+            if (lost)
+            {
+                Log.Event("settings.reload", ("status", "failed"), ("reason", "policy-fixed"));
+                // Der Abgleich schreibt die Datei neu. Entscheidend ist der Stand, der gilt: Nach „join“ aus einem zweiten Prozess
+                // steht die Verbindung erst in der Datei, und der alte Stand soll sie nicht überschreiben.
+                if (Manager is { } service && oldSettings.Management.State == "approved")
+                {
+                    _ = service.SyncAsync(CancellationToken.None);
+                }
+                return "error";
+            }
             policy = RetireDefaults(policy, settings);
             policy.Enforce(settings);
             Controller.Policy = policy;

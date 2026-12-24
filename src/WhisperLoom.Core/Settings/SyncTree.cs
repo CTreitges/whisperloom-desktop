@@ -1,10 +1,14 @@
 using System.Text.Json.Nodes;
+using WhisperLoom.Core.Api;
 
 namespace WhisperLoom.Core.Settings;
 
 /// <summary>JSON-Baum als Pfad → Blattwert (Objekte werden aufgelöst, Listen und Skalare sind Blätter).</summary>
 internal static class SyncTree
 {
+    /// <summary>Feld mit einer Server-Adresse, in den Abschnitten und in Listeneinträgen (eigene Anbieter).</summary>
+    public const string ServerUrlField = "baseUrl";
+
     public static Dictionary<string, JsonNode?> Leaves(JsonObject root)
     {
         var leaves = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
@@ -66,7 +70,7 @@ internal static class SyncTree
     /// <summary>
     /// Alter und neuer Blattwert für die Vorschau als JSON-Text. Lange Namen in Listen (eigene Modi, Profile, Anbieter) sind
     /// gekürzt. Alles andere bleibt ganz, ebenso Namen, die sich erst hinter der Kürzung unterscheiden: sonst versteckte die
-    /// Vorschau, was sie zeigen soll.
+    /// Vorschau, was sie zeigen soll. Server-Adressen in Listen stehen ohne Zugangsdaten da.
     /// </summary>
     public static (string? Old, string? New) Show(JsonNode? old, JsonNode? incoming)
     {
@@ -83,7 +87,30 @@ internal static class SyncTree
         {
             entry["name"] = shortened.GetValueOrDefault(name, name);
         }
+        HideCredentials(shown);
         return shown?.ToJsonString();
+    }
+
+    private static void HideCredentials(JsonNode? node)
+    {
+        if (node is JsonArray list)
+        {
+            foreach (var item in list)
+            {
+                HideCredentials(item);
+            }
+        }
+        foreach (var (name, value) in (node as JsonObject)?.ToList() ?? [])
+        {
+            if (value is not null && name.Equals(ServerUrlField, StringComparison.OrdinalIgnoreCase))
+            {
+                node![name] = value is JsonValue v && v.TryGetValue<string>(out var url) ? ServerUrlCheck.WithoutCredentials(url) : "***";
+            }
+            else
+            {
+                HideCredentials(value);
+            }
+        }
     }
 
     private static IEnumerable<(JsonObject Entry, string Name)> Names(JsonNode? node) =>
