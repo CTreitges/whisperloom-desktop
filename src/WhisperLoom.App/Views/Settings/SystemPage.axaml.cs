@@ -1,6 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using WhisperLoom.App.Design;
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.ViewModels;
 using WhisperLoom.App.ViewModels.Settings;
@@ -13,7 +17,75 @@ public partial class SystemPage : UserControl
     // Doku: docs.avaloniaui.net/docs/concepts/services/storage-provider (abgerufen 2026-10-31).
     private static readonly FilePickerFileType JsonFiles = new("JSON") { Patterns = ["*.json"], MimeTypes = ["application/json"] };
 
-    public SystemPage() => InitializeComponent();
+    /// <summary>Enter wurde auf „Änderungen übernehmen“ gedrückt und seitdem nicht losgelassen.</summary>
+    private bool _enterHeld;
+
+    private TopLevel? _window;
+
+    public SystemPage()
+    {
+        InitializeComponent();
+        ApplyImportButton.AddHandler(KeyDownEvent, OnApplyKeyDown, RoutingStrategies.Tunnel);
+        SyncChanged.PropertyChanged += (_, e) =>
+        {
+            // Von leer zu Hinweis; beim Aufbau der Seite (vorher null) rollt nichts.
+            if (e.Property == HintRow.TextProperty && e is { OldValue: "", NewValue: string { Length: > 0 } })
+            {
+                // Nach dem Layout; zuerst die Warnungen, dann der Hinweis darüber, damit beides im Bild ist, wenn es passt.
+                Dispatcher.UIThread.Post(() =>
+                {
+                    // Der Knopf war beim Rechnen kurz gesperrt und hat dabei den Fokus verloren; er wird gleich wieder gebraucht.
+                    if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null)
+                    {
+                        ApplyImportButton.Focus();
+                    }
+                    SyncStatus.BringIntoView();
+                    SyncChanged.BringIntoView();
+                }, DispatcherPriority.Background);
+            }
+        };
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        // Am Fenster: Während die neue Vorschau berechnet wird, ist der Knopf gesperrt und hat den Fokus nicht.
+        _window = TopLevel.GetTopLevel(this);
+        _window?.AddHandler(KeyUpEvent, OnWindowKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _window?.RemoveHandler(KeyUpEvent, OnWindowKeyUp);
+        _window = null;
+        _enterHeld = false;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>
+    /// Je Druck zählt Enter einmal: Avalonias Knopf löst bei jeder Tastenwiederholung aus (<c>Button.OnKeyDown</c>, 12.1.4), eine
+    /// gehaltene Taste übernähme sonst eine neue Vorschau, die niemand gelesen hat. Die Leertaste löst erst beim Loslassen aus.
+    /// </summary>
+    private void OnApplyKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+        if (_enterHeld)
+        {
+            e.Handled = true;
+        }
+        _enterHeld = true;
+    }
+
+    private void OnWindowKeyUp(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            _enterHeld = false;
+        }
+    }
 
     private SyncViewModel? Sync => (DataContext as SystemPageViewModel)?.Sync;
 

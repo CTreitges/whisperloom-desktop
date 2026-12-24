@@ -12,6 +12,17 @@
     Beta/Test; policy updatesEnabled=false sperrt alles), Einstellungen übertragen, Einführung mit „Einrichtung starten …“
     (aus dem Tray hierher, B43, Entscheidung 20).
   -->
+  <UserControl.Styles>
+    <!-- Leerer Hinweis: ohne Platz, aber im Baum. Ein Screenreader sagt nur die Änderung eines Textes an, den er schon kennt. -->
+    <Style Selector="ds|HintRow#SyncChanged">
+      <Setter Property="Margin" Value="16,0,16,8" />
+    </Style>
+    <Style Selector="ds|HintRow#SyncChanged.empty">
+      <Setter Property="MaxHeight" Value="0" />
+      <Setter Property="Margin" Value="16,0" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+  </UserControl.Styles>
   <ds:SettingsPage TitleKey="Page_system" IntroKey="PageIntro_system">
     <StackPanel Spacing="{DynamicResource Loom.Space.5}">
       <!-- WD-MENU (R-6): die Bühne (Schriftgröße, Dunkel für Beamer) gehört zur Oberfläche, vorher unter „Diktat“. -->
@@ -74,18 +85,21 @@
             </Button>
           </ds:SettingRow>
           <ds:SettingRow TitleKey="Sync_PreviewTitle" Stacked="True" IsVisible="{Binding Changes.Count}">
-            <StackPanel Spacing="{DynamicResource Loom.Space.2}">
-              <ListBox x:Name="SyncChanges" ItemsSource="{Binding Changes}" MaxHeight="220">
-                <ListBox.ItemTemplate>
-                  <DataTemplate x:DataType="avm:ChangeRow">
-                    <TextBlock Text="{Binding Text}" FontFamily="monospace" TextWrapping="Wrap" />
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
-              <Button x:Name="ApplyImportButton" Classes="accent" HorizontalAlignment="Left" Content="{Binding [Sync_Apply], Source={x:Static l:Loc.Instance}}" Command="{Binding ApplyCommand}" />
-            </StackPanel>
+            <ListBox x:Name="SyncChanges" ItemsSource="{Binding Changes}" MaxHeight="220">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="avm:ChangeRow">
+                  <TextBlock Text="{Binding Text}" FontFamily="monospace" TextWrapping="Wrap" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
           </ds:SettingRow>
-          <ds:HintRow x:Name="SyncStatus" Text="{Binding Status}" IsVisible="{Binding Status.Length}" Margin="16,0,16,12" />
+          <!-- WL-VORSCHAU: Hinweis und Warnungen stehen vor dem Knopf, nicht darunter: Wer klickt, ist an ihnen vorbeigekommen. -->
+          <ds:HintRow x:Name="SyncChanged" Kind="Warning" Text="{Binding ChangedHint}" Classes.empty="{Binding !PreviewChanged}"
+                      AutomationProperties.LiveSetting="Assertive" />
+          <ds:HintRow x:Name="SyncStatus" Text="{Binding Status}" IsVisible="{Binding Status.Length}" Margin="16,0,16,12"
+                      AutomationProperties.LiveSetting="Polite" />
+          <Button x:Name="ApplyImportButton" Classes="accent" HorizontalAlignment="Left" Margin="16,0,16,12" IsVisible="{Binding Changes.Count}"
+                  Content="{Binding [Sync_Apply], Source={x:Static l:Loc.Instance}}" Command="{Binding ApplyCommand}" />
         </StackPanel>
       </ds:SettingsGroup>
 

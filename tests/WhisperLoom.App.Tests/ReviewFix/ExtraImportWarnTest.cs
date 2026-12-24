@@ -37,7 +37,7 @@ public sealed class ExtraImportWarnTest
         Dispatcher.UIThread.RunJobs();
         var status = window.GetVisualDescendants().OfType<HintRow>().Single(h => h.Name == "SyncStatus");
         Assert.True(status.IsEffectivelyVisible);
-        return (window, vm, status.Text!.Split('\n'));
+        return (window, vm, [.. status.Text!.Split('\n').Select(l => l.TrimStart('•', ' '))]);
     }
 
     [AvaloniaFact]

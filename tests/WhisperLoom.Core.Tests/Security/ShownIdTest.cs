@@ -7,7 +7,7 @@ public sealed class ShownIdTest
 {
     [Theory]
     [InlineData("a\u2028b\u2029c", "a b c")] // Zeilen- und Absatztrenner
-    [InlineData("a\r\nb\tc\u0085d", "a  b c d")]
+    [InlineData("a\r\nb\tc\u0085d", "a b c d")] // Leerraum am Stück: ein Leerzeichen
     [InlineData("gnp\u202eexe.\u202c\u2066x\u2069", "gnpexe.x")] // Bidi
     [InlineData("\ufeffpass\u200bwort\u00ad\u2060", "passwort")] // ohne Breite
     [InlineData("x\u001b[8m\u0007\u009b\u007f", "x[8m")]

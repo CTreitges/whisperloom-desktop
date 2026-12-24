@@ -706,6 +706,7 @@
   "Sync_KeyDropWarning": "Warning: the file would send the key \"{0}\" to {1}. It is deleted when applying. Only enter it again if you trust {1}.",
   "Sync_KeyStored": "stored",
   "Sync_Preview": "{0} changes — review and apply.",
+  "Sync_PreviewChanged": "Something changed since the preview. Nothing has been applied yet. Check the new preview.",
   "Sync_PreviewTitle": "Changes from the file",
   "Extra_SyncSecretsIgnored": "Keys in the file (secrets) are ignored; keys are taken over only via \"WhisperLoom provision\".",
   "Extra_SyncPolicyIgnored": "Policy in the file (policy) is ignored; a policy is taken over only via \"WhisperLoom provision\".",
