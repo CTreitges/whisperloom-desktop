@@ -17,6 +17,7 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Func<DateTimeOffset> _now = now ?? (() => DateTimeOffset.UtcNow);
     private readonly OwnKeyTargets _own = new(Path.GetDirectoryName(cache.FilePath)!);
+    private volatile bool _forgetVersion;
 
     /// <summary>Nach jeder Änderung des Zustands (für Seite „Firma“ und Assistent).</summary>
     public event Action? Changed;
@@ -219,9 +220,36 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
 
     /// <summary>
     /// N-1: Fest-Werte fehlen bzw. sind unlesbar, die Richtlinie gilt aber. Den ETag vergessen, damit der nächste Abgleich die
-    /// volle Konfiguration holt und policy-fixed.json neu schreibt (statt 304 auf dem lokal geänderten Stand).
+    /// volle Konfiguration holt und policy-fixed.json neu schreibt (statt 304 auf dem lokal geänderten Stand). Den Cache ändert
+    /// nur, wer <see cref="_gate"/> hält: Läuft gerade ein Abgleich, setzte dessen letztes Speichern den ETag sonst wieder. Dann
+    /// bleibt der Wunsch bis zum nächsten Abgleich vorgemerkt. Wartet nie (Aufruf auf dem UI-Thread, den der Abgleich braucht).
     /// </summary>
-    public void ForgetConfigVersion() => cache.ForgetETag();
+    public void ForgetConfigVersion()
+    {
+        _forgetVersion = true;
+        if (!_gate.Wait(0))
+        {
+            return;
+        }
+        try
+        {
+            ForgetIfRequested();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Nur unter <see cref="_gate"/>.</summary>
+    private void ForgetIfRequested()
+    {
+        if (_forgetVersion)
+        {
+            _forgetVersion = false;
+            cache.ForgetETag();
+        }
+    }
 
     /// <summary>Welche der Namen liegen im rohen Nutzer-Store (nicht leer)?</summary>
     private async Task<IReadOnlyCollection<string>> StoredAsync(IEnumerable<string> names, CancellationToken ct)
