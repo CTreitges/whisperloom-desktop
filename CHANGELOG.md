@@ -109,9 +109,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   longer keeps the app from starting and no longer breaks the import preview. A stored SOCKS address without a port
   (`socks5://proxy`) counts as unusable, because every request failed with it: the system proxy applies, with a notice.
 - **Broken `desktop` section in settings.json**: a duplicate field or half a character pair kept the app from starting, and one
-  wrong type silently reset the whole section, including a locked proxy. Now only the unreadable fields use the default. The old
-  file stays as `settings.broken.json`, with a notice. `import`, `provision`, `export` and `join` report such a file and change
-  nothing.
+  wrong type silently reset the whole section, including a locked proxy. Now only the unreadable fields use the default, in other
+  sections too. The app keeps a copy of the old file (`settings.broken.json`) and shows a notice. `import`, `provision`, `export`
+  and `join` report a duplicate field in `desktop` or half a character pair and change nothing.
 - **Import and provisioning** reject a file with a wrong type in `desktop` (e.g. text for `stageFontSize`) and name the field.
   Before, such a file was applied and silently switched the app to the system proxy, even if the proxy was locked.
 - **Tour**: the picture of the first step shows the tray icon and its menu instead of the Windows taskbar, so it fits Linux too.
