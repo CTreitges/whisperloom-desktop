@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -15,6 +17,7 @@ using WhisperLoom.App.Services;
 using WhisperLoom.App.Setup;
 using WhisperLoom.App.Tests.Management;
 using WhisperLoom.App.Tests.Setup;
+using WhisperLoom.App.Tray;
 using WhisperLoom.App.ViewModels;
 using WhisperLoom.App.ViewModels.Settings;
 using WhisperLoom.App.Views;
@@ -43,7 +46,8 @@ internal static class HelpShotScenes
         return parts[0] switch
         {
             "settings" => await SettingsAsync(parts[1], parts.Length > 2 ? parts[2] : null, lang, theme, shot.Height > 0 ? shot.Height : 640, shot.ScrollTo),
-            "setup" => parts.Length > 1 && parts[1] == "done" ? await SetupDoneAsync(theme) : Setup(theme),
+            "setup" => Setup(theme),
+            "tray" => Tray(theme, lang),
             "overlay" => Overlay(theme, picker: parts.Length > 1 && parts[1] == "stages"),
             "stage" => await StageAsync(lang, theme, parts.Length > 1 && parts[1] == "error", app: parts.Length > 1 && parts[1] == "app"),
             "picker" => Picker(theme),
@@ -143,23 +147,71 @@ internal static class HelpShotScenes
         refine.CustomActive = "ticket";
     }
 
-    /// <summary>WD-TOUR T-1: Abschlussseite der Einrichtung, nur die Karte „Alles bereit“ mit dem Tray-Hinweis.</summary>
-    private static async Task<HelpScene> SetupDoneAsync(ThemeVariant theme)
+    /// <summary>
+    /// WD-TOUR T-1: das Symbol im Tray und sein Menü. Der Schritt läuft unter Windows und Linux, deshalb zeigt das Bild nichts, was
+    /// nur ein System hat (Taskleiste mit Pfeil und Uhr, Tastenkürzel). Die Einträge stammen aus dem echten Menü.
+    /// </summary>
+    private static HelpScene Tray(ThemeVariant theme, string lang)
     {
-        var s = new SetupFixture(recordHotkey: () => Task.FromResult<string?>("Ctrl+Win"));
-        s.Secrets.Values[SecretNames.Stt] = "test-key-not-real-62";
-        await s.Settings.LoadKeysAsync();
-        var window = new SetupWindow(s.Vm) { Width = 880, Height = 820, RequestedThemeVariant = theme };
-        window.Show();
-        while (s.Vm.Current != SetupStep.Done)
+        var app = Application.Current!;
+        IBrush Brush(string key) => (IBrush)app.FindResource(theme, key)!;
+        Border Neighbour() => new()
         {
-            s.Vm.Next();
+            Width = 18,
+            Height = 18,
+            BorderBrush = Brush("Loom.TextSecondary"),
+            BorderThickness = new Thickness(1.5),
+            CornerRadius = new CornerRadius(4),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var f = new ControllerFixture(new WhisperLoomSettings { Language = lang });
+        using var logo = AssetLoader.Open(new Uri("avares://WhisperLoom/Assets/whisperloom.png"));
+        var icon = new Border { Name = "TrayIcon", Padding = new Thickness(6), Child = new Image { Width = 26, Height = 26, Source = new Bitmap(logo) } };
+        var bar = new Border
+        {
+            Background = Brush("Loom.SurfaceHigh"),
+            BorderBrush = Brush("Loom.Outline"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(16, 3),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { Neighbour(), Neighbour(), icon, Neighbour() } },
+        };
+        var entries = new StackPanel();
+        foreach (var item in new TrayMenu(f.Controller, _ => { }, onSelection: () => Task.CompletedTask).Menu.Items)
+        {
+            entries.Children.Add(item is NativeMenuItemSeparator
+                ? new Border { Height = 1, Margin = new Thickness(0, 4), Background = Brush("Loom.Separator") }
+                : new TextBlock { Text = ((NativeMenuItem)item).Header, FontSize = 13, Margin = new Thickness(14, 3), Foreground = Brush("Loom.Text") });
         }
-        Dispatcher.UIThread.RunJobs();
-        return new HelpScene(window, window.FindControl<Border>("DonePanel")!, s);
+        var menu = new Border
+        {
+            Name = "TrayMenu",
+            Background = Brush("Loom.Surface"),
+            BorderBrush = Brush("Loom.Outline"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(0, 6),
+            Width = 300,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Child = entries,
+        };
+        // Oben Platz für die Ziffer über dem Symbol, links für die neben dem Menü.
+        var scene = new Border
+        {
+            Width = 420,
+            Padding = new Thickness(60, 36, 24, 20),
+            Background = Brush("Loom.Background"),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = new StackPanel { Spacing = 10, Children = { bar, menu } },
+        };
+        var window = new Window { Width = 420, Height = 520, Content = scene, RequestedThemeVariant = theme };
+        window.Show();
+        return new HelpScene(window, scene, f);
     }
 
-    /// <summary>WD-TOUR T-3 bis T-5: Overlay während der Aufnahme, auf Wunsch mit offenem Modus-Wähler (Plätze wie zur Laufzeit).</summary>
+    /// <summary>WD-TOUR T-3, T-4 und T-6: Overlay während der Aufnahme, auf Wunsch mit offenem Modus-Wähler (Plätze wie zur Laufzeit).</summary>
     private static HelpScene Overlay(ThemeVariant theme, bool picker)
     {
         var refine = new RefineSettings { Stage = "polish", PromptEnabled = true };

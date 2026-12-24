@@ -8,7 +8,7 @@ namespace WhisperLoom.App.Instance;
 
 /// <summary>
 /// Wo eine Instanz erreichbar ist — je Datenordner eine: Windows Named Pipe (nur aktueller Benutzer),
-/// Linux Unix-Socket in einem Ordner mit Rechten 700 ($XDG_RUNTIME_DIR bzw. /tmp/whisperloom-&lt;user&gt;).
+/// Linux Unix-Socket in einem Ordner mit Rechten 700 ($XDG_RUNTIME_DIR, wenn er privat ist, sonst /tmp/whisperloom-&lt;user&gt;).
 /// Der Lock <c>instance.lock</c> im Datenordner entscheidet, wer die erste Instanz ist; er fällt beim
 /// Prozessende (auch nach Absturz) von selbst.
 /// </summary>
@@ -95,8 +95,8 @@ internal sealed class InstanceEndpoint
     }
 
     /// <summary>
-    /// Ordner für den Socket, nur für den aktuellen Benutzer: $XDG_RUNTIME_DIR (systemd legt ihn mit 700 an),
-    /// sonst /tmp/whisperloom-&lt;user&gt; mit 700, gehört der jemand anderem: ~/.cache/whisperloom-run mit 700.
+    /// Ordner für den Socket, nur für den aktuellen Benutzer: $XDG_RUNTIME_DIR, wenn er schon privat ist (systemd legt ihn mit
+    /// 700 an), sonst /tmp/whisperloom-&lt;user&gt; mit 700, gehört der jemand anderem: ~/.cache/whisperloom-run mit 700.
     /// </summary>
     private static string RuntimeDir()
     {
@@ -117,13 +117,18 @@ internal sealed class InstanceEndpoint
     /// <exception cref="IOException">Auch der Ausweichordner ist nicht privat; die Meldung nennt Ordner und Ausweg.</exception>
     internal static string RuntimeDir(string? xdgRuntime, string candidate, string fallback, bool isRoot)
     {
-        if (!string.IsNullOrEmpty(xdgRuntime) && Directory.Exists(xdgRuntime))
-        {
-            return xdgRuntime;
-        }
         if (OperatingSystem.IsWindows())
         {
             return candidate;
+        }
+        if (!string.IsNullOrEmpty(xdgRuntime))
+        {
+            // Ohne Schrägstrich am Ende: Mit ihm folgte open trotz O_NOFOLLOW einem Symlink.
+            var runtime = Path.TrimEndingDirectorySeparator(Path.GetFullPath(xdgRuntime));
+            if (IsAlreadyPrivate(runtime))
+            {
+                return runtime;
+            }
         }
         if (!isRoot && IsPrivateDir(candidate))
         {
@@ -134,7 +139,7 @@ internal sealed class InstanceEndpoint
             return fallback;
         }
         throw new IOException($"Socket-Ordner {candidate} und {fallback} gehören nicht dem aktuellen Benutzer oder sind nicht "
-            + "auf 700 setzbar. XDG_RUNTIME_DIR auf einen eigenen Ordner setzen oder die Ordner entfernen.");
+            + "auf 700 setzbar. XDG_RUNTIME_DIR auf einen eigenen Ordner mit Rechten 700 setzen oder die Ordner entfernen.");
     }
 
     /// <summary>
@@ -176,6 +181,50 @@ internal sealed class InstanceEndpoint
         finally
         {
             _ = close(fd);
+        }
+    }
+
+    /// <summary>
+    /// $XDG_RUNTIME_DIR gehört der Sitzung, nicht der App: nur prüfen, nie anlegen und nie die Rechte ändern. Privat heißt eigener
+    /// Besitzer und genau 700, wie es die XDG-Vorgabe verlangt. Beides liest statx am geöffneten Deskriptor. Dass open gelingt,
+    /// beweist den Besitz nicht: Ein fremder Besitzer könnte die Rechte zwischen open und Prüfung auf 700 setzen. Vom Elternordner zählt
+    /// nur das Schreibrecht für andere; wer XDG_RUNTIME_DIR selbst setzt, wählt auch die Ordner darüber.
+    /// </summary>
+    // Doku: specifications.freedesktop.org/basedir-spec/latest („MUST be owned by the user … access mode MUST be 0700“) und
+    // man7.org/linux/man-pages/man2/statx.2.html (abgerufen 2026-12-24).
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static bool IsAlreadyPrivate(string dir)
+    {
+        const int EmptyPath = 0x1000; // AT_EMPTY_PATH: der Deskriptor selbst
+        const uint TypeModeUid = 0x1 | 0x2 | 0x8; // STATX_TYPE | STATX_MODE | STATX_UID
+        if (OpenDirNoFollowFlags() is not { } flags)
+        {
+            return false;
+        }
+        var fd = -1;
+        try
+        {
+            if (Path.GetDirectoryName(dir) is not { } parent || !ParentKeepsEntries(File.GetUnixFileMode(parent)))
+            {
+                return false;
+            }
+            fd = open(dir, flags);
+            // struct statx ist auf allen Architekturen gleich: stx_uid bei 20, stx_mode bei 28, zusammen 256 Byte.
+            var info = new byte[256];
+            return fd >= 0 && statx(fd, "", EmptyPath, TypeModeUid, info) == 0
+                && BitConverter.ToUInt32(info, 20) == geteuid()
+                && (UnixFileMode)(BitConverter.ToUInt16(info, 28) & 0x1FF) == OwnerOnly;
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException or EntryPointNotFoundException)
+        {
+            return false; // auch: glibc vor 2.28 ohne statx
+        }
+        finally
+        {
+            if (fd >= 0)
+            {
+                _ = close(fd);
+            }
         }
     }
 
@@ -222,6 +271,9 @@ internal sealed class InstanceEndpoint
 
     [DllImport("libc", SetLastError = false)]
     private static extern int fchmod(int fd, uint mode);
+
+    [DllImport("libc", SetLastError = false)]
+    private static extern int statx(int dirfd, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags, uint mask, [Out] byte[] info);
 
     [DllImport("libc", SetLastError = false)]
     private static extern int close(int fd);

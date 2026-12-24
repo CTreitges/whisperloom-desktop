@@ -36,7 +36,8 @@ public sealed class PolicyStore(string dataDir)
         var fixedValues = new JsonObject();
         foreach (var (path, value) in SettingsMerge.Leaves(SettingsMerge.ToJson(settings)))
         {
-            if (policy.IsLocked(path))
+            // Ein unlesbarer Wert in desktop wird nicht fest: Er käme sonst bei jedem Start zurück.
+            if (policy.IsLocked(path) && !DesktopSection.IsBroken(path, value))
             {
                 fixedValues[path] = value?.DeepClone();
             }
@@ -56,7 +57,8 @@ public sealed class PolicyStore(string dataDir)
     /// <paramref name="settings"/>. Ohne Datei bleibt alles, wie es ist.
     /// </summary>
     /// <returns>
-    /// Einstellungen (dieselbe Instanz, wenn nichts zu korrigieren war), Anzahl korrigierter Pfade (-1 = Datei unlesbar) und die
+    /// Einstellungen (dieselbe Instanz, wenn nichts zu korrigieren war), Anzahl korrigierter Pfade (-1 = Datei oder ein Wert darin
+    /// unlesbar; die übrigen Werte gelten) und die
     /// festen Pfade, deren abgeschaltetes Modell auf den Nachfolger ging (TD-A4; policy-fixed.json wird dann neu geschrieben).
     /// </returns>
     public (WhisperLoomSettings Settings, int Changed, IReadOnlyList<string> Retired) EnforceFixed(WhisperLoomSettings settings, PolicySettings policy)
@@ -87,15 +89,20 @@ public sealed class PolicyStore(string dataDir)
         var tree = SettingsMerge.ToJson(settings);
         var retired = RetireFixed(stored, tree, policy);
         var changed = 0;
+        var broken = false;
         foreach (var (path, value) in stored)
         {
-            if (policy.IsLocked(path) && !JsonNode.DeepEquals(ManagedPaths.Find(tree, path), value))
+            if (policy.IsLocked(path) && DesktopSection.IsBroken(path, value))
+            {
+                broken = true;
+            }
+            else if (policy.IsLocked(path) && !JsonNode.DeepEquals(ManagedPaths.Find(tree, path), value))
             {
                 ManagedPaths.Set(tree, path, value);
                 changed++;
             }
         }
-        return changed == 0 ? (settings, 0, retired) : (SettingsMerge.FromJson(tree), changed, retired);
+        return (changed == 0 ? settings : SettingsMerge.FromJson(tree), broken ? -1 : changed, retired);
     }
 
     /// <summary>
