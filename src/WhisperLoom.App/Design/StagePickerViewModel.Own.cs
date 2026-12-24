@@ -6,7 +6,8 @@ namespace WhisperLoom.App.Design;
 
 /// <summary>
 /// Liste hinter „Eigene“ (WD-MODES-UI, Vertrag „Bedienung“): Rechtsklick bzw. Kontextmenü-Taste auf „Eigene“ öffnet alle eigenen
-/// Modi mit „Bearbeiten …“. Lange Listen rollen und filtern beim Tippen (R-17); keine Obergrenze.
+/// Modi mit „Bearbeiten …“. Lange Listen rollen und filtern beim Tippen (R-17); keine Obergrenze. ↑/↓ bewegen die Markierung in
+/// der Liste, Enter wählt die markierte Zeile.
 /// </summary>
 public sealed partial class StagePickerViewModel
 {
@@ -26,6 +27,37 @@ public sealed partial class StagePickerViewModel
 
     [ObservableProperty]
     private string _ownFilter = "";
+
+    private int _ownHighlighted = -1;
+
+    /// <summary>Markierte Zeile in <see cref="OwnModes"/>; -1 = keine (nichts passt zum Filter).</summary>
+    public int OwnHighlighted
+    {
+        get => _ownHighlighted;
+        private set => SetProperty(ref _ownHighlighted, value);
+    }
+
+    /// <summary>Der eigene Modus, den Enter bei offener Liste wählt.</summary>
+    public StageOption? HighlightedOwn => OwnHighlighted >= 0 && OwnHighlighted < OwnModes.Count ? OwnModes[OwnHighlighted] : null;
+
+    /// <summary>Markierung in der Liste verschieben, am Ende rundum.</summary>
+    public void MoveOwn(int delta)
+    {
+        if (OwnModes.Count > 0)
+        {
+            HighlightOwn(((OwnHighlighted + delta) % OwnModes.Count + OwnModes.Count) % OwnModes.Count);
+        }
+    }
+
+    private void HighlightOwn(int index)
+    {
+        OwnHighlighted = index;
+        var highlighted = HighlightedOwn;
+        foreach (var option in _customs)
+        {
+            option.IsHighlighted = option == highlighted;
+        }
+    }
 
     /// <summary>Hinweis unter der Liste (gesperrter Modus); null = keiner.</summary>
     [ObservableProperty]
@@ -75,15 +107,18 @@ public sealed partial class StagePickerViewModel
     private void Filter()
     {
         var filter = OwnFilter.Trim();
+        var highlighted = HighlightedOwn?.Key;
         OwnModes.Clear();
         foreach (var option in _customs.Where(o => filter.Length == 0 || o.Label.Contains(filter, StringComparison.CurrentCultureIgnoreCase)))
         {
             OwnModes.Add(option);
         }
         MarkCustom(_activeCustom);
+        // Die Markierung bleibt auf ihrem Modus, solange er zu sehen ist, sonst gilt der erste Treffer.
+        HighlightOwn(OwnModes.Count == 0 ? -1 : Math.Max(0, OwnModes.ToList().FindIndex(o => o.Key == highlighted)));
     }
 
-    /// <summary>Rechtsklick auf „Eigene“: Liste öffnen (nur mit eigenen Modi).</summary>
+    /// <summary>Rechtsklick auf „Eigene“: Liste öffnen (nur mit eigenen Modi), markiert ist der aktive, sonst der erste.</summary>
     [RelayCommand]
     public void OpenOwnList()
     {
@@ -92,6 +127,7 @@ public sealed partial class StagePickerViewModel
             return;
         }
         OwnFilter = "";
+        HighlightOwn(Math.Max(0, OwnModes.ToList().FindIndex(o => o.IsCurrent)));
         IsOwnListOpen = true;
     }
 

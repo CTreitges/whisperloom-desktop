@@ -256,18 +256,19 @@ public sealed class HotkeyStateMachine
     }
 
     /// <summary>
-    /// Wähler-Taste: Strg darf noch gehalten sein (Strg+Rechtsklick), Umschalt nur bei Tab (Umschalt+Tab); Umschalt+Ziffer ist ein
-    /// Zeichen für die App, Alt/Win gehören zu anderen Kürzeln.
+    /// Wähler-Taste: Strg darf noch gehalten sein (Strg+Rechtsklick), Umschalt nur bei Tab (Umschalt+Tab) und F10 (Umschalt+F10 =
+    /// Kontextmenü, F10 allein gehört der App); Umschalt+Ziffer ist ein Zeichen für die App, Alt/Win gehören zu anderen Kürzeln.
     /// </summary>
     private static bool IsPickerKey(int vk, HotkeyModifiers mods)
     {
         var rest = mods & ~HotkeyModifiers.Ctrl;
-        return PickerKeys.Contains(vk) && (rest == HotkeyModifiers.None || (vk == 0x09 && rest == HotkeyModifiers.Shift));
+        return vk == 0x79 ? rest == HotkeyModifiers.Shift
+            : PickerKeys.Contains(vk) && (rest == HotkeyModifiers.None || (vk == 0x09 && rest == HotkeyModifiers.Shift));
     }
 
-    /// <summary>Tasten des Stufen-Wählers: Tab, Enter, Esc, ↑, ↓, 1–9 und Ziffernblock 1–9.</summary>
+    /// <summary>Tasten des Stufen-Wählers: Tab, Enter, Esc, ↑, ↓, Kontextmenü-Taste, 1–9 und Ziffernblock 1–9.</summary>
     private static readonly HashSet<int> PickerKeys =
-        [0x09, Hotkey.VkReturn, Hotkey.VkEscape, 0x26, 0x28, .. Enumerable.Range('1', 9), .. Enumerable.Range(0x61, 9)];
+        [0x09, Hotkey.VkReturn, Hotkey.VkEscape, 0x26, 0x28, 0x5D, .. Enumerable.Range('1', 9), .. Enumerable.Range(0x61, 9)];
 
     private HookDecision OnUp(int vk)
     {

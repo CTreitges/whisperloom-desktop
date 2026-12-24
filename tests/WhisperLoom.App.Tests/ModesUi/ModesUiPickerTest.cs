@@ -109,6 +109,49 @@ public sealed class ModesUiPickerTest
     }
 
     [AvaloniaFact]
+    public void Arrows_move_inside_the_open_list_and_enter_picks_the_visible_row()
+    {
+        var (f, window, _) = Show(ModesUiKit.Settings(customs: 12));
+        using var _f = f;
+        var picker = ModesUiKit.Named<Design.StagePicker>(window, "StagePickerView");
+        var vm = (Design.StagePickerViewModel)picker.DataContext!;
+        ModesUiKit.Click(window, ModesUiKit.Option(window, "custom"), MouseButton.Right);
+        Assert.Equal("custom:m1", Assert.Single(vm.OwnModes, o => o.IsHighlighted).Key);
+
+        window.KeyPress(Key.Up, RawInputModifiers.None, PhysicalKey.ArrowUp, null); // rundum: letzte Zeile, unter dem sichtbaren Teil
+        ModesUiKit.Settle(window);
+
+        Assert.Equal("custom:m12", Assert.Single(vm.OwnModes, o => o.IsHighlighted).Key);
+        Assert.True(ModesUiKit.Named<ScrollViewer>(window, "OwnScroll").Offset.Y > 0); // die markierte Zeile ist im Bild
+
+        window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+        window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        ModesUiKit.Settle(window);
+        Assert.Equal("m2", f.Store.Load().Refine.CustomActive);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Enter_after_typing_picks_the_first_match_and_nothing_without_a_match()
+    {
+        var (f, window, _) = Show(ModesUiKit.Settings(customs: 12));
+        using var _f = f;
+        ModesUiKit.Click(window, ModesUiKit.Option(window, "custom"), MouseButton.Right);
+        var box = ModesUiKit.Named<TextBox>(window, "OwnFilterBox");
+
+        ModesUiKit.Type(window, box, "gibt es nicht");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Assert.Equal("", f.Store.Load().Refine.CustomActive);
+
+        ModesUiKit.Type(window, box, "11");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        ModesUiKit.Settle(window);
+        Assert.Equal("m11", f.Store.Load().Refine.CustomActive);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Without_custom_modes_the_custom_slot_is_hidden()
     {
         var (f, window, _) = Show(ModesUiKit.Settings(customs: 0));

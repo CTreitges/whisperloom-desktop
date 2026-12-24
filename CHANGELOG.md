@@ -49,6 +49,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   app reloads its settings from outside, the preview expires and the file has to be chosen again. Names from
   the file can no longer add lines to the preview and are shortened there; they are stored unchanged. Differences in spaces
   only are visible in the list of changes.
+- **First setup keeps an active own mode**: the preselected “Polish” no longer ends an own mode that is already active.
+- **Own modes in the selection picker by keyboard** (Windows): the menu key or Shift+F10 on “Own” opens the list, ↑/↓ move
+  inside it, Enter picks the highlighted row of the list (before, it picked the row above it), Esc closes the list only.
 - **Broken import files**: an empty list entry (`null`) in own modes, providers or other lists and half a character pair
   (`"\ud800"`), also in a field name, no longer crash the preview, `import` or `provision`; a message says what is wrong
   and nothing is imported. An answer of the company server with an empty entry in a known list is rejected as a whole.

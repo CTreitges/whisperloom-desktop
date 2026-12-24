@@ -8,8 +8,8 @@ namespace WhisperLoom.App.Setup;
 /// <summary>
 /// R-19 (WD-FIXES): Bei der ersten Einrichtung wählt der Schritt „Modus“ „Glätten“ vor, wenn der gewählte Anbieter ein
 /// Textmodell hat; sonst bleibt „Aus“ mit einem Satz Grund. Eine schon gespeicherte Einrichtung (Marker
-/// <see cref="SetupState.Done"/>) oder ein gespeicherter anderer Modus bleiben unberührt. Ändert der Nutzer den Modus
-/// selbst, bleibt seine Wahl auch nach einem Zurück zum Anbieter.
+/// <see cref="SetupState.Done"/>), ein gespeicherter anderer Modus oder ein aktiver eigener Modus bleiben unberührt. Ändert
+/// der Nutzer den Modus selbst, bleibt seine Wahl auch nach einem Zurück zum Anbieter.
 /// </summary>
 public sealed partial class SetupViewModel
 {
@@ -36,6 +36,14 @@ public sealed partial class SetupViewModel
         if (Settings.Stage.Value != (_stageDefaultSet ?? RefineMode.Off.Key()))
         {
             _stageDefaultOpen = false; // der Nutzer hat selbst gewählt
+            StageDefaultNote = "";
+            return;
+        }
+        // Eine Stufe zu setzen beendet einen eigenen Modus; das darf nur der Nutzer, nicht die Vorwahl. Auch wenn der Modus erst
+        // während der Einrichtung aktiv wurde (Tray, Hotkey, CLI).
+        Settings.AdoptLiveCustomActive();
+        if (Settings.ModesRefine.CustomActive.Length > 0)
+        {
             StageDefaultNote = "";
             return;
         }

@@ -117,6 +117,41 @@ public sealed class ReviewFixSetupStageTest
         Assert.Equal("off", (await FinishAsync(window, again)).Refine.Stage);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)] // schon vorher aktiv (Import, Firmenvorgabe)
+    [InlineData(true)] // erst während der Einrichtung gewählt (Tray, Hotkey)
+    public async Task Active_own_mode_survives_the_preselection(bool activatedLater)
+    {
+        var settings = ModesUiKit.Settings(customs: 2);
+        settings.Refine.CustomActive = activatedLater ? "" : "m2";
+        using var s = new SetupFixture(settings: settings);
+        var window = Open(s);
+        if (activatedLater)
+        {
+            s.F.Controller.SelectMode("custom:m2");
+        }
+
+        ClickNextUntil(window, s, () => s.Vm.ShowStage);
+        var saved = (await FinishAsync(window, s)).Refine;
+
+        Assert.Equal(("off", "m2"), (saved.Stage, saved.CustomActive));
+    }
+
+    [AvaloniaFact]
+    public async Task Own_choice_of_a_stage_still_ends_the_own_mode()
+    {
+        var settings = ModesUiKit.Settings(customs: 2);
+        settings.Refine.CustomActive = "m2";
+        using var s = new SetupFixture(settings: settings);
+        var window = Open(s);
+        ClickNextUntil(window, s, () => s.Vm.ShowStage);
+
+        s.Vm.Settings.Stage = s.Vm.Settings.Stages.First(c => c.Value == "beautify");
+        var saved = (await FinishAsync(window, s)).Refine;
+
+        Assert.Equal(("beautify", ""), (saved.Stage, saved.CustomActive));
+    }
+
     [AvaloniaFact]
     public void R19_saved_other_mode_stays_on_first_setup()
     {
