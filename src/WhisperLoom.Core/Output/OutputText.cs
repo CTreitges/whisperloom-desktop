@@ -12,10 +12,21 @@ public static class OutputText
 {
     /// <summary>
     /// Entfernt C0- und C1-Steuerzeichen samt NUL und DEL (Zeilenumbruch und Tab bleiben) und die Bidi-Steuerzeichen.
-    /// U+0085, U+2028 und U+2029 werden zum Zeilenumbruch, damit die Regeln für Zeilenumbrüche (Konsole: eine Zeile) auch für
-    /// sie gelten. Alles andere bleibt, auch Zeichen ohne Breite, die Emoji und manche Schriften brauchen.
+    /// U+000B, U+000C, U+0085, U+2028 und U+2029 werden zum Zeilenumbruch: Sie trennen Text (U+000B steht für den weichen
+    /// Umbruch in PowerPoint), ersatzlos gestrichen klebten die Wörter zusammen. Und die Regeln für Zeilenumbrüche (Konsole:
+    /// eine Zeile) gelten so auch für sie. Alles andere bleibt, auch Zeichen ohne Breite, die Emoji und manche Schriften brauchen.
+    /// Nur vor den Textregeln (Pipeline); an einer Ausgabe-Stelle <see cref="CleanForOutput"/>.
     /// </summary>
-    public static string Clean(string text)
+    public static string Clean(string text) => Clean(text, '\n');
+
+    /// <summary>
+    /// Wie <see cref="Clean(string)"/>, für die letzte Stelle vor Tasten und Zwischenablage: Zeilentrenner werden zum
+    /// Leerzeichen. Hier kommt keine Textregel mehr; ein neuer Zeilenumbruch aus einem alten Verlaufseintrag oder vom Rand einer
+    /// Markierung würde beim Einfügen in eine Konsole die erste Zeile ausführen. Echte Zeilenumbrüche bleiben.
+    /// </summary>
+    public static string CleanForOutput(string text) => Clean(text, ' ');
+
+    private static string Clean(string text, char separator)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (!text.Any(c => IsLineSeparator(c) || IsRemoved(c)))
@@ -27,7 +38,7 @@ public static class OutputText
         {
             if (IsLineSeparator(c))
             {
-                clean.Append('\n');
+                clean.Append(separator);
             }
             else if (!IsRemoved(c))
             {
@@ -37,8 +48,8 @@ public static class OutputText
         return clean.ToString();
     }
 
-    /// <summary>NEXT LINE, LINE SEPARATOR, PARAGRAPH SEPARATOR.</summary>
-    private static bool IsLineSeparator(char c) => c is '\u0085' or '\u2028' or '\u2029';
+    /// <summary>LINE TABULATION, FORM FEED, NEXT LINE, LINE SEPARATOR, PARAGRAPH SEPARATOR.</summary>
+    private static bool IsLineSeparator(char c) => c is '\u000b' or '\u000c' or '\u0085' or '\u2028' or '\u2029';
 
     /// <summary>Kategorie Cc (U+0000–U+001F, U+007F–U+009F) außer Zeilenumbruch und Tab, dazu <see cref="IsBidiControl"/>.</summary>
     private static bool IsRemoved(char c) => (char.IsControl(c) && c is not ('\n' or '\r' or '\t')) || IsBidiControl(c);

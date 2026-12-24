@@ -134,7 +134,7 @@ public sealed class TextInserter(
         LastFocus = null;
         // Letzte Stelle vor Tasten und Zwischenablage: auch Text, der nicht frisch aus der Pipeline kommt (alter
         // Verlaufseintrag), geht ohne Steuerzeichen hinaus (Sicherheits-Audit F7).
-        text = OutputText.Clean(text);
+        text = OutputText.CleanForOutput(text);
         if (text.Length == 0)
         {
             return InsertOutcome.Empty;

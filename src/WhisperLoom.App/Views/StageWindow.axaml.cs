@@ -99,7 +99,7 @@ public partial class StageWindow : Window
     private async void Copy(string? text)
     {
         // Wie jede Ausgabe ohne Steuerzeichen (Sicherheits-Audit F7): der Rohtext kann aus einem alten Verlaufseintrag stammen.
-        var clean = OutputText.Clean(text ?? "");
+        var clean = OutputText.CleanForOutput(text ?? "");
         // Doku: Avalonia 12 Avalonia.Base.xml, ClipboardExtensions.SetTextAsync (abgerufen 2026-10-30).
         if (clean.Length > 0 && Clipboard is { } clipboard)
         {

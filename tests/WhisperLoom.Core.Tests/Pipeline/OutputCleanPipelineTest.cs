@@ -42,6 +42,22 @@ public sealed class OutputCleanPipelineTest : IAsyncDisposable
         Assert.Equal("Eins zwei drei", d.Text);
     }
 
+    /// <summary>
+    /// Review-Fund: Weicher Umbruch (U+000B, etwa aus PowerPoint) und Seitenvorschub in einer Markierung trennen Wörter. Der
+    /// Text einer Markierung geht über denselben Weg (<see cref="DictationPipeline.RefineAsync"/>) und ersetzt sie danach.
+    /// </summary>
+    [Fact]
+    public async Task Weicher_Umbruch_und_Seitenvorschub_kleben_keine_Woerter_zusammen()
+    {
+        _h.UseLocalServer();
+        _h.RealText = true;
+
+        var refined = await _h.Pipeline.RefineAsync(
+            "eins\u000bzwei\u000cdrei", "de", SettingsAccess.RefinementFor(_h.Settings, RefineWay.Dictation), TestContext.Current.CancellationToken);
+
+        Assert.Equal("Eins zwei drei", refined.Text);
+    }
+
     [Fact]
     public async Task Zeilentrenner_der_KI_Antwort_folgen_der_Regel_ohne_Absaetze()
     {
