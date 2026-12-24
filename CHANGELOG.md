@@ -49,9 +49,16 @@ versions follow [Semantic Versioning](https://semver.org/).
   new key went to the old server, and a key entered during setup was sent to another provider if the server was dropped
   or setup was skipped. Switching back brings both back while the window is open. An own address you enter for a fixed
   provider (company proxy) still works; the pages now show where an access goes, also when it uses the address of another
-  access. Deleting a key beside an unsaved address removes the saved one at once in the settings window (a newly entered key
-  that still waits goes first); setup says that it only goes when you finish. Saved settings are not rewritten. Text improvement on a second own server (other host or port) without a key
-  no longer gets the key of the recognition server: enter it there if both servers share one.
+  access. Deleting a key beside an unsaved address removes the saved one at once in the settings window (a newly entered
+  key that still waits goes first); setup says that it only goes when you finish. Saved settings are not rewritten. Text
+  improvement on a second own server (other host or port) without a key no longer gets the key of the recognition
+  server: enter it there if both servers share one.
+- **Import preview**: “Apply changes” writes only what the preview has shown; if the result differs by then (mode activated,
+  key stored, setting or policy changed), the new preview appears first, and holding Enter does not apply it. Names from
+  the file can no longer add lines to the preview and are shortened there; they are stored unchanged. Differences in spaces
+  only are visible in the list of changes.
+- **Company server over `http://`**: `WhisperLoom join` and `WhisperLoom provision` now print the same warning as the setup
+  wizard; both still go through. The example logon script no longer stops at `warn` lines in Windows PowerShell 5.1.
 - **Settings window** (W3-PERF): Tab right after ↑/↓ in the sidebar no longer leaves nothing focused (focus returns to
   the sidebar); pre-built pages are no longer exposed to screen readers (UIA/AT-SPI) and never inherit the window's
   data for a moment; the Providers page reads its keys once instead of on every visit.
@@ -60,6 +67,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Settings window after an import by command** (#94): when `import`, `provision` or `join` changes the settings while
   the settings window is open, the window reloads. Imported own modes, slots, app profiles and own providers are no
   longer lost with the next change, and a new policy applies at once.
+- **Setup after an import by command**: when `provision`, `import`, `join` or a company sync changes settings or locks
+  while setup is open, setup rebuilds itself. “Finish” and “Continue later” no longer write locked values or an old list;
+  what you already entered stays unless it is locked, and a hint names what was dropped. A key saved for a server that is
+  dropped no longer reaches another provider.
 - **Company sync after a write error** (#98): if saving the company's settings fails, the next sync fetches them again
   instead of treating them as received. On a connected device the sync keeps running after an error instead of stopping
   until the restart, and the Company page shows the error.
@@ -78,6 +89,18 @@ versions follow [Semantic Versioning](https://semver.org/).
   the command.
 
 ### Security
+- **Command channel on Windows** (security audit F5, #90): the app creates its named pipe only if the name does not exist
+  yet and keeps an instance of its own open at all times. If another program holds the name, the app serves nothing
+  there, writes one log line (`ipc.listen.failed`) and retries every second. Before running a command it checks that the
+  caller is the own account (`ipc.caller.rejected`). The command line reports that WhisperLoom is not running instead of
+  crashing when the pipe belongs to someone else.
+- **Command line output**: names and field names from a foreign file can no longer write control characters to the
+  terminal, not even through characters such as “←” that some console code pages turn into a control byte (shown as “?”).
+  Redirected output stays UTF-8, and `--json` is unchanged.
+- **Malformed answers of the company server**: the app rejects an answer with duplicate fields, wrong types or missing
+  required parts as a whole before it writes anything, and the next sync continues normally. Before, such an answer
+  could stop the sync until the restart or leave a half-written state; status 200 without a readable body counted as
+  “unchanged”.
 - **Company sync** (security audit F3): the app now takes only the settings the company server offers in its catalog
   (plus company-defined providers) from a sync. Everything else in the server's answer is dropped and the value on the
   device stays: the path of a local vocabulary file, own Whisper files, local servers, own modes and which one is

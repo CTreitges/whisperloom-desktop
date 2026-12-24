@@ -707,6 +707,7 @@
   "Sync_KeyDropWarning": "Achtung: Die Datei würde den Key „{0}“ an {1} schicken. Er wird beim Übernehmen gelöscht. Nur neu eingeben, wenn du {1} vertraust.",
   "Sync_KeyStored": "gespeichert",
   "Sync_Preview": "{0} Änderungen — prüfen und übernehmen.",
+  "Sync_PreviewChanged": "Seit der Vorschau hat sich etwas geändert. Es wurde noch nichts übernommen. Prüfe die neue Vorschau.",
   "Sync_PreviewTitle": "Änderungen aus der Datei",
   "Extra_SyncSecretsIgnored": "Keys in der Datei (secrets) werden ignoriert; Keys übernimmt nur „WhisperLoom provision“.",
   "Extra_SyncPolicyIgnored": "Richtlinie in der Datei (policy) wird ignoriert; eine Richtlinie übernimmt nur „WhisperLoom provision“.",
