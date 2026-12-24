@@ -20,6 +20,9 @@ public static class SyncFieldNames
     /// <summary>Grund der Ablehnung: Name mit Punkt (F2/F10), trifft in der Vorschau den Pfad eines echten Feldes.</summary>
     public const string DottedName = "field-dotted-name";
 
+    /// <summary>Grund der Ablehnung: einteiliger Pfad in <c>policy.levels</c> in anderer Schreibweise als das Feld (z. B. <c>Language</c>).</summary>
+    public const string PolicyPathCase = "policy-path-case";
+
     /// <summary>Abschnitte, deren Schlüssel Punkte tragen dürfen: Pfade der Richtlinie, Key-Namen, Android (nicht in der Vorschau).</summary>
     private static readonly string[] DotsAllowed = [SyncDocument.PolicySection, SyncDocument.SecretsSection, SyncDocument.AndroidSection];
 
@@ -71,6 +74,14 @@ public static class SyncFieldNames
                 return false;
         }
     }
+
+    /// <summary>
+    /// Trifft <see cref="HasCaseVariant"/> einen Pfad der Richtlinie? Nur für die Meldung: Abgelehnt wird die Datei so oder so, aber
+    /// „Feldname in zweiter Schreibweise“ führte hier in die Irre.
+    /// </summary>
+    public static bool HasPolicyPathVariant(JsonObject root) =>
+        root[SyncDocument.PolicySection] is JsonObject policy && policy[PolicyLevels.LevelsField] is JsonObject levels
+        && levels.Any(l => Folded.Contains(l.Key) && !Exact.Contains(l.Key));
 
     /// <summary>
     /// Trägt ein Name (auf jeder Ebene, außer unter <c>policy</c>, <c>secrets</c>, <c>android</c>) einen Punkt? Die Vorschau

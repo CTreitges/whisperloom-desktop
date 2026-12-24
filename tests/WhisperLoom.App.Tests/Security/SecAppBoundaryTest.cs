@@ -49,6 +49,10 @@ public sealed class SecAppBoundaryTest : IDisposable
         return new SyncCommands(_dir, _secrets, _out, _err).RunAsync("import", path, false, CancellationToken.None);
     }
 
+    /// <summary>Abgelehnt, und zwar wegen der zweiten Schreibweise (Kennung aus dem Log), nicht aus irgendeinem Grund.</summary>
+    private bool RejectedAsDecoy(int code) =>
+        code == 1 && File.ReadAllText(new AppLog(_dir).FilePath).Contains("import.rejected reason=field-case-duplicate ", StringComparison.Ordinal);
+
     [Fact]
     public async Task E1_CLI_import_aktiviert_keinen_Modus_den_die_Datei_selbst_mitbringt()
     {
@@ -61,7 +65,7 @@ public sealed class SecAppBoundaryTest : IDisposable
         var loaded = new SettingsStore(_dir).Load();
         Assert.Multiple(
             () => Assert.Equal("note", SettingsAccess.DictationRefinement(loaded.Refine).Custom?.Id),
-            () => Assert.True(code == 1 || _err.ToString().Contains("wird nicht aktiviert", StringComparison.Ordinal),
+            () => Assert.True(RejectedAsDecoy(code) || _err.ToString().Contains("wird nicht aktiviert", StringComparison.Ordinal),
                 $"Exit {code}, keine Warnung: {_err}"));
     }
 
@@ -75,7 +79,7 @@ public sealed class SecAppBoundaryTest : IDisposable
         var loaded = new SettingsStore(_dir).Load();
         Assert.Multiple(
             () => Assert.False(loaded.Output.PressEnter, "output.pressEnter ist nach dem CLI-Import an"),
-            () => Assert.True(code == 1 || _err.ToString().Contains("Enter danach ausgeschaltet", StringComparison.Ordinal),
+            () => Assert.True(RejectedAsDecoy(code) || _err.ToString().Contains("Enter danach ausgeschaltet", StringComparison.Ordinal),
                 $"Exit {code}, keine Warnung: {_err}"));
     }
 

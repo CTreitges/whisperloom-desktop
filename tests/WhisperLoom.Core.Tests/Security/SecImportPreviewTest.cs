@@ -22,7 +22,8 @@ public sealed class SecImportPreviewTest
         {
             return SyncFixtures.Import(json, current);
         }
-        catch (WhisperLoom.Core.Settings.SyncFormatException)
+        // Nur dieser Grund zählt: Eine aus anderem Anlass abgelehnte Datei (Tippfehler im Test) wäre kein Nachweis.
+        catch (WhisperLoom.Core.Settings.SyncFormatException e) when (e.Code == WhisperLoom.Core.Settings.SyncFieldNames.CaseDuplicate)
         {
             return null;
         }

@@ -97,6 +97,33 @@ public sealed class FixCaseKeysAppTest : IDisposable
         Assert.Equal(1, Count(LogText(), "import.rejected reason=field-dotted-name verb=import"));
     }
 
+    [AvaloniaTheory]
+    [InlineData("de", "„Language“")]
+    [InlineData("en", "\"Language\"")]
+    public async Task CLI_names_the_policy_path_when_only_its_spelling_is_wrong(string language, string example)
+    {
+        Loc.Instance.SetLanguage(language);
+        try
+        {
+            var store = new SettingsStore(_dir);
+            store.Save(Existing());
+            var before = File.ReadAllBytes(store.FilePath);
+
+            var code = await Run("provision", """{"language":"de","policy":{"levels":{"Language":"fixed"}}}""");
+
+            Assert.Equal(1, code);
+            Assert.Equal(before, File.ReadAllBytes(store.FilePath));
+            Assert.Equal($"error {Loc.Instance["Fix_SyncPolicyPath"]}{Environment.NewLine}", _err.ToString());
+            Assert.Contains("policy.levels", _err.ToString(), StringComparison.Ordinal);
+            Assert.Contains(example, _err.ToString(), StringComparison.Ordinal);
+            Assert.Equal(1, Count(LogText(), "import.rejected reason=policy-path-case verb=provision"));
+        }
+        finally
+        {
+            Loc.Instance.SetLanguage("de");
+        }
+    }
+
     [Fact]
     public async Task CLI_imports_a_valid_file_with_exact_names_as_before()
     {
