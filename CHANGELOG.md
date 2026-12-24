@@ -52,6 +52,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Broken import files**: an empty list entry (`null`) in own modes, providers or other lists and half a character pair
   (`"\ud800"`), also in a field name, no longer crash the preview, `import` or `provision`; a message says what is wrong
   and nothing is imported. An answer of the company server with an empty entry in a known list is rejected as a whole.
+- **Provisioning file with a policy path in other upper/lower case** (a path without a dot in `policy.levels`, e.g.
+  `"Language"` instead of `"language"`): still rejected, but the message now names the policy path instead of a field in a second
+  spelling. If the app rejects an answer of the company server for such a reason, the log names it
+  (`import.rejected … verb=sync`).
 - **Command line without access to the data folder**: `key`, `update` and `join` print a message and end with exit code 1
   instead of crashing; `export` no longer writes a file with default values in that case. A running app that cannot read its
   settings on `reload` keeps the current ones. `provision` no longer lists values it left out as `setting …`.

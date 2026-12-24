@@ -160,6 +160,25 @@ public sealed class MalformedConfigTest
         Assert.Equal(SyncOutcome.Synced, await r.Service.SyncAsync(CancellationToken.None));
     }
 
+    /// <summary>Wie beim Import einer Datei nennt das Log den Grund der Ablehnung, aber keinen Namen und keinen Wert der Antwort.</summary>
+    [Theory]
+    [InlineData("""{"output":{"pressEnter":true,"PressEnter":false},"note":"geheim-1"}""", "field-case-duplicate")]
+    [InlineData("""{"output.pressEnter":true,"note":"geheim-1"}""", "field-dotted-name")]
+    [InlineData("""{"refine":{"customModes":[null]},"note":"geheim-1"}""", "list-empty-entry")]
+    public async Task Abgleich_loggt_den_Grund_der_Ablehnung_ohne_Inhalte(string settings, string reason)
+    {
+        using var r = await JoinedAsync();
+        r.Server.Tamper[ConfigPath] = body => Json(With(JsonNode.Parse(body)!.AsObject(), "settings", settings));
+        r.Cache.ForgetETag();
+
+        Assert.Equal(SyncOutcome.Failed, await r.Service.SyncAsync(CancellationToken.None));
+
+        var line = Assert.Single(r.F.LogText.Split('\n'), l => l.Contains(" import.rejected ", StringComparison.Ordinal));
+        Assert.EndsWith($" import.rejected reason={reason} verb=sync", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("geheim", r.F.LogText, StringComparison.Ordinal);
+        Assert.DoesNotContain("pressEnter", r.F.LogText, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>Gültiges JSON, aber der Vergleich mit der eigenen Wahl des Nutzers kann die Zahl nicht lesen.</summary>
     [Fact]
     public async Task Riesiger_Exponent_in_einer_ueberschriebenen_Vorgabe_wird_abgelehnt()

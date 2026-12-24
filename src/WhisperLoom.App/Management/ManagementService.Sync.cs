@@ -144,6 +144,11 @@ public sealed partial class ManagementService
         {
             LastError = "config_invalid";
             log?.Event("management.config", ("status", "invalid"), ("errors", plan.Errors.Count));
+            if (plan.RejectCode is { } reason)
+            {
+                // Wie beim Import einer Datei: nur die Kennung, kein Name und kein Wert aus der Antwort.
+                log?.Event("import.rejected", ("reason", reason), ("verb", "sync"));
+            }
             return SyncOutcome.Failed;
         }
         foreach (var path in plan.RetiredFixed)

@@ -45,6 +45,32 @@ public sealed class FixCaseKeysNamesTest
     [Fact]
     public void Extension_data_is_no_field_name() => Assert.DoesNotContain("extra", SyncFieldNames.Known);
 
+    /// <summary>Die Ablehnung bleibt streng, nur der Grund ist genauer: Pfad der Richtlinie statt „Feldname in zweiter Schreibweise“.</summary>
+    [Theory]
+    [InlineData("""{"language":"de","policy":{"levels":{"Language":"fixed"}}}""", "policy-path-case")]
+    [InlineData("""{"llm":{"model":"m"},"policy":{"levels":{"LLM":"fixed","llm":"free"}}}""", "policy-path-case")]
+    [InlineData("""{"refine":{"stage":"polish"},"policy":{"levels":{"refine.stage":"fixed","Refine.Stage":"free"}}}""", "policy-path-case")]
+    [InlineData("""{"Language":"de","policy":{"levels":{"language":"fixed"}}}""", "field-case-duplicate")]
+    [InlineData("""{"output":{"pressEnter":true,"PressEnter":false},"policy":{"levels":{"Language":"fixed"}}}""", "field-case-duplicate")] // Köder geht vor
+    [InlineData("""{"language":"de","policy":{"AllowLeave":true,"allowLeave":false}}""", "field-case-duplicate")]
+    public void A_policy_path_in_other_case_has_its_own_code(string json, string code) =>
+        Assert.Equal(code, Assert.Throws<SyncFormatException>(() => SyncDocument.Parse(json)).Code);
+
+    [Fact]
+    public void A_policy_path_in_the_exact_case_is_accepted_and_a_longer_one_in_other_case_names_the_path()
+    {
+        static ProvisioningPlan Plan(string json) => Provisioning.Plan(new WhisperLoomSettings(), SyncDocument.Parse(json));
+
+        var exact = Plan("""{"language":"de","policy":{"levels":{"language":"fixed"}}}""");
+        Assert.True(exact.CanApply, string.Join("; ", exact.Errors));
+        Assert.True(exact.Policy.IsLocked("language"));
+
+        // Mehrteilig fällt der Pfad erst beim Planen auf, mit eigener Meldung; abgelehnt wird die Datei ebenso.
+        var other = Plan("""{"refine":{"stage":"polish"},"policy":{"levels":{"Refine.Stage":"fixed"}}}""");
+        Assert.False(other.CanApply);
+        Assert.Contains("policy.levels: Pfad unbekannt: Refine.Stage", other.Errors);
+    }
+
     [Fact]
     public void Rejection_carries_the_code_for_translation_and_log()
     {
