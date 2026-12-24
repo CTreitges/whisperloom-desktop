@@ -1,3 +1,4 @@
+using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
 using WhisperLoom.Core.Output;
 
@@ -52,6 +53,16 @@ public static class OutputHints
         OutputHint.Copied => "Output_Hint_Copied",
         OutputHint.PasswordField => "Output_Hint_Password",
         _ => "",
+    };
+
+    /// <summary>Beides in einem Satz: Ein zweiter Hinweis verdrängte den ersten. Ein Passwortfeld geht vor.</summary>
+    public static string Key(OutputHint hint, RefineNotice notice) => (hint, notice) switch
+    {
+        (OutputHint.None, RefineNotice.RawOnly) => "Output_Hint_RawOnly",
+        (OutputHint.None, RefineNotice.Unchanged) => "Output_Hint_Unchanged",
+        (OutputHint.Copied, RefineNotice.RawOnly) => "Output_Hint_CopiedRaw",
+        (OutputHint.Copied, RefineNotice.Unchanged) => "Output_Hint_CopiedUnchanged",
+        _ => Key(hint),
     };
 
     public static string Name(OutputHint hint) => hint switch

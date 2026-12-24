@@ -132,7 +132,7 @@ Ablagefehler: `IOException`.
 | `AudioBuffer` | `ReadOnlyMemory<short> Samples`, `SampleRate` (16 000), `DurationMs`, `IsEmpty`. |
 | `DictationRequest` | `Audio`, `Language`, `Refinement`. |
 | `DictationResult` | `Raw`, `Language` (wirksam), `DurationMs`, `Result` (`RefinedText`), `SttLabel`, `UsedSttFallback`, `SttId` (WLD-INT-15, additiv: Anbieter-ID = `ITranscriptionBackend.Id` fürs Log, null = unbekannt), `Text`. |
-| `RefinedText` | `Refinement`, `Text`, `Model?`, `Skipped?`, `Note?`, `SkippedClass?` (Fehlerklasse zu `Skipped`, fürs Log; TS-WSTUFEN, additiv), `ControlChars` (Zahl der Steuerzeichen aus Erkennung und KI-Antworten, fürs Log; additiv), `Refined` (= Model gesetzt). Port von `Refined`. |
+| `RefinedText` | `Refinement`, `Text`, `Model?`, `Skipped?`, `Note?`, `SkippedClass?` (Fehlerklasse zu `Skipped`, fürs Log; TS-WSTUFEN, additiv), `ControlChars` (Zahl der Steuerzeichen aus Erkennung und KI-Antworten, fürs Log; additiv), `Unchanged` (die KI gab den Rohtext unverändert zurück; additiv), `Refined` (= Model gesetzt), `Notice` (`RawOnly`, `Unchanged` oder `None`: was der Nutzer erfährt). Port von `Refined`. |
 | `TranscriptResult` | `Text`, `DetectedLanguage?`. |
 | `ProviderInfo`, `ModelOption` | Katalogdaten eines Anbieters (Port der Daten von `Provider`/`ModelOption`), keine Keys. |
 | `ApiStyle` | `OpenAi`, `Ollama`, `ElevenLabs`. |

@@ -252,8 +252,14 @@ public sealed class DictationPipeline(
         // Rohtext und KI-Antwort sind hier schon ohne Steuerzeichen (OutputText.Clean, F7) – vor den Regeln, damit „eine Zeile“
         // auch für Zeilentrenner gilt, die erst die Bereinigung zum Zeilenumbruch macht.
         var text = polisher.Polish(ai ?? raw, options);
-        return new RefinedText(refinement, text, ai is null ? null : plan.ModelLabel(), skipped, ai is null ? null : note, skippedClass, plan.ControlChars);
+        return new RefinedText(refinement, text, ai is null ? null : plan.ModelLabel(), skipped, ai is null ? null : note, skippedClass, plan.ControlChars,
+            // Vor den Regeln verglichen: Die ändern den Text auch ohne KI. Ohne Absätze machen sie aus einem Umbruch ein Leerzeichen.
+            Unchanged: ai is not null && Lines(ai, refinement.Paragraphs).SequenceEqual(Lines(raw, refinement.Paragraphs)));
     }
+
+    /// <summary>Zeilen ohne überzählige Leerzeichen, nur zum Vergleichen; ohne Absätze alles als eine Zeile.</summary>
+    private static IEnumerable<string> Lines(string text, bool paragraphs) =>
+        (paragraphs ? text.Trim().Split('\n') : [text]).Select(line => string.Join(' ', line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
 
     /// <summary>
     /// Sammelt die Eingaben der Entscheidungstabelle. Netz nur, wenn es zählt (Online-Erkennung oder eigener Zugang), das

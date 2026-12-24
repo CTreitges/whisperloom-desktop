@@ -51,7 +51,11 @@ public sealed class WindowsInput : IDisposable
                 LastExternal = () => _lastExternal,
             },
         };
-        Flow.FallbackToast += outcome => Dispatcher.UIThread.Post(() => Flow.ShowFallback(outcome));
+        Flow.FallbackToast += outcome =>
+        {
+            var notice = controller.Delivering?.Notice ?? Core.Contracts.RefineNotice.None; // jetzt, noch während der Ausgabe
+            Dispatcher.UIThread.Post(() => Flow.ShowFallback(outcome, notice));
+        };
         // Log nur Metadaten: Ergebnis, Prozess und Fokus-Klasse des Fensters, das die Eingabe bekam, dazu die Zahl der entfernten
         // Steuerzeichen — nie Text.
         sink.Inserted += outcome => Dispatcher.UIThread.Post(() => _log.Event(

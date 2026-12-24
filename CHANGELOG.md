@@ -6,6 +6,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- **Text improvement that failed or changed nothing**: every way to dictate now says so, also on Linux and from the tray or
+  command line, where only “Copied” appeared; the hint next to “Copied” names both. The stage view and the history no longer
+  put “AI” on a raw text, they say “without AI”. If the AI returns the text unchanged, a short hint says so. The log notes
+  it as `refineUnchanged`, never the text. Polish is now described as it works: punctuation and capitalisation, not typos or grammar.
 - **New interface** (UX run 3, UX-1 to UX-6): settings regrouped into seven task pages (Dictation, Recognition, Text,
   Output, Connections, Privacy, System) plus Company, with search and a help button per page; setup, history, help,
   stage, version list, overlay, level pill, hints, selection button/picker and tray menu redrawn in the Loom look with an
