@@ -1,6 +1,8 @@
 using Avalonia.Headless.XUnit;
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.ViewModels;
+using WhisperLoom.App.Views.Help;
+using WhisperLoom.App.Views.Tour;
 
 namespace WhisperLoom.App.Tests.ExtraDetails;
 
@@ -32,6 +34,54 @@ public sealed class ExtraDetailsKeyNamesUnitTest
         {
             Loc.Instance.SetLanguage("de");
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Enter", "Enter", "Enter")]
+    [InlineData("Backspace", "Rücktaste", "Backspace")]
+    [InlineData("Esc", "Esc", "Esc")]
+    [InlineData("Tab", "Tab", "Tab")]
+    [InlineData("Pause", "Pause", "Pause")]
+    [InlineData("Insert", "Einfg", "Insert")]
+    [InlineData("Home", "Pos1", "Home")]
+    [InlineData("End", "Ende", "End")]
+    [InlineData("PageUp", "Bild auf", "Page Up")]
+    [InlineData("PageDown", "Bild ab", "Page Down")]
+    [InlineData("Left", "Pfeil links", "Left arrow")]
+    [InlineData("Up", "Pfeil oben", "Up arrow")]
+    [InlineData("Right", "Pfeil rechts", "Right arrow")]
+    [InlineData("Down", "Pfeil unten", "Down arrow")]
+    [InlineData("CapsLock", "Feststelltaste", "Caps Lock")]
+    [InlineData("ScrollLock", "Rollen", "Scroll Lock")]
+    [InlineData("PrintScreen", "Druck", "Print Screen")]
+    [InlineData("Apps", "Menütaste", "Menu key")]
+    public void Jede_benannte_Taste_heisst_wie_die_Oberflaeche(string key, string german, string english)
+    {
+        try
+        {
+            Loc.Instance.SetLanguage("de");
+            Assert.Equal("Strg+Alt+" + german, KeyNames.Display("Ctrl+Alt+" + key));
+            Loc.Instance.SetLanguage("en");
+            Assert.Equal("Ctrl+Alt+" + english, KeyNames.Display("Ctrl+Alt+" + key));
+        }
+        finally
+        {
+            Loc.Instance.SetLanguage("de");
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void Leeres_Kuerzel_heisst_in_Tour_und_Hilfe_ausgeschaltet(string combo)
+    {
+        Loc.Instance.SetLanguage("de");
+        var shortcuts = new HelpShortcuts(combo, combo, combo, combo);
+        using var tour = new TourViewModel(shortcuts: shortcuts, windows: true);
+        tour.Index = tour.StepItems.ToList().FindIndex(s => Loc.Instance[s.Step.TextKey].Contains("{3}"));
+        Assert.Contains(Loc.Instance["Tour_KeyOff"], tour.Text);
+        Assert.All(shortcuts.Rows, r => Assert.Equal(Loc.Instance["Help_Short_Off"], r.KeysText));
+        Assert.All(shortcuts.Rows, r => Assert.True(r.IsOff));
     }
 
     [AvaloniaFact]
