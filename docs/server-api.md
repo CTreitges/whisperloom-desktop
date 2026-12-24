@@ -74,7 +74,8 @@ und versucht es beim nächsten Intervall erneut.
    (`management.serverUrl` + `management.code`) → `POST /api/v1/enroll`. Die App verwirft den Code danach.
 2. **Warten:** `state = pending` → `GET /api/v1/device` alle `pollAfterSec` Sekunden (nur solange das Fenster offen ist,
    sonst beim Start und im Sync-Intervall).
-3. **Abgleich:** ab `approved` → `GET /api/v1/config` mit `If-None-Match`, beim Start und alle `syncIntervalSec`.
+3. **Abgleich:** ab `approved` → `GET /api/v1/config` mit `If-None-Match`, beim Start und alle `syncIntervalSec`
+   (unter 60 gilt 900, über 86400 gilt ein Tag).
    Die Antwort läuft durch dieselbe Logik wie eine Provisioning-Datei (`Provisioning.Plan`): Werte, Richtlinie (drei
    Stufen) und – nur bei `distribute` – Keys. Danach `management.lastSync`.
 4. **Token erneuern:** wenn `GET /device` bzw. `GET /config` `rotateToken: true` meldet → `POST /api/v1/device/token`.

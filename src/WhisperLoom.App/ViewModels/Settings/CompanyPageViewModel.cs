@@ -56,10 +56,11 @@ public sealed partial class CompanyPageViewModel : SettingsPageViewModel
 
     /// <summary>
     /// Hinweis bei Sperre bzw. Widerruf und wenn der Abgleich im Hintergrund die Konfiguration nicht übernehmen konnte; leer =
-    /// keiner. Getrennt von <see cref="Status"/>: der gehört dem letzten Knopfdruck.
+    /// keiner. Auch vor dem ersten Beitritt per Provisioning (Adresse da, Zustand noch „none“). Getrennt von
+    /// <see cref="Status"/>: der gehört dem letzten Knopfdruck.
     /// </summary>
     public string Notice => M.State is "blocked" or "revoked" ? ManagementTexts.Notice(M)
-        : IsConnected && _service?.LastError == ManagementTexts.ApplyFailed ? ManagementTexts.Error(ManagementTexts.ApplyFailed)
+        : M.ServerUrl.Length > 0 && _service?.LastError == ManagementTexts.ApplyFailed ? ManagementTexts.Error(ManagementTexts.ApplyFailed)
         : "";
 
     public bool CanLeave => _service?.CanLeave ?? false;
