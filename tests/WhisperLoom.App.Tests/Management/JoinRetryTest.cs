@@ -58,6 +58,73 @@ public sealed class JoinRetryTest
         Assert.Single(r.Server.Devices);
     }
 
+    /// <summary>Assistent neu geöffnet: Die Adresse steht da, der Code nicht. Für den neuen Abgleich braucht es ihn auch nicht.</summary>
+    [AvaloniaFact]
+    public async Task Neu_geoeffnet_geht_es_ohne_Code_weiter()
+    {
+        Loc.Instance.SetLanguage("de");
+        using var r = new ManagementRig(uiThread: true);
+        r.Server.AutoApprove = true;
+        r.Server.Tamper[ConfigPath] = _ => Json("{}");
+        await Filled(r).JoinCommand.ExecuteAsync(null);
+        r.Server.Tamper.Clear();
+
+        var join = new CompanyJoinViewModel(r.Service);
+        Assert.Equal((FakeManagementServer.Url, ""), (join.Server, join.Code));
+        join.Server = FakeManagementServer.Url.Replace("wl.", "WL.", StringComparison.Ordinal); // andere Schreibweise, derselbe Server
+        await join.JoinCommand.ExecuteAsync(null);
+
+        Assert.Equal((JoinPhase.Approved, "", ""), (join.Phase, join.Status, join.CodeError));
+        Assert.Single(r.Server.Devices);
+    }
+
+    [AvaloniaFact]
+    public async Task Gesperrtes_Geraet_meldet_die_Sperre_und_kommt_nach_dem_Entsperren_weiter()
+    {
+        Loc.Instance.SetLanguage("de");
+        using var r = new ManagementRig(uiThread: true);
+        r.Server.AutoApprove = true;
+        await r.JoinAsync();
+        r.Server.Set("blocked");
+        await r.Service.SyncAsync(CancellationToken.None);
+        Assert.Equal("blocked", r.Settings.Management.State);
+        var join = new CompanyJoinViewModel(r.Service);
+
+        await join.JoinCommand.ExecuteAsync(null);
+        Assert.Equal((JoinPhase.Input, true, Loc.Instance["Company_Err_device_blocked"]), (join.Phase, join.StatusIsError, join.Status));
+
+        r.Server.Set("approved");
+        await join.JoinCommand.ExecuteAsync(null);
+        Assert.Equal((JoinPhase.Approved, ""), (join.Phase, join.Status));
+        Assert.Single(r.Server.Devices);
+    }
+
+    /// <summary>Ein Server kann mehrere Firmen führen: Ein anderer Code darf nicht still als „freigegeben“ für die erste enden.</summary>
+    [AvaloniaFact]
+    public async Task Ein_anderer_Code_beim_selben_Server_meldet_schon_verbunden()
+    {
+        Loc.Instance.SetLanguage("de");
+        using var r = new ManagementRig(uiThread: true);
+        r.Server.AutoApprove = true;
+        r.Server.Tamper[ConfigPath] = _ => Json("{}");
+        var join = Filled(r);
+        await join.JoinCommand.ExecuteAsync(null);
+        AssertConfigError(join);
+        r.Server.Tamper.Clear();
+
+        join.Code = "WXYZ-WXYZ-WXYZ-WXYZ";
+        for (var i = 0; i < 2; i++) // auch der zweite Klick nicht
+        {
+            await join.JoinCommand.ExecuteAsync(null);
+            Assert.Equal((JoinPhase.Input, true, Loc.Instance["Company_AlreadyJoined"]), (join.Phase, join.StatusIsError, join.Status));
+        }
+
+        join.Code = FakeManagementServer.Code;
+        await join.JoinCommand.ExecuteAsync(null);
+        Assert.Equal((JoinPhase.Approved, ""), (join.Phase, join.Status));
+        Assert.Single(r.Server.Devices);
+    }
+
     [AvaloniaFact]
     public async Task Verbundenes_Geraet_wechselt_so_nicht_den_Server()
     {
