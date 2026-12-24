@@ -33,16 +33,7 @@ public sealed partial class AppHost
         Output = output;
         Store = new SettingsStore(options.DataDir);
         Log = new AppLog(options.DataDir);
-        WhisperLoomSettings settings;
-        try
-        {
-            settings = Store.Load();
-        }
-        catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException)
-        {
-            Log.Event("settings", ("status", "unreadable"), ("errorClass", e.GetType().Name));
-            settings = new WhisperLoomSettings();
-        }
+        var settings = LoadSettings();
         Policies = new PolicyStore(options.DataDir);
         var policy = LoadPolicy();
         settings = EnforceFixed(settings, policy);

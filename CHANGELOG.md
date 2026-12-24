@@ -140,8 +140,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **More unusable proxy addresses**: a stored text on which .NET itself fails (`///` followed by an invisible direction mark) no
   longer keeps the app from starting and no longer breaks the import preview. A stored SOCKS address without a port
   (`socks5://proxy`) counts as unusable, because every request failed with it: the system proxy applies, with a notice.
+- **Broken `desktop` section in settings.json**: a duplicate field or half a character pair kept the app from starting, and one
+  wrong type silently reset the whole section, including a locked proxy. Now only the unreadable fields use the default. If
+  another part of the file is unreadable, all defaults apply as before. The app keeps a copy of the old file (`settings.broken.json`) and shows a notice. `import`, `provision`, `export`
+  and `join` report a duplicate field in `desktop` or half a character pair and change nothing.
+- **Import and provisioning** reject a file with a wrong type in `desktop` (e.g. text for `stageFontSize`) and name the field.
+  Before, such a file was applied and silently switched the app to the system proxy, even if the proxy was locked.
+- **Tour**: the picture of the first step shows the tray icon and its menu instead of the Windows taskbar, so it fits Linux too.
 
 ### Security
+- **Command channel on Linux**: the app uses `XDG_RUNTIME_DIR` for its socket only if the folder is private (own folder, rights
+  700, no symlink). It never changes the rights of that folder; otherwise it uses its own fallback folder.
 - **Command channel on Windows** (security audit F5, #90): the app creates its named pipe only if the name does not exist
   yet and keeps an instance of its own open at all times. If another program holds the name, the app serves nothing
   there, writes one log line (`ipc.listen.failed`) and retries every second. Before running a command it checks that the

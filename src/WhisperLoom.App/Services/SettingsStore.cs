@@ -76,7 +76,7 @@ public sealed class DesktopSettings
 /// <summary>Liest und schreibt settings.json im Datenordner. Fehlt die Datei, gelten die Standardwerte.</summary>
 public sealed class SettingsStore
 {
-    private static readonly JsonSerializerOptions DesktopJson = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    internal static readonly JsonSerializerOptions DesktopJson = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     public SettingsStore(string dataDir)
     {
@@ -89,11 +89,26 @@ public sealed class SettingsStore
     /// Ohne gewählte Erkennung gilt „online“: der Desktop hat keinen Einrichtungs-Bildschirm wie Android, und die lokale
     /// Erkennung kommt erst mit Phase 4. Sonst bliebe jedes Diktat bei „nicht eingerichtet“ stehen.
     /// </summary>
-    /// <exception cref="JsonException">Datei ist kein gültiges JSON.</exception>
+    /// <exception cref="JsonException">Datei ist kein gültiges JSON, oder ein Feld steht doppelt bzw. ein Text ist unvollständig.</exception>
     /// <exception cref="UnauthorizedAccessException">Kein Zugriff auf Datei oder Datenordner.</exception>
-    public WhisperLoomSettings Load()
+    public WhisperLoomSettings Load() => Complete(DataFile.ReadOrNull(FilePath));
+
+    /// <summary>Einstellungen aus dem Dateiinhalt samt Umstellungen; null = keine Datei.</summary>
+    internal static WhisperLoomSettings Complete(string? json)
     {
-        var settings = DataFile.ReadOrNull(FilePath) is { } json ? Read(json) : new WhisperLoomSettings();
+        try
+        {
+            return Migrate(json is null ? new WhisperLoomSettings() : Read(json));
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            // So meldet JsonNode ein doppeltes Feld bzw. ein halbes Zeichenpaar (\ud800). Alle Aufrufer fangen JsonException.
+            throw new JsonException("settings.json ist nicht lesbar: doppeltes Feld oder unvollständiges Zeichen", e);
+        }
+    }
+
+    private static WhisperLoomSettings Migrate(WhisperLoomSettings settings)
+    {
         settings.Engine ??= "online";
         // W2-SEL: „Markierung umschreiben“ geht in „Markierung verarbeiten“ auf (desktop.hotkeyRewrite → selection.hotkeyCombo).
         Features.Selection.SelectionMigration.Apply(settings, combo => Platform.Windows.Input.Hotkey.Parse(combo) is not null);
@@ -118,20 +133,27 @@ public sealed class SettingsStore
 
     public static DesktopSettings Desktop(WhisperLoomSettings settings)
     {
-        if (settings.Extra is not null && settings.Extra.TryGetValue(DesktopSettings.SectionName, out var element))
+        if (settings.Extra is null || !settings.Extra.TryGetValue(DesktopSettings.SectionName, out var element))
         {
-            try
-            {
-                var desktop = element.Deserialize<DesktopSettings>(DesktopJson) ?? new DesktopSettings();
-                desktop.Profiles = Features.Profiles.AppProfiles.Clean(desktop.Profiles);
-                return desktop;
-            }
-            catch (JsonException)
-            {
-                return new DesktopSettings();
-            }
+            return new DesktopSettings();
         }
-        return new DesktopSettings();
+        DesktopSettings? desktop;
+        try
+        {
+            desktop = element.Deserialize<DesktopSettings>(DesktopJson);
+        }
+        catch (JsonException)
+        {
+            // Nur das unlesbare Feld fällt auf den Standard. Sonst gälte wegen einer falschen Schriftgröße der System-Proxy.
+            desktop = DesktopSection.Split(element).Readable.Deserialize<DesktopSettings>(DesktopJson);
+        }
+        desktop ??= new DesktopSettings();
+        desktop.Profiles = Features.Profiles.AppProfiles.Clean(desktop.Profiles);
+        if (!double.IsFinite(desktop.StageFontSize))
+        {
+            desktop.StageFontSize = DesktopSettings.DefaultStageFontSize; // 1e999: lesbar, aber SetDesktop könnte es nicht schreiben
+        }
+        return desktop;
     }
 
     public static void SetDesktop(WhisperLoomSettings settings, DesktopSettings desktop)
