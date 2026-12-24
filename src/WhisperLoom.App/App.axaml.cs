@@ -76,6 +76,10 @@ public partial class App : Application
         StartLengthWatch(_host);
         // Kaputte Proxy-Adresse (WL-PROXY): erst jetzt, wenn die Hinweise ihr Fenster haben.
         _host.WatchProxy(ShowNotice);
+        if (_host.StartNotice is { } notice)
+        {
+            ShowNotice(notice);
+        }
         StartUpdates(_host);
         StartManagement(_host);
         if (verb is not null)
