@@ -177,7 +177,8 @@ public sealed class CustomModeGapsTest : IDisposable
 
     // --- 3. Seite „Modi“ unter IT-Sperre -----------------------------------------------------------------------------------
 
-    private static async Task<(bool Enabled, bool Hint, string Shown)> ChooseAsync(ControllerFixture f, string id)
+    /// <returns>Auswahl bedienbar, sichtbarer Sperrhinweis (null = keiner), gezeigte Auswahl; zuletzt der Hinweis nach einem Sprachwechsel.</returns>
+    private static async Task<(bool Enabled, string? Hint, string Shown, string? English)> ChooseAsync(ControllerFixture f, string id)
     {
         var window = new SettingsWindow(new SettingsViewModel(f.Controller, new MemorySecretStore(), new FakeAccessChecker())) { Width = 900, Height = 1100 };
         window.Show();
@@ -186,10 +187,15 @@ public sealed class CustomModeGapsTest : IDisposable
         page.Active = page.ActiveChoices.Single(c => c.Value == id);
         await window.Settings!.Pending;
         ModesUiKit.Settle(window);
-        var hint = window.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Name == "ActiveLockedHint");
-        var result = (ModesUiKit.Named<ComboBox>(window, "ActiveBox").IsEnabled, hint?.IsVisible == true, page.Active!.Value);
+        var (enabled, hint, shown) = (ModesUiKit.Named<ComboBox>(window, "ActiveBox").IsEnabled, Hint(), page.Active!.Value);
+        Loc.Instance.SetLanguage("en");
+        ModesUiKit.Settle(window);
+        var english = Hint();
+        Loc.Instance.SetLanguage("de");
         window.Close();
-        return result;
+        return (enabled, hint, shown, english);
+
+        string? Hint() => window.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Name == "ActiveLockedHint" && t.IsVisible)?.Text;
     }
 
     [AvaloniaFact]
@@ -197,8 +203,9 @@ public sealed class CustomModeGapsTest : IDisposable
     {
         var f = Fixture("polish", policy: ItLock);
 
-        Assert.Equal((false, true, ""), await ChooseAsync(f, "m2"));
+        var (enabled, hint, shown, _) = await ChooseAsync(f, "m2");
 
+        Assert.Equal((false, Loc.Instance["Modes_ActiveLocked"], ""), (enabled, hint, shown));
         Assert.Equal("", f.Controller.Settings.Refine.CustomActive);
         f.Controller.Policy = PolicySettings.None; // die Sperre fällt weg
         Assert.Equal("polish", f.Controller.ActiveModeKey);
@@ -209,18 +216,12 @@ public sealed class CustomModeGapsTest : IDisposable
     public async Task Under_it_lock_the_page_names_the_mode_that_applies_again_later()
     {
         var f = Fixture("polish", "m1", policy: ItLock);
-        var page = new ModesPageViewModel(new SettingsViewModel(f.Controller, new MemorySecretStore(), new FakeAccessChecker()));
 
-        Assert.Equal(("", false), (page.Active!.Value, page.Modes.Any(m => m.IsActive)));
-        Assert.EndsWith("gilt wieder „Modus 1“.", page.ActiveLockedText, StringComparison.Ordinal);
-        var raised = new List<string?>();
-        page.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
-        Loc.Instance.SetLanguage("en");
-        Assert.Contains(nameof(page.ActiveLockedText), raised);
-        Loc.Instance.SetLanguage("de");
+        var (enabled, hint, shown, english) = await ChooseAsync(f, "m2");
 
-        page.Dispose();
-        Assert.Equal((false, true, ""), await ChooseAsync(f, "m2"));
+        Assert.Equal((false, ""), (enabled, shown));
+        Assert.EndsWith("gilt wieder „Modus 1“.", hint, StringComparison.Ordinal);
+        Assert.EndsWith("“Modus 1” applies again.", english, StringComparison.Ordinal);
         Assert.Equal("m1", f.Controller.Settings.Refine.CustomActive);
     }
 
@@ -229,7 +230,9 @@ public sealed class CustomModeGapsTest : IDisposable
     {
         var f = Fixture("polish");
 
-        Assert.Equal((true, false, "m2"), await ChooseAsync(f, "m2"));
+        var (enabled, hint, shown, _) = await ChooseAsync(f, "m2");
+
+        Assert.Equal((true, null, "m2"), (enabled, hint, shown));
 
         Assert.Equal("m2", f.Store.Load().Refine.CustomActive);
     }
