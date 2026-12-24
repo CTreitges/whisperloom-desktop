@@ -135,7 +135,8 @@ gleicht beim Start, alle 15 Minuten und auf „Jetzt abgleichen“ ab. Drei Wege
    verbunden wird trotzdem. Öffentliche Adressen brauchen `https://`.
 3. **Provisioning-Datei** mit `"management": {"serverUrl": "https://wl.example.com", "code": "ABCD-EFGH-JKMN-PQRS"}`:
    `provision` speichert beides, der **erste Start** verbindet und verwirft den Code. Weitere Felder der Datei gelten
-   wie bisher. Eine `http://`-Adresse zu einem anderen Rechner meldet `provision` mit derselben `warn`-Zeile und Exit-Code 0.
+   wie bisher. Eine `http://`-Adresse zu einem anderen Rechner im eigenen Netz meldet `provision` mit derselben
+   `warn`-Zeile und Exit-Code 0; eine öffentliche `http://`-Adresse lehnt es ab (Exit-Code 1).
 
 Was danach gilt:
 
@@ -257,7 +258,8 @@ start, every 15 minutes and on “Sync now”. Three ways, none needs admin righ
    another computer on a private network, `warn Unencrypted (http://): …` goes to stderr first, as in the setup wizard; it
    still connects. Public addresses need `https://`.
 3. **Provisioning file** with `"management": {"serverUrl": "…", "code": "…"}`: `provision` stores both, the **first
-   start** connects and discards the code. An `http://` address of another computer gives the same `warn` line, exit code 0.
+   start** connects and discards the code. An `http://` address of another computer on a private network gives the
+   same `warn` line, exit code 0; a public `http://` address is rejected (exit code 1).
 
 Afterwards: in **proxy mode** (default) keys stay on the server and the app authenticates against
 `<server>/api/v1/proxy` with the device token; an exhausted budget rejects the dictation without any fallback provider: “Company budget for this month reached – please ask your IT team”. In
