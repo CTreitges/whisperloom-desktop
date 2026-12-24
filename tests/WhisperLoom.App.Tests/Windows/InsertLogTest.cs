@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using WhisperLoom.App.Localization;
 using WhisperLoom.App.Platform.Windows.TextOutput;
 using WhisperLoom.App.Services;
 
@@ -53,6 +54,18 @@ public sealed class InsertLogTest : IDisposable
         {
             DestroyWindow(window);
         }
+    }
+
+    /// <summary>Hilfe und Einstellungen sagen wörtlich dasselbe, und das Programm steht dabei (Wortlaut von Christof, 24.12.2026).</summary>
+    [Theory]
+    [InlineData("de", "Logs enthalten nur Metadaten (Dauer, Anbieter, Status, Programm, in das eingefügt wird, Fehlerklasse oder -code) – nie Diktattext.")]
+    [InlineData("en", "Logs only contain metadata (duration, provider, status, the program the text goes into, error class or code) – never dictated text.")]
+    public void Datenschutztexte_nennen_das_Programm(string language, string sentence)
+    {
+        var texts = Loc.LoadTable(language);
+
+        Assert.Contains(sentence, texts["Settings_PrivacyNote"], StringComparison.Ordinal);
+        Assert.Contains(sentence, texts["Help_privacy_Body"], StringComparison.Ordinal);
     }
 
     private string Write(InsertOutcome outcome, InsertReport? report)
