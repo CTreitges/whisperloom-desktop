@@ -20,6 +20,12 @@ public sealed class PolicyStore(string dataDir)
     /// <summary>Werte der festen Pfade: Blatt-Pfad → Wert.</summary>
     public string FixedPath { get; } = Path.Combine(dataDir, "policy-fixed.json");
 
+    /// <summary>Ergebnis von <see cref="EnforceFixed"/>: Es gibt feste Pfade, aber ihre Datei fehlt oder ist unlesbar.</summary>
+    public const int FileUnreadable = -1;
+
+    /// <summary>Ergebnis von <see cref="EnforceFixed"/>: Mindestens ein Wert darin ist unlesbar, die übrigen gelten.</summary>
+    public const int ValueUnreadable = -2;
+
     /// <summary>So lange wartet <see cref="WaitForFixedAsync"/> höchstens.</summary>
     private static readonly TimeSpan FixedWait = TimeSpan.FromSeconds(1);
 
@@ -57,9 +63,9 @@ public sealed class PolicyStore(string dataDir)
     /// <paramref name="settings"/>. Ohne Datei bleibt alles, wie es ist.
     /// </summary>
     /// <returns>
-    /// Einstellungen (dieselbe Instanz, wenn nichts zu korrigieren war), Anzahl korrigierter Pfade (-1 = Datei oder ein Wert darin
-    /// unlesbar; die übrigen Werte gelten) und die
-    /// festen Pfade, deren abgeschaltetes Modell auf den Nachfolger ging (TD-A4; policy-fixed.json wird dann neu geschrieben).
+    /// Einstellungen (dieselbe Instanz, wenn nichts zu korrigieren war), Anzahl korrigierter Pfade (negativ:
+    /// <see cref="FileUnreadable"/> oder <see cref="ValueUnreadable"/>) und die festen Pfade, deren abgeschaltetes Modell auf den
+    /// Nachfolger ging (TD-A4; policy-fixed.json wird dann neu geschrieben).
     /// </returns>
     public (WhisperLoomSettings Settings, int Changed, IReadOnlyList<string> Retired) EnforceFixed(WhisperLoomSettings settings, PolicySettings policy)
     {
@@ -71,7 +77,7 @@ public sealed class PolicyStore(string dataDir)
         {
             // W2-FIX N-1: Richtlinie mit Fest-Pfaden, aber Werte gelöscht → wie unlesbar (Log, ETag vergessen). Erzwingen lässt
             // sich ohne die Werte erst wieder nach dem nächsten vollen Abgleich; offline bleibt der lokale Stand.
-            return (settings, policy.Locked.Count > 0 ? -1 : 0, []);
+            return (settings, policy.Locked.Count > 0 ? FileUnreadable : 0, []);
         }
         JsonObject? stored;
         try
@@ -84,7 +90,7 @@ public sealed class PolicyStore(string dataDir)
         }
         if (stored is null)
         {
-            return (settings, -1, []);
+            return (settings, FileUnreadable, []);
         }
         var tree = SettingsMerge.ToJson(settings);
         var retired = RetireFixed(stored, tree, policy);
@@ -102,7 +108,7 @@ public sealed class PolicyStore(string dataDir)
                 changed++;
             }
         }
-        return (changed == 0 ? settings : SettingsMerge.FromJson(tree), broken ? -1 : changed, retired);
+        return (changed == 0 ? settings : SettingsMerge.FromJson(tree), broken ? ValueUnreadable : changed, retired);
     }
 
     /// <summary>

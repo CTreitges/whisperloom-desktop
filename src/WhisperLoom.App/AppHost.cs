@@ -83,7 +83,10 @@ public sealed partial class AppHost
     public JoinLink? PendingJoin { get; set; }
 
     /// <summary>Werte fester Pfade aus policy-fixed.json wieder einsetzen (lokal geänderte settings.json, auch offline).</summary>
-    /// <returns>Lost = Es gibt feste Pfade, aber ihre Werte sind nicht lesbar oder fehlen.</returns>
+    /// <returns>
+    /// Lost = Es gibt feste Pfade, aber ihre Datei fehlt oder ist nicht lesbar. Ein einzelner unlesbarer Wert zählt nicht: Ohne
+    /// Firmen-Server scheiterte sonst jedes weitere Neuladen daran.
+    /// </returns>
     private (WhisperLoomSettings Settings, bool Lost) EnforceFixed(WhisperLoomSettings settings, PolicySettings policy)
     {
         var (enforced, changed, retired) = Policies.EnforceFixed(settings, policy);
@@ -94,9 +97,9 @@ public sealed partial class AppHost
         }
         if (changed != 0)
         {
-            Log.Event("policy.fixed", ("restored", changed));
+            Log.Event("policy.fixed", ("restored", Math.Max(changed, -1)));
         }
-        if (changed == -1)
+        if (changed < 0)
         {
             // W2-FIX N-1: ohne Fest-Werte keine 304 auf dem lokalen Stand; der nächste Abgleich holt alles neu.
             if (Manager is { } management)
@@ -108,7 +111,7 @@ public sealed partial class AppHost
                 new ManagementCache(Options.DataDir).Load().ForgetETag();
             }
         }
-        return (enforced, changed == -1 && policy.Locked.Count > 0);
+        return (enforced, changed == PolicyStore.FileUnreadable && policy.Locked.Count > 0);
     }
 
     /// <summary>

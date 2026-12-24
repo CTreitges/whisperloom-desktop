@@ -75,6 +75,20 @@ public sealed class ReloadFixedValuesTest : IDisposable
         Assert.Equal((Fixed, "en", true), State(host));
     }
 
+    /// <summary>Nur ein Wert in der Datei ist unlesbar: Die übrigen gelten, und das Neuladen bleibt möglich.</summary>
+    [AvaloniaFact]
+    public async Task One_unreadable_value_does_not_stop_the_reload()
+    {
+        _policies.Save(new PolicySettings { Locked = ["stt.vocabulary", "desktop.stageFontSize"] }, With(Fixed, "de"));
+        File.WriteAllText(_policies.FixedPath, $$"""{"stt.vocabulary":"{{Fixed}}","desktop.stageFontSize":"x"}""");
+        var host = Host();
+        new SettingsStore(_dir).Save(With(Edited, "en"));
+
+        Assert.Equal("reloaded", (await host.ExecuteAsync("reload", [])).Message);
+
+        Assert.Equal((Fixed, "en", true), State(host));
+    }
+
     [AvaloniaFact]
     public async Task A_short_lock_only_delays_the_reload()
     {
