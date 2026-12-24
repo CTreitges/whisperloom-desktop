@@ -155,6 +155,18 @@ public class AccessResolverTest
         Assert.Equal(Keys.K3, ResolveLlm(sttCustom, "custom", "https://b.example/v1", Keys.K3, "qwen3:8b").ApiKey);
     }
 
+    /// <summary>Ein Import darf für OpenAI eine fremde Adresse setzen; der Key der Erkennung geht nicht dorthin.</summary>
+    [Fact]
+    public void DerKeyEinesKatalogAnbietersGehtNieAnEineFremdeAdresse()
+    {
+        const string foreign = "https://llm.fremd.example/v1";
+        Assert.Equal("", ResolveLlm(_stt, "openai", foreign, "", "").ApiKey);
+        Assert.Equal("", ResolveSttFallback(_stt, "openai", foreign, "", "")!.ApiKey);
+        var same = ResolveLlm(_stt, "same", "", "", "");
+        Assert.Equal("", ResolveLlmFallback(_stt, same, "openai", foreign, "", "")!.ApiKey);
+        Assert.Equal(SttKey, ResolveLlm(_stt, "openai", "https://api.openai.com:443/v1/", "", "").ApiKey);
+    }
+
     /// <summary>Anderer Host, Port oder anderes Schema, auch unlesbar oder nur ähnlich: Der Key der Erkennung bleibt bei seinem Server.</summary>
     [Theory]
     [InlineData("https://b.example:8000/v1")]

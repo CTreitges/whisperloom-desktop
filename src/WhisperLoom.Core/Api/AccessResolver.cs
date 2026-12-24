@@ -73,7 +73,7 @@ public static class AccessResolver
         var key = same ? stt.ApiKey
             : provider.IsEntry ? dir.KeyOf(provider)
             : !string.IsNullOrWhiteSpace(apiKey) ? apiKey.Trim()
-            : sameProvider && (SameServer(baseUrl, stt) || KeyRoutes.Origin(baseUrl) == KeyRoutes.Origin(stt.BaseUrl)) ? stt.ApiKey
+            : sameProvider && SameServer(baseUrl, stt) ? stt.ApiKey
             : "";
         return new ApiAccess(url, key, modelId, sameProvider ? stt.ReadTimeoutMs : TimeoutMs(0, provider), provider,
             Option(provider, ModelKind.Llm, url, modelId, serverModels ?? ServerModelLookup.None));
@@ -143,11 +143,12 @@ public static class AccessResolver
         provider.IsEntry ? dir.KeyOf(provider) : apiKey.Trim();
 
     /// <summary>
-    /// Darf ein leerer Key der Textverbesserung oder eines Fallbacks den von <paramref name="donor"/> erben? Bei fester Adresse ist derselbe Anbieter
-    /// derselbe Server; beim eigenen Server und Ollama lokal nur bei leerer oder gleicher Adresse.
+    /// Darf ein leerer Key der Textverbesserung oder eines Fallbacks den von <paramref name="donor"/> erben? Nur bei leerer Adresse
+    /// (= die des Zugangs) oder gleichem Schema, Host und Port. Auch bei Anbietern mit fester Adresse: Ein Import darf dort eine
+    /// fremde setzen.
     /// </summary>
     private static bool SameServer(string baseUrl, ApiAccess donor) =>
-        !donor.Provider.NeedsUrl || string.IsNullOrWhiteSpace(baseUrl) || Normalized(baseUrl) == Normalized(donor.BaseUrl);
+        string.IsNullOrWhiteSpace(baseUrl) || Normalized(baseUrl) == Normalized(donor.BaseUrl) || KeyRoutes.Origin(baseUrl) == KeyRoutes.Origin(donor.BaseUrl);
 
     private static string Normalized(string url) => url.Trim().TrimEnd('/').ToLowerInvariant();
 
