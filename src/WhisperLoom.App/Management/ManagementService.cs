@@ -98,7 +98,7 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
                 return LeaveOutcome.NotAllowed;
             }
             var m = target.Settings.Management;
-            if (await user.GetAsync(SecretNames.Device, ct).ConfigureAwait(false) is { } token && m.ServerUrl.Length > 0)
+            if (await user.GetAsync(SecretNames.Device, ct).ConfigureAwait(false) is { } token && m.ServerUrl.Length > 0 && !IsForeignToken(m))
             {
                 try
                 {

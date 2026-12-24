@@ -19,6 +19,10 @@ public sealed partial class ManagementService
         {
             return await WithoutTokenAsync(m, ct).ConfigureAwait(false);
         }
+        if (IsForeignToken(m))
+        {
+            return SyncOutcome.Revoked;
+        }
         try
         {
             var device = await api.DeviceAsync(m.ServerUrl, token, ct).ConfigureAwait(false);
@@ -58,6 +62,14 @@ public sealed partial class ManagementService
             return SyncOutcome.Offline;
         }
     }
+
+    /// <summary>
+    /// Nach dem Widerruf gibt es kein Token mehr (<see cref="RevokeAsync"/> löscht es zuerst). Liegt doch eines da, stammt es von einem
+    /// Beitritt, dessen Einstellungen hier noch nicht gelten: <c>join</c> in einem zweiten Prozess vor dem <c>reload</c>, oder das Speichern
+    /// scheiterte. Es kann zu einem anderen Server gehören; an diesen darf es nicht gehen, und löschen darf er es auch nicht. Mit einem
+    /// Firmencode aus dem Provisioning ist es derselbe Server.
+    /// </summary>
+    private static bool IsForeignToken(ManagementSettings m) => m.State == "revoked" && m.Code.Length == 0;
 
     /// <summary>Ohne Token: Provisioning mit Firmencode → jetzt verbinden; sonst gilt das Gerät als widerrufen.</summary>
     private async Task<SyncOutcome> WithoutTokenAsync(ManagementSettings m, CancellationToken ct)

@@ -81,6 +81,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   For a refused proxy address, the settings window now names the usual mistake (`@` or `/` in the password, `%40` instead of the
   separating `@`). The message for HTTP 407 no longer shows what follows host and port. Messages about an unknown command or switch no longer
   repeat an address or a company code typed in the wrong place.
+- **Fixed values of the company**: if the stored value of a locked setting is missing or has the wrong type, the log says so and a device
+  connected to a company server fetches the whole configuration again. Before, a value edited by hand applied without a trace, or the
+  app did not start. If only clearing the history fails when the settings are reloaded, the sync still starts right away.
+- **Company device token**: after the company has removed the device and `join` has connected it to another server, the new token no longer
+  goes to the old server while the running app does not know the new settings yet.
 - **Import and `provision` name the real target**: a file that only changes the provider leaves the saved server address in
   place, so dictations keep going to that server. Preview, `import` and `provision` now say so and name the host (never user
   name, path or key). How the file is read has not changed.
