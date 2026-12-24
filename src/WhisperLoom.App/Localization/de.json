@@ -701,6 +701,7 @@
   "Sync_ImportDesc": "Datei wählen; vor dem Übernehmen siehst du alle Änderungen.",
   "Sync_ImportTitle": "Importieren",
   "Sync_Invalid": "Datei lässt sich nicht übernehmen:",
+  "Sync_KeptAddress": "Achtung: „{0}“ nennt den Anbieter {1}, geht aber an {2}: Die gespeicherte Server-Adresse bleibt. Soll das Ziel wechseln, ändere auch die Adresse.",
   "Sync_KeyDeleted": "gelöscht (neues Ziel {0})",
   "Sync_KeyDropRemoved": "Key von „{0}“ wird gelöscht (Eintrag entfernt).",
   "Sync_KeyDropWarning": "Achtung: Die Datei würde den Key „{0}“ an {1} schicken. Er wird beim Übernehmen gelöscht. Nur neu eingeben, wenn du {1} vertraust.",
