@@ -167,7 +167,7 @@ public sealed class WindowsInput : IDisposable
             m.Stage = on ? Hotkey.ParseOr(desktop.HotkeyStage, Hotkey.DefaultStage) : null;
             m.Reinsert = on ? Hotkey.ParseOr(desktop.HotkeyReinsert, Hotkey.DefaultReinsert) : null;
             var combo = _controller.Settings.Selection.HotkeyCombo;
-            m.Selection = on && combo.Length > 0 ? Hotkey.ParseOr(combo, Hotkey.DefaultSelection) : null;
+            m.Selection = on && !string.IsNullOrWhiteSpace(combo) ? Hotkey.ParseOr(combo, Hotkey.DefaultSelection) : null;
         });
         if (!_mouse.Apply(_controller.Settings.Selection))
         {

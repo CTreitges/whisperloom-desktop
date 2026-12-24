@@ -1,8 +1,10 @@
 using Avalonia.Headless.XUnit;
 using WhisperLoom.App.Localization;
+using WhisperLoom.App.Services;
 using WhisperLoom.App.ViewModels;
 using WhisperLoom.App.Views.Help;
 using WhisperLoom.App.Views.Tour;
+using WhisperLoom.Core.Contracts.Settings;
 
 namespace WhisperLoom.App.Tests.ExtraDetails;
 
@@ -82,6 +84,8 @@ public sealed class ExtraDetailsKeyNamesUnitTest
         Assert.Contains(Loc.Instance["Tour_KeyOff"], tour.Text);
         Assert.All(shortcuts.Rows, r => Assert.Equal(Loc.Instance["Help_Short_Off"], r.KeysText));
         Assert.All(shortcuts.Rows, r => Assert.True(r.IsOff));
+        // Der Schalter in den Einstellungen sagt dasselbe („Markierung verarbeiten“ ist einzeln abschaltbar).
+        Assert.False(new HotkeysViewModel(new DesktopSettings(), null, new SelectionSettings { HotkeyCombo = combo }).SelectionOn);
     }
 
     [AvaloniaFact]
