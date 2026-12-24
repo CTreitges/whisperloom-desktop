@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.Json;
 using Avalonia;
 using Velopack;
@@ -33,7 +32,7 @@ internal static class Program
             velopack = velopack.OnBeforeUninstallFastCallback(_ => Setup.Autostart.RemoveOnUninstall(Setup.Autostart.ForCurrentOs()));
         }
         velopack.SetAutoApplyOnStartup(false).Run();
-        UseUtf8WhenRedirected();
+        SafeConsole.Install();
 
         CliRequest request;
         try
@@ -44,7 +43,7 @@ internal static class Program
         {
             AttachParentConsole();
             Console.Error.WriteLine(e.Message);
-            Console.Error.WriteLine(CommandLine.Usage);
+            RunUsage(Console.Error);
             return 2;
         }
 
@@ -196,7 +195,10 @@ internal static class Program
     /// <summary><c>--help</c> bzw. <c>-h</c>: Aufrufübersicht auf stdout, Exit 0, ohne Instanz (W3-PERF N8).</summary>
     internal static int RunUsage(TextWriter output)
     {
-        output.WriteLine(CommandLine.Usage);
+        foreach (var line in CommandLine.Usage.Split('\n'))
+        {
+            output.WriteLine(line);
+        }
         return 0;
     }
 
@@ -319,25 +321,6 @@ internal static class Program
         if (OperatingSystem.IsWindows() && !Console.IsOutputRedirected)
         {
             AttachConsole(-1);
-        }
-    }
-
-    /// <summary>
-    /// Umgeleitete Ausgabe (Skripte, Smokes) als UTF-8 ohne BOM. Ohne das schreibt .NET unter Windows in der
-    /// Konsolen-Codepage (cp1252), und Umlaute in <c>warn</c>/<c>error</c>-Zeilen kommen als Ersatzzeichen an.
-    /// Eine echte Konsole bleibt unberührt: <c>Console.OutputEncoding</c> setzen würde die Codepage des Aufrufers ändern.
-    /// </summary>
-    // Doku: learn.microsoft.com/dotnet/api/system.console.setout und .../system.console.outputencoding (abgerufen 2026-11-02).
-    private static void UseUtf8WhenRedirected()
-    {
-        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-        if (Console.IsOutputRedirected)
-        {
-            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true });
-        }
-        if (Console.IsErrorRedirected)
-        {
-            Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush = true });
         }
     }
 
