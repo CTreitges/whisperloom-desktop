@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.Services;
 using WhisperLoom.App.ViewModels.Settings;
+using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
 using WhisperLoom.Core.Settings;
@@ -69,6 +70,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         _reopen = from => new SettingsViewModel(controller, secrets, checker, microphones, local, recordHotkey, from);
         _s = SettingsJson.Deserialize(SettingsJson.Serialize(start ?? controller.Settings));
         _desktop = SettingsStore.Desktop(_s);
+        if (_desktop.ProxyUrl is { Length: > 0 } proxyUrl && !ProxyAddress.IsUsable(proxyUrl))
+        {
+            // WL-PROXY: schon gespeicherte kaputte Adresse — die Zeile (nur bei „Eigener Proxy“) nennt den Fehler sofort.
+            Errors.Set("desktop.proxyUrl", Loc.Instance[HttpClients.InvalidAddressKey]);
+        }
         _policy = controller.Policy;
         Editable = new LockMap(_policy);
         Sync = new SyncViewModel(controller, secrets);

@@ -1,4 +1,5 @@
 using WhisperLoom.App.Services;
+using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Settings;
 
 namespace WhisperLoom.App.Updates;
@@ -46,7 +47,8 @@ internal static class UpdateCommand
         catch (Exception e) when (e is not OperationCanceledException)
         {
             log.Event("update.check", ("status", "failed"), ("errorClass", e.GetType().Name), ("source", "cli"));
-            error.WriteLine($"update: {e.GetType().Name}: {e.Message}");
+            // Velopack fragt über den System-Proxy; dessen Zugangsdaten stünden bei HTTP 407 in der Meldung.
+            error.WriteLine($"update: {e.GetType().Name}: {ProxyAddress.HideCredentials(e.Message)}");
             return 1;
         }
     }

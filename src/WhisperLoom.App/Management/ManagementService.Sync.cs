@@ -156,6 +156,7 @@ public sealed partial class ManagementService
             // TD-A4: festes Modell der Firma abgeschaltet und auf den Nachfolger umgestellt — nur der Pfad, kein Wert.
             log?.Event("management.retired_model", ("path", path), ("level", "fixed"));
         }
+        _own.TryUpgrade(target.Settings, log);
         // Erst die Keys: scheitert die Ablage, bleiben Werte und Richtlinie wie vorher.
         foreach (var name in CompanyKeyNames().Concat(plan.CompanyKeys.Keys).Distinct(StringComparer.Ordinal))
         {
@@ -185,8 +186,9 @@ public sealed partial class ManagementService
         cache.Save(response.ETag, config, plan.KeyTargets, incomplete: plan.StrippedFields.Count > 0);
         LastError = null;
         // F3: verworfene Felder nur als Zahl (die Namen stammen vom Server); unlock = der Server hat „Nach Anweisung“ freigeschaltet.
+        // Warnungen zeigt der Abgleich nirgends an; die Zahl verrät, dass es welche gab (z. B. eine kaputte Proxy-Vorgabe).
         log?.Event("management.config", ("status", "applied"), ("keyMode", plan.KeyMode), ("keys", plan.CompanyKeys.Count),
-            ("strippedFields", plan.StrippedFields.Count),
+            ("warnings", plan.Warnings.Count), ("strippedFields", plan.StrippedFields.Count),
             ("unlock", !settings.Refine.PromptEnabled && plan.Settings!.Refine.PromptEnabled));
         return SyncOutcome.Synced;
     }

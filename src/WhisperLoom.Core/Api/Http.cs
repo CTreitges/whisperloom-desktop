@@ -47,8 +47,9 @@ public sealed record HttpProxyOptions(
     string UserName = "",
     string Password = "")
 {
-    /// <summary>Ohne Passwort.</summary>
-    public override string ToString() => $"HttpProxyOptions(mode={Mode}, address={Address}, defaultCredentials={UseDefaultCredentials})";
+    /// <summary>Ohne Passwort, auch nicht das aus der Adresse.</summary>
+    public override string ToString() =>
+        $"HttpProxyOptions(mode={Mode}, address={ProxyAddress.WithoutCredentials(Address)}, defaultCredentials={UseDefaultCredentials})";
 }
 
 /// <summary>
@@ -71,6 +72,7 @@ public static class Http
     /// <summary>
     /// Der gemeinsame Handler. Weiterleitungen folgt <see cref="SendAsync"/> selbst (nur GET, Key nur zum selben Host).
     /// </summary>
+    /// <exception cref="UriFormatException">Eigener Proxy mit einer Adresse, die <see cref="ProxyAddress.IsUsable"/> ablehnt.</exception>
     // Doku: https://learn.microsoft.com/dotnet/api/system.net.http.socketshttphandler.connectcallback (abgerufen 2026-10-30)
     public static HttpMessageHandler CreateHandler(HttpProxyOptions? proxy = null)
     {
@@ -86,7 +88,10 @@ public static class Http
         {
             // Die Windows-Anmeldung (NTLM/Kerberos) nie an eine eingetragene Adresse: sie kann aus einer fremden
             // Einstellungsdatei stammen (Security-Review R2). Name/Passwort nur, wenn ausdrücklich gesetzt.
-            handler.Proxy = new WebProxy(proxy.Address)
+            // Die Adresse kommt schon ohne Nutzer und Passwort: Der Handler sendet beides nicht, nennt es aber in seiner Meldung
+            // zu HTTP 407. Sie darf nicht null sein, sonst ginge jeder Aufruf still am Proxy vorbei.
+            var address = ProxyAddress.Target(proxy.Address) ?? throw new UriFormatException("Proxy-Adresse nicht nutzbar");
+            handler.Proxy = new WebProxy(address)
             {
                 Credentials = proxy.UserName.Length > 0 ? new NetworkCredential(proxy.UserName, proxy.Password) : null,
             };
