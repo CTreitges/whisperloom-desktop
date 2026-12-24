@@ -191,7 +191,7 @@ internal sealed class IpcServer : IAsyncDisposable
         {
             return await _handler(request, ct).WaitAsync(ct).ConfigureAwait(false);
         }
-        catch (Exception e) when (!ct.IsCancellationRequested && e is not (IOException or SocketException))
+        catch (Exception e) when (!ct.IsCancellationRequested)
         {
             _log?.Event("ipc.command.failed", ("error", e.GetType().Name));
             return new IpcResponse(false, $"Der Befehl ist unerwartet gescheitert ({e.GetType().Name}).");

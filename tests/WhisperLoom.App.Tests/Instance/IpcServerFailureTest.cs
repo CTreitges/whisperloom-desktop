@@ -41,17 +41,21 @@ public sealed class IpcServerFailureTest
         }
     }
 
+    /// <summary>Auch bei Fehlern, die sonst eine abgerissene Verbindung bedeuten, z. B. <c>sync</c> bei voller Platte.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Ein_unerwartet_gescheiterter_Befehl_bekommt_eine_Antwort_ohne_Inhalte(bool cancelled)
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(OperationCanceledException))]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(System.Net.Sockets.SocketException))]
+    public async Task Ein_unerwartet_gescheiterter_Befehl_bekommt_eine_Antwort_ohne_Inhalte(Type kind)
     {
         var data = Path.Combine(Path.GetTempPath(), "wl-fail-log-" + Guid.NewGuid().ToString("N"));
         try
         {
             var endpoint = Endpoint("handler");
             var log = new AppLog(data);
-            Exception error = cancelled ? new OperationCanceledException("Diktattext") : new InvalidOperationException("Diktattext");
+            var error = kind == typeof(System.Net.Sockets.SocketException) ? new System.Net.Sockets.SocketException(10054, "Diktattext")
+                : (Exception)Activator.CreateInstance(kind, "Diktattext")!;
             await using var server = new IpcServer(endpoint, (_, _) => throw error, log);
             server.Start();
             await using var client = await ConnectAsync(endpoint);
