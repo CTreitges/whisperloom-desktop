@@ -136,7 +136,7 @@ public sealed partial class AppHost
         return migrated;
     }
 
-    /// <summary>Eine kaputte policy.json gilt als keine Richtlinie (geloggt), statt den Start zu verhindern.</summary>
+    /// <summary>Nur beim Start: Eine kaputte policy.json gilt als keine Richtlinie (geloggt), statt ihn zu verhindern.</summary>
     private PolicySettings LoadPolicy()
     {
         try
@@ -150,13 +150,19 @@ public sealed partial class AppHost
         }
     }
 
-    /// <summary>Nach <c>provision</c>/<c>import</c> aus einem zweiten Prozess: Einstellungen und Richtlinie neu lesen.</summary>
+    /// <summary>
+    /// Nach <c>provision</c>/<c>import</c> aus einem zweiten Prozess: Einstellungen und Richtlinie neu lesen. Scheitert das, gelten
+    /// beide weiter wie vorher; eine unlesbare Richtlinie heißt hier nicht „keine“, sonst fielen die Sperren der IT weg.
+    /// </summary>
     private async Task<string> ReloadAsync()
     {
+        var before = Controller.Policy;
+        PolicySettings? policy = null;
+        WhisperLoomSettings? settings = null;
         try
         {
-            var settings = Store.Load();
-            var policy = LoadPolicy();
+            settings = Store.Load();
+            policy = Policies.Load();
             settings = EnforceFixed(settings, policy);
             policy = RetireDefaults(policy, settings);
             policy.Enforce(settings);
@@ -174,6 +180,12 @@ public sealed partial class AppHost
         }
         catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException or IOException or UnauthorizedAccessException)
         {
+            // Nur, wenn schon das Speichern scheiterte: Nach einem Fehler beim Leeren des Verlaufs gilt der neue Stand. Eine Richtlinie,
+            // die inzwischen der Firmen-Abgleich gesetzt hat, bleibt.
+            if (!ReferenceEquals(Controller.Settings, settings) && ReferenceEquals(Controller.Policy, policy))
+            {
+                Controller.Policy = before;
+            }
             Log.Event("settings.reload", ("status", "failed"), ("errorClass", e.GetType().Name));
             return "error";
         }

@@ -52,6 +52,7 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
         SyncFieldNames.PolicyPathCase => Localization.Loc.Instance["Fix_SyncPolicyPath"],
         SyncDocument.EmptyEntry => Localization.Loc.Instance["Fix_SyncEmptyEntry"],
         SyncDocument.BrokenText => Localization.Loc.Instance["Fix_SyncBrokenText"],
+        SyncDocument.HugeExponent => Localization.Loc.Instance["Fix_SyncNumber"],
         _ => null,
     };
 
@@ -61,7 +62,9 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
         var file = SyncDocument.Parse(File.ReadAllText(path));
         var stored = await StoredKeysAsync(secrets, ct, current, SyncImport.ProviderKeyNames(file));
         var plan = Provisioning.Plan(current, file, stored);
-        Report(plan.Warnings, plan.Errors);
+        // Welche Keys gehen, steht erst mit dem Endstand fest (unten): Unter Firmen-Verwaltung kann eine Sperre das neue Ziel verhindern.
+        var planned = Provisioning.DropWarnings(plan.DroppedKeys).ToHashSet(StringComparer.Ordinal);
+        Report([.. plan.Warnings.Where(w => !planned.Contains(w))], plan.Errors);
         if (!plan.CanApply)
         {
             return 1;
@@ -100,7 +103,8 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
             // Adresse bringt: gleicher Hinweis wie im Beitreten-Dialog, kein Abbruch.
             Report([Localization.Loc.Instance["Folge_Company_HttpWarning"]], []);
         }
-        Report([.. KeyRoutes.KeptAddresses(current, settings).Select(KeptAddressText)], []); // Endstand, auch unter Firmen-Verwaltung
+        // Endstand, auch unter Firmen-Verwaltung.
+        Report([.. Provisioning.DropWarnings(drops), .. KeyRoutes.KeptAddresses(current, settings).Select(KeptAddressText)], []);
         new Management.OwnKeyTargets(dataDir).Upgrade(current);
         // Erst die Keys: scheitert die Ablage, bleiben Einstellungen und Richtlinie wie vorher. Zuerst löschen (K1: Keys mit
         // neuem Ziel, W2-LOCAL R-K1-1, W2-FIX K-1/M-2), dann schreiben, sonst löschte ein Drop den Key der Datei.
