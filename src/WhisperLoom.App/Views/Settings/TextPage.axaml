@@ -19,6 +19,7 @@
           <ds:SettingRow Path="llm.providerId">
             <ComboBox x:Name="LlmProviderBox" Classes="row" ItemsSource="{Binding Session.LlmProviders}" SelectedItem="{Binding Session.LlmProvider}" />
           </ds:SettingRow>
+          <ds:HintRow Text="{Binding Session.LlmAddressHint}" IsVisible="{Binding Session.LlmAddressHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="16,0,16,12" />
           <ds:SettingRow Path="secrets.llm" Stacked="True" IsVisible="{Binding !Session.LlmUsesEntry}">
             <v:KeyFieldView x:Name="LlmKeyView" DataContext="{Binding Session.LlmKey}" />
           </ds:SettingRow>
@@ -102,6 +103,7 @@
             <ds:SettingRow Path="llmFallback.providerId">
               <ComboBox Classes="row" ItemsSource="{Binding Session.LlmFallbackProviders}" SelectedItem="{Binding Session.LlmFallbackProvider}" />
             </ds:SettingRow>
+            <ds:HintRow Text="{Binding Session.LlmFallbackAddressHint}" IsVisible="{Binding Session.LlmFallbackAddressHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="16,0,16,12" />
             <ds:SettingRow Path="secrets.llmFallback" Stacked="True" IsVisible="{Binding !Session.LlmFallbackUsesEntry}">
               <v:KeyFieldView x:Name="LlmFallbackKeyView" DataContext="{Binding Session.LlmFallbackKey}" />
             </ds:SettingRow>

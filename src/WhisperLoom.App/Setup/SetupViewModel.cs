@@ -377,7 +377,7 @@ public sealed partial class SetupViewModel : ObservableObject
         }
         else if (e.PropertyName is nameof(SettingsViewModel.SttProvider) or nameof(SettingsViewModel.SttBaseUrl))
         {
-            RaiseServer();
+            RaiseServerFields();
         }
     }
 

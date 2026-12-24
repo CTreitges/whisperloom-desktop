@@ -16,7 +16,9 @@ public sealed partial class SetupViewModel
     private bool _serverTried;
 
     /// <summary>Online mit einem Anbieter, der eine eigene Adresse braucht: Felder für Server-Adresse und Modell zeigen.</summary>
-    public bool ShowServer => ShowOnline && Settings.SttProvider is { } p && ProviderCatalog.Find(p.Value)?.NeedsUrl == true;
+    public bool ShowServer => ShowOnline && Settings.SttProvider is { } p && ProviderCatalog.Find(p.Value) is { } provider
+        // Auch bei einem festen Anbieter mit eigener Adresse: Diktate und Key gehen dorthin, das darf nicht verborgen sein.
+        && (provider.NeedsUrl || Settings.SttBaseUrl.Length > 0);
 
     /// <summary>Server-Adresse; ungültig → Fehler an der Zeile, die Arbeitskopie behält die alte Adresse.</summary>
     public string ServerUrl
@@ -28,6 +30,9 @@ public sealed partial class SetupViewModel
             RaiseServer();
         }
     }
+
+    /// <summary>false = von IT gesperrte Adresse: zeigen, wohin es geht, aber nicht ändern lassen.</summary>
+    public bool ServerUrlEditable => Settings.Editable[UrlPath];
 
     /// <summary>Modell-ID des Servers; leer = Standard des Servers.</summary>
     public string ServerModel
@@ -74,6 +79,15 @@ public sealed partial class SetupViewModel
         OnPropertyChanged(nameof(ShowServer));
         OnPropertyChanged(nameof(ServerReady));
         OnPropertyChanged(nameof(ServerError));
+    }
+
+    /// <summary>Anbieter oder Arbeitskopie gewechselt: Adresse, Modell und Sperre sind andere.</summary>
+    private void RaiseServerFields()
+    {
+        RaiseServer();
+        OnPropertyChanged(nameof(ServerUrl));
+        OnPropertyChanged(nameof(ServerModel));
+        OnPropertyChanged(nameof(ServerUrlEditable));
     }
 
     private void OnErrorsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => RaiseServer();
