@@ -1,6 +1,7 @@
 using System.Text;
 using Avalonia.Headless.XUnit;
 using WhisperLoom.App.Cli;
+using WhisperLoom.App.Features.Profiles;
 using WhisperLoom.App.Management;
 using WhisperLoom.App.Secrets;
 using WhisperLoom.App.Services;
@@ -31,7 +32,7 @@ public sealed class KeyLockTest : IDisposable
     public void Dispose()
     {
         var store = RawStore();
-        foreach (var name in new[] { SecretNames.Stt, SecretNames.Llm })
+        foreach (var name in new[] { SecretNames.Stt, SecretNames.Llm, SecretNames.Device })
         {
             store.DeleteAsync(name, CancellationToken.None).GetAwaiter().GetResult();
         }
@@ -236,6 +237,14 @@ public sealed class KeyLockTest : IDisposable
         // Kürzel, Tray und Overlay wechseln den Modus trotzdem: Er gilt für diesen Lauf, die App läuft weiter.
         Assert.Equal("beautify", host.Controller.SetStage("beautify").Key());
         host.Controller.NextMode();
+        var settings = host.Controller.Settings;
+        settings.Refine.PromptEnabled = true;
+        settings.Refine.CustomModes.Add(new CustomMode { Id = "mail", Name = "Mail", Instruction = "Schreib das als E-Mail." });
+        Assert.Equal("custom:mail", host.Controller.SelectMode("custom:mail"));
+        var desktop = SettingsStore.Desktop(settings);
+        desktop.Profiles.Add(new AppProfile { Name = "Editor", Process = "editor" });
+        SettingsStore.SetDesktop(settings, desktop);
+        Assert.Equal("beautify", host.Controller.SetProfileStage(0, "beautify").Key());
         Assert.Equal(Broken, File.ReadAllText(SettingsFile));
         Assert.Contains("settings.save status=error", File.ReadAllText(Path.Combine(_dir, "logs", "whisperloom.log")), StringComparison.Ordinal);
 
@@ -371,6 +380,25 @@ public sealed class KeyLockTest : IDisposable
         Assert.Null(await Locked(() => false).GetAsync(SecretNames.Device, CancellationToken.None));
         Assert.Equal(Old, await Locked(() => true).GetAsync(SecretNames.Device, CancellationToken.None));
         Assert.Null(await Locked(() => true).GetAsync(SecretNames.Stt, CancellationToken.None));
+    }
+
+    /// <summary>Dasselbe in der App, wie sie wirklich zusammengesetzt ist: Nur das Token des angemeldeten Geräts ist frei.</summary>
+    [AvaloniaTheory]
+    [InlineData("https://firma.example.test", Old)]
+    [InlineData("", null)]
+    public async Task Die_App_gibt_das_Token_nur_einem_angemeldeten_Geraet(string serverUrl, string? token)
+    {
+        await RawStore().SetAsync(SecretNames.Device, Old, CancellationToken.None);
+        await RawStore().SetAsync(SecretNames.Stt, Old, CancellationToken.None);
+        Engage();
+        var settings = new WhisperLoomSettings();
+        (settings.Management.ServerUrl, settings.Management.State, settings.Management.DeviceId) = (serverUrl, serverUrl.Length > 0 ? "approved" : "none", "d_1");
+        File.WriteAllText(SettingsFile, SettingsJson.Serialize(settings));
+
+        var host = await Start();
+
+        Assert.Equal((token, null), (await Key(host, SecretNames.Device), await Key(host)));
+        await Stop(host);
     }
 
     /// <summary>Im Zweifel gesperrt: Sperrdatei kaputt oder nicht schreibbar.</summary>

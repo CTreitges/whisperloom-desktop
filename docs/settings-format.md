@@ -43,8 +43,8 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
 - **Gelten nach einer unlesbaren Datei überall die Standardwerte** (auch bei einem doppelten Abschnitt), sperrt die App alle
   gespeicherten Keys samt Geräte-Token: Für welches Ziel sie eingegeben wurden, weiß sie dann nicht mehr. Jeder Key gilt erst wieder,
   wenn er neu kommt (Key-Feld, `key set`, `provision` mit `secrets`); bis dahin zeigt die App „kein Key“. Diktate gehen erst wieder
-  hinaus, wenn der Key der Erkennung neu eingegeben ist, die Firma das Ziel festlegt oder eine Änderung im Einstellungsfenster
-  gespeichert wurde (dann ohne die gesperrten Keys). Die Sperre steht in `key-lock.json` im Datenordner, nur mit Namen, und gilt über
+  hinaus, wenn der Key der Erkennung neu eingegeben ist, die Firma das Ziel festlegt, eine Änderung im Einstellungsfenster
+  gespeichert oder eine Datei mit `engine` importiert wurde (in den letzten beiden Fällen ohne die gesperrten Keys). Die Sperre steht in `key-lock.json` im Datenordner, nur mit Namen, und gilt über
   Neustarts hinweg; lässt sie sich nicht schreiben, speichert die App auch keine Einstellungen. Geht die Datei danach erneut kaputt,
   sind auch die neu eingegebenen Keys wieder gesperrt. Wer `settings.json` aus der Kopie repariert zurücklegt, löscht
   `key-lock.json` bei beendeter App: Dann gelten die alten Keys wieder, und zwar für die Ziele, die jetzt eingestellt sind, auch die
