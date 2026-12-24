@@ -283,7 +283,7 @@ Kein Feld ändert sich: Jede Antwort trägt weiter den vollen Status (`status --
 | 2 | Aufruf falsch: Meldung und Aufrufübersicht auf stderr; `bench` mit unbekanntem Modell: nur die Meldung |
 | 3 | App läuft nicht oder ist nicht erreichbar, z. B. mit anderer Rechtestufe gestartet: `WhisperLoom läuft nicht.` auf stdout, mit `--json` `{"running":false}`. Nur Verben, die eine laufende App brauchen: `stop`, `cancel`, `pause`, `resume`, `stage`, `status`, `quit`, `reprocess`, `reinsert`, `recent-insert`, `history-copy`, `focus-probe`, `retry`, `sync` |
 | 4 | nur `update`: von der IT abgeschaltet (`updatesEnabled: false`), Meldung auf stderr |
-| andere | unerwarteter Abbruch durch eine nicht abgefangene Ausnahme, z. B. fehlende Zugriffsrechte auf den Datenordner. `export`, `import` und `provision` enden bei verweigertem Zugriff in der Regel mit 1 |
+| andere | unerwarteter Abbruch durch eine nicht abgefangene Ausnahme, z. B. beim Start der App ohne Zugriffsrechte auf den Datenordner. `key`, `update`, `join`, `export`, `import` und `provision` melden fehlende Zugriffsrechte auf stderr und enden mit 1 |
 
 `toggle`, `start`, `process-selection`, `show`, `setup`, `settings`, `help` und der Aufruf ohne Verb starten die App selbst, wenn keine läuft. Der Aufruf ist dann die App: keine Antwort auf stdout, auch nicht bei einem Fehler wie `audio-unavailable`; er endet erst mit der App, bei normalem Beenden mit Exit 0.
 
@@ -314,10 +314,10 @@ Kein Feld ändert sich: Jede Antwort trägt weiter den vollen Status (`status --
 | Verb | Exit-Codes |
 |---|---|
 | `--version`, `--help`, `-h` | 0 |
-| `key set`, `key delete` | 0 · 1: Key von der IT gesperrt, Name unbekannt, Wert leer, `policy.json` beschädigt oder Ablage nicht erreichbar |
+| `key set`, `key delete` | 0 · 1: Key von der IT gesperrt, Name unbekannt, Wert leer, `policy.json` beschädigt bzw. nicht lesbar oder Ablage nicht erreichbar |
 | `export`, `import`, `provision` | 0, auch wenn gesperrte Werte ausgelassen wurden (`import`: `locked …` auf stdout; `provision` auf einem Gerät unter Firmen-Verwaltung: `warn …` auf stderr; ebenso bei einer Server-Adresse mit `http://` zu einem anderen Rechner) · 1: Datei oder eigene Einstellungen ungültig bzw. nicht lesbar, Ziel nicht schreibbar; bei `import` und bei `provision` unter Firmen-Verwaltung auch `policy.json` ungültig bzw. nicht lesbar; bei `import` und `provision` auch Key-Ablage nicht erreichbar oder ein Verstoß gegen die Richtlinie (`provision`: die der Datei, unter Firmen-Verwaltung auch die der Firma). `import` gibt seine Vorschau (`change …`, `locked …`) auch bei Exit 1 auf stdout aus, sofern sich Datei, eigene Einstellungen und `policy.json` auswerten ließen und die Key-Ablage erreichbar war |
 | `join` | 0: wartet auf Freigabe oder freigegeben, auch wenn der erste Abgleich scheitert (`sync=offline`, `sync=failed` in der Ausgabe); bei `http://` zu einem anderen Rechner steht `warn …` auf stderr · 1: Fehler (stderr) oder Gerät gesperrt bzw. widerrufen; dann steht `ok join state=blocked …` bzw. `state=revoked` auf stdout |
-| `update` | 0: aktuell oder Installation gestartet · 1: nicht installiert, `policy.json` beschädigt oder Fehler · 4: siehe oben |
+| `update` | 0: aktuell oder Installation gestartet · 1: nicht installiert, `policy.json` beschädigt bzw. nicht lesbar oder Fehler · 4: siehe oben |
 | `bench` | 0 · 1: Fehler · 2: Modell unbekannt |
 
 Nach Erfolg schicken `import` (nicht mit `--dry-run`), `provision` und `join` ein `reload` an die laufende App. Der Exit-Code bleibt der des Befehls:

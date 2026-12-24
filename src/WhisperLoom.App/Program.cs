@@ -191,7 +191,7 @@ internal static class Program
                     CancellationToken.None)
                 .GetAwaiter().GetResult();
         }
-        catch (Exception e) when (e is ArgumentException or IOException)
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine(e.Message);
             return 1;
@@ -252,7 +252,7 @@ internal static class Program
         {
             policy = new Services.PolicyStore(request.Options.DataDir).Load();
         }
-        catch (Exception e) when (e is JsonException or IOException)
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"update: policy.json unlesbar ({e.GetType().Name}).");
             return 1;
@@ -263,7 +263,7 @@ internal static class Program
         {
             preferences = UpdatePreferences.From(Services.SettingsStore.Desktop(new Services.SettingsStore(request.Options.DataDir).Load()));
         }
-        catch (Exception e) when (e is JsonException or IOException)
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
             // Stabil bleibt.
         }
@@ -286,17 +286,17 @@ internal static class Program
             {
                 desktop = Services.SettingsStore.Desktop(new Services.SettingsStore(dataDir).Load());
             }
-            catch (Exception e) when (e is JsonException or NotSupportedException)
+            catch (Exception e) when (e is JsonException or NotSupportedException or IOException or UnauthorizedAccessException)
             {
-                desktop = new Services.DesktopSettings(); // JoinCommand meldet die kaputte Datei selbst
+                desktop = new Services.DesktopSettings(); // JoinCommand meldet die unlesbare Datei selbst
             }
             using var http = Services.HttpClients.Create(desktop);
             code = JoinCommand.RunAsync(dataDir, request.Args[0], request.Args[1], request.Args[2], user, company, http, Console.Out,
                 Console.Error, CancellationToken.None).GetAwaiter().GetResult();
         }
-        catch (Exception e) when (e is ArgumentException or IOException)
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
         {
-            Console.Error.WriteLine($"error {e.GetType().Name}");
+            Console.Error.WriteLine($"error {(e is UnauthorizedAccessException ? e.Message : e.GetType().Name)}");
             return 1;
         }
         if (code == 0)
@@ -320,7 +320,7 @@ internal static class Program
             code = new SyncCommands(request.Options.DataDir, store, Console.Out, Console.Error)
                 .RunAsync(request.Verb!, request.Args[0], request.DryRun, CancellationToken.None).GetAwaiter().GetResult();
         }
-        catch (Exception e) when (e is ArgumentException or IOException)
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"error {e.Message}");
             return 1;

@@ -11,7 +11,7 @@ namespace WhisperLoom.App.Cli;
 /// </summary>
 internal static class KeyCommand
 {
-    /// <summary>Mit der Richtlinie aus <paramref name="dataDir"/>; eine kaputte policy.json lehnt den Befehl ab (wie <c>update</c>).</summary>
+    /// <summary>Mit der Richtlinie aus <paramref name="dataDir"/>; eine kaputte oder gesperrte policy.json lehnt den Befehl ab (wie <c>update</c>).</summary>
     public static async Task<int> RunAsync(string action, string name, Func<string> readValue, ISecretStore store, string dataDir,
         TextWriter output, TextWriter errors, CancellationToken ct)
     {
@@ -20,7 +20,7 @@ internal static class KeyCommand
         {
             policy = new PolicyStore(dataDir).Load();
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
             errors.WriteLine("error policy.json ist unlesbar; key set|delete abgebrochen (Datei reparieren oder neu provisionieren).");
             return 1;
@@ -46,7 +46,7 @@ internal static class KeyCommand
         {
             return new SettingsStore(dataDir).Load();
         }
-        catch (Exception e) when (e is JsonException or NotSupportedException or IOException)
+        catch (Exception e) when (e is JsonException or NotSupportedException or IOException or UnauthorizedAccessException)
         {
             return null;
         }
@@ -74,7 +74,7 @@ internal static class KeyCommand
             output.WriteLine($"ok {action} {name} ({store.Kind})");
             return 0;
         }
-        catch (Exception e) when (e is ArgumentException or IOException)
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
         {
             errors.WriteLine(e.Message);
             return 1;

@@ -85,6 +85,12 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
             keys = plan.Secrets.Where(k => !policy.IsLocked("secrets." + k.Key)).ToDictionary(k => k.Key, k => k.Value);
             // Endstand nach den Sperren der Firma; ein gesperrter Key der Datei ersetzt den eigenen nicht.
             drops = Provisioning.KeyDrops(current, settings, stored, keys.Keys);
+            // Der Bericht nennt nur, was hier wirklich gilt: ohne feste Werte, Anbindung und Richtlinie der Datei.
+            plan = plan with
+            {
+                Changes = [.. guarded.Changes.Where(c => !ManagedPaths.IsManagement(c.Path))], Secrets = keys, DroppedKeys = drops,
+                Policy = PolicySettings.None,
+            };
         }
         else if (file.Settings[ManagedPaths.ManagementSection] is JsonObject section && (section["serverUrl"] ?? section["code"]) is not null
             && Management.EnrollInput.IsUnencrypted(settings.Management.ServerUrl))
