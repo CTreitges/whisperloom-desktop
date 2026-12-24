@@ -88,12 +88,38 @@ public sealed class JoinRetryTest
         r.Server.Set("blocked");
         await r.Service.SyncAsync(CancellationToken.None);
         Assert.Equal("blocked", r.Settings.Management.State);
-        var join = Filled(r);
+        var join = new CompanyJoinViewModel(r.Service);
 
         await join.JoinCommand.ExecuteAsync(null);
         Assert.Equal((JoinPhase.Input, true, Loc.Instance["Company_Err_device_blocked"]), (join.Phase, join.StatusIsError, join.Status));
 
         r.Server.Set("approved");
+        await join.JoinCommand.ExecuteAsync(null);
+        Assert.Equal((JoinPhase.Approved, ""), (join.Phase, join.Status));
+        Assert.Single(r.Server.Devices);
+    }
+
+    /// <summary>Ein Server kann mehrere Firmen führen: Ein anderer Code darf nicht still als „freigegeben“ für die erste enden.</summary>
+    [AvaloniaFact]
+    public async Task Ein_anderer_Code_beim_selben_Server_meldet_schon_verbunden()
+    {
+        Loc.Instance.SetLanguage("de");
+        using var r = new ManagementRig(uiThread: true);
+        r.Server.AutoApprove = true;
+        r.Server.Tamper[ConfigPath] = _ => Json("{}");
+        var join = Filled(r);
+        await join.JoinCommand.ExecuteAsync(null);
+        AssertConfigError(join);
+        r.Server.Tamper.Clear();
+
+        join.Code = "WXYZ-WXYZ-WXYZ-WXYZ";
+        for (var i = 0; i < 2; i++) // auch der zweite Klick nicht
+        {
+            await join.JoinCommand.ExecuteAsync(null);
+            Assert.Equal((JoinPhase.Input, true, Loc.Instance["Company_AlreadyJoined"]), (join.Phase, join.StatusIsError, join.Status));
+        }
+
+        join.Code = FakeManagementServer.Code;
         await join.JoinCommand.ExecuteAsync(null);
         Assert.Equal((JoinPhase.Approved, ""), (join.Phase, join.Status));
         Assert.Single(r.Server.Devices);
