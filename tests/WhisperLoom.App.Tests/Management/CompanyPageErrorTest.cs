@@ -191,6 +191,34 @@ public sealed class CompanyPageErrorTest
         Assert.Single(r.Server.Devices);
     }
 
+    /// <summary>„Jetzt abgleichen“, während sich nichts speichern lässt: Bisher entkam die Ausnahme aus dem Knopf.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Schreibfehler_bei_Jetzt_abgleichen_wird_gemeldet(bool access)
+    {
+        Loc.Instance.SetLanguage("de");
+        using var r = new ManagementRig(uiThread: true);
+        r.Server.AutoApprove = true;
+        var target = new HeldTarget(r.Target);
+        target.Release.SetResult();
+        var service = new ManagementService(target, r.User, r.Company, r.Server.Api(), r.Cache, r.F.Log, () => r.F.Now);
+        await service.JoinAsync(FakeManagementServer.Url, FakeManagementServer.Code, "PC-Test", CancellationToken.None);
+        using var page = new CompanyPageViewModel(new SettingsViewModel(r.F.Controller, r.Secrets, new FakeAccessChecker()) { Company = service });
+
+        r.Cache.ForgetETag();
+        target.Error = access ? new UnauthorizedAccessException("geheim") : new IOException("geheim");
+        await page.SyncNowCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((Loc.Instance["Company_Err_apply_failed"], "", false), (page.Status, page.Notice, page.Busy));
+        Assert.True(page.SyncNowCommand.CanExecute(null));
+
+        target.Error = null;
+        await page.SyncNowCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((Loc.Instance["Company_SyncOk"], ""), (page.Status, page.Notice));
+    }
+
     /// <summary>Speichern erst nach <see cref="Release"/>, auf Wunsch mit Fehler.</summary>
     private sealed class HeldTarget(IManagedTarget inner) : IManagedTarget
     {

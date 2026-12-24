@@ -149,8 +149,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   configuration file: a server with such an address in it reports the field and does not start. If a device rejects a
   configuration, its log now names the fields (`management.invalid_field`), never their values.
 - **Company page**: shows when a background sync received an unusable configuration. After a failed “Connect” the form stays
-  open with its message, also on the second attempt. Missing write access is reported instead of leaving the form busy. A
-  company code that did not register the device itself no longer counts as the code of the registration.
+  open with its message, also on the second attempt. Missing write access is reported instead of leaving the form busy, and
+  “Sync now” reports that the settings could not be saved. A company code that did not register the device itself no longer
+  counts as the code of the registration.
 - **Blocked device**: the block now also arrives if another part of the server's answer is damaged or the device is due for a
   new token at the same time. Error codes the contract does not define appear as `http_<status>` in the log and in `join`.
 - **Command channel**: a command that fails unexpectedly gets an answer (exit 1) instead of a closed connection. A client that

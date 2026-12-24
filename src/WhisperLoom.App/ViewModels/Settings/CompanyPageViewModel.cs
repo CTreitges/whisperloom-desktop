@@ -125,6 +125,10 @@ public sealed partial class CompanyPageViewModel : SettingsPageViewModel
                 _ => ManagementTexts.Error(_service.LastError),
             };
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Status = ManagementTexts.Error(ManagementTexts.ApplyFailed); // LastError setzt der Dienst
+        }
         finally
         {
             Busy = false;
