@@ -15,6 +15,9 @@ public sealed partial class SetupViewModel
 {
     private SavedKey? _savedKey;
 
+    /// <summary>Key-Feld (je Arbeitskopie eines), in dem der Nutzer zuletzt „Key speichern“ oder „Löschen“ gewählt hat.</summary>
+    private KeyFieldViewModel? _lastKeyField;
+
     /// <summary>Eine abgelehnte Adresse ist beim Abschließen weggefallen; gilt, bis der Abschluss ihren Key geprüft hat.</summary>
     private bool _addressDropped;
 
@@ -147,7 +150,7 @@ public sealed partial class SetupViewModel
     /// <summary>Key-Felder der neuen Arbeitskopie füllen, nachdem der Key eines weggefallenen Servers aus der Ablage ist.</summary>
     private async Task LoadKeysAsync(SettingsViewModel old, SettingsViewModel fresh)
     {
-        var moving = MoveKeyAsync(old, fresh);
+        var moving = MoveKeyAsync(old, fresh, _keysMoving);
         _keysMoving = Task.WhenAll(_keysMoving, moving); // ohne das Lesen für die Anzeige: Darauf muss „Fertig“ nicht warten
         if (await moving)
         {
@@ -156,12 +159,17 @@ public sealed partial class SetupViewModel
         await fresh.LoadKeysAsync();
     }
 
-    /// <returns>true = in der neuen Kopie kann ein nachgeholter Key liegen.</returns>
-    private async Task<bool> MoveKeyAsync(SettingsViewModel old, SettingsViewModel fresh)
+    /// <returns>true = in der neuen Kopie kann ein nachgeholter Key oder eine nachgeholte Löschung liegen.</returns>
+    private async Task<bool> MoveKeyAsync(SettingsViewModel old, SettingsViewModel fresh, Task earlier)
     {
+        var targets = KeyTargets(fresh);
         var saving = old.SttKey.SaveKeyCommand.ExecutionTask is { IsCompleted: false };
-        await TakeBackKeyAsync(old, KeyTargets(fresh)); // Ablage nicht erreichbar: LoadKeysAsync meldet es, der Abschluss holt es nach
-        if (!saving || _disposed)
+        var deleting = old.SttKey.DeleteCommand.ExecutionTask is { IsCompleted: false } delete ? delete : Task.CompletedTask;
+        var late = saving || !deleting.IsCompleted;
+        await Task.WhenAny(earlier); // schreibt „Key speichern“ dort noch, läge der Key jetzt noch nicht in der Ablage
+        await TakeBackKeyAsync(old, targets); // Ablage nicht erreichbar: LoadKeysAsync meldet es, der Abschluss holt es nach
+        await Task.WhenAny(deleting);
+        if (!late || _disposed)
         {
             return false;
         }
@@ -170,21 +178,21 @@ public sealed partial class SetupViewModel
     }
 
     /// <summary>
-    /// Beim Neuaufbau las „Key speichern“ noch die Ablage (Secret Service), der Key wartete also noch nicht und kam nicht mit. Jetzt
-    /// nachholen, außer in der neuen Kopie liegt schon ein neuerer.
+    /// Beim Neuaufbau las „Key speichern“ oder „Löschen“ noch die Ablage (Secret Service), das Ergebnis kam also nicht mit. Jetzt
+    /// nachholen, außer der Nutzer hat danach in einer neueren Kopie gespeichert oder gelöscht.
     /// </summary>
     private void TakeLateKey(KeyFieldViewModel from)
     {
-        var to = Settings.SttKey;
-        if (!from.Slot.IsHeld || to.Slot.IsHeld || to.SaveKeyCommand.ExecutionTask is not null)
+        from.Forget(); // „Rückgängig“ gibt es hier nicht mehr: den gelöschten Key nicht länger im Speicher behalten
+        if (from != _lastKeyField)
         {
             return;
         }
-        to.Slot.TakeHeld(from.Slot);
-        if (!to.Slot.IsHeld)
+        var to = Settings.SttKey;
+        if (!to.Slot.TakeLate(from.Slot))
         {
-            InputDropped = true; // anderer Server oder jetzt gesperrt
-            to.Status = ""; // „Key übernommen“ stimmt nicht mehr
+            InputDropped |= from.Slot.IsHeld; // anderer Server oder jetzt gesperrt
+            to.Status = ""; // „Key übernommen“ bzw. „wird gelöscht“ stimmt nicht mehr
         }
     }
 

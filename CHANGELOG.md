@@ -87,6 +87,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   settings on `reload` keeps the current ones, and also the current policy: before, a policy that could not be read at that
   moment lifted all locks. `provision` no longer lists values it left out as `setting …`, and on a device managed by a company
   no longer announces the deletion of a key that stays. If `key set` stores the key but not its target, it says so.
+- **Fixed values on `reload`**: if the app cannot read the stored values of fixed paths (`policy-fixed.json`) while it reloads,
+  it waits up to a second and then keeps its current settings; `reload` answers `error`. Before, a value edited by hand in
+  `settings.json` applied until the next full sync, although IT had fixed it. If the file is locked, damaged or missing, a device
+  managed by a company fetches the values again at once. Starting the app has not changed.
 - **Company server over `http://`**: `WhisperLoom join` and `WhisperLoom provision` now print the same warning as the setup
   wizard when the address is on a private network; both still go through. The example logon script no longer stops at `warn` lines in Windows PowerShell 5.1.
 - **Settings window** (W3-PERF): Tab right after ↑/↓ in the sidebar no longer leaves nothing focused (focus returns to
@@ -107,9 +111,16 @@ versions follow [Semantic Versioning](https://semver.org/).
   typed, and a key locked by IT is not replaced, and its access keeps its provider and address (also in the settings
   window). Another access with the same provider and no key of its own still uses that key, as before, even at an address
   you typed; for providers with a fixed address, `allowedProviders` only rules out the other server, not the shared key.
+  With a slow key store, saving or deleting a key that is still running during the rebuild now counts as well: a deletion is
+  no longer lost, and of several keys the one entered last applies.
 - **Company sync after a write error** (#98): if saving the company's settings fails, the next sync fetches them again
   instead of treating them as received. On a connected device the sync keeps running after an error instead of stopping
-  until the restart, and the Company page shows the error.
+  until the restart, and the Company page shows the error, also for the sync right after a command. If the very first
+  connection could not be saved, the sync starts as soon as you connect by hand, no longer only after a restart.
+- **Switched-off history**: if deleting the old dictations fails, e.g. because a file is open, the next sync or saved
+  setting tries again; before, they stayed until the next start.
+- **`import`, `provision` and `join` next to an app running as administrator** (Windows): the command now warns that the
+  app did not pick up the change; before, it ended without a word and the app could overwrite the change.
 - **Key names** (#91): the tour and the “Process” button show shortcuts in the language of the interface (German “Strg”
   and “Umschalt”). The other named keys follow as well: Backspace, Insert, Home, End, Page Up/Down, the arrow keys, Caps Lock,
   Scroll Lock, Print Screen and the menu key. A “Process selection” shortcut that consists only of spaces is switched off; the
@@ -168,6 +179,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Tour**: the picture of the first step shows the tray icon and its menu instead of the Windows taskbar, so it fits Linux too.
 
 ### Security
+- **Passwords in server addresses**: the import preview, `import` and `provision` no longer show user name, password or query
+  of a server address (`baseUrl`, also of own providers); host and port stay visible. An unknown switch such as `--code=…` is
+  named without its value.
 - **Command channel on Linux**: the app uses `XDG_RUNTIME_DIR` for its socket only if the folder is private (own folder, rights
   700, no symlink). It never changes the rights of that folder; otherwise it uses its own fallback folder.
 - **Command channel on Windows** (security audit F5, #90): the app creates its named pipe only if the name does not exist

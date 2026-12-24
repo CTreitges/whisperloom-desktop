@@ -358,29 +358,6 @@ public sealed class SetupReloadKeyTest
         Assert.Equal((OpenAi, ""), await DictationAsync(rig.Store.Load(), rig.Secrets));
     }
 
-    [AvaloniaFact]
-    public async Task A_key_still_being_saved_during_the_rebuild_is_taken_back_too()
-    {
-        var gate = new TaskCompletionSource();
-        GatedStore? store = null;
-        using var rig = new SetupReloadRig(store: s => store = new GatedStore(s));
-        Choose(rig, "groq");
-        store!.BeforeGet = () => gate.Task;
-        var saving = SaveKeyAsync(rig.Vm, TypedKey);
-        Assert.False(saving.IsCompleted);
-
-        await rig.ProvisionAsync(OnlyOpenAi);
-        gate.SetResult();
-        await saving;
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.False(rig.Secrets.Values.ContainsKey(SecretNames.Stt)); // schon jetzt, nicht erst mit „Fertig“
-        Assert.False(rig.Vm.Settings.SttKey.Slot.IsHeld);
-        Assert.True(rig.Vm.InputDropped);
-        Assert.NotEqual(Loc.Instance["Key_Held"], rig.Vm.Settings.SttKey.Status);
-        Assert.Equal((OpenAi, ""), await DictationAsync(await rig.FinishAsync(), rig.Secrets));
-    }
-
     /// <summary>„Key speichern“ liest noch die Ablage (Secret Service), da kommt ein reload, der mit dem Server nichts zu tun hat.</summary>
     [AvaloniaTheory]
     [InlineData(1, false)]

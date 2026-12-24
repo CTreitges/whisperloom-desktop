@@ -340,21 +340,24 @@ public static class SyncImport
     }
 
     /// <summary>
-    /// Zeile der Änderungsliste (stdout von <c>import</c>, Vorschau im Fenster). Eine Proxy-Adresse steht dort ohne Nutzer und
-    /// Passwort (FIX-PROXY P3), ein falscher Typ nur als „…“. Den Feldnamen liest die App ohne Rücksicht auf Groß-/Kleinschreibung.
+    /// Zeile der Änderungsliste (stdout von <c>import</c>, Vorschau im Fenster). Eine Proxy- oder Server-Adresse steht dort ohne
+    /// Nutzer und Passwort (FIX-PROXY P3), ein falscher Typ nur als „…“. Den Feldnamen liest die App ohne Rücksicht auf
+    /// Groß-/Kleinschreibung. Ändern sich nur die Zugangsdaten, sehen beide Seiten gleich aus.
     /// </summary>
     private static SettingsChange Change(string path, JsonNode? old, JsonNode? incoming, bool locked)
     {
         var isProxyUrl = path.Equals(SyncValidator.ProxyUrlPath, StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith(SyncValidator.ProxyUrlPath + ".", StringComparison.OrdinalIgnoreCase);
-        var (shownOld, shownNew) = isProxyUrl ? (ShownProxy(old), ShownProxy(incoming)) : SyncTree.Show(old, incoming);
+        var isServerUrl = path.Split('.').Contains(SyncTree.ServerUrlField, StringComparer.OrdinalIgnoreCase);
+        Func<string, string>? shorten = isProxyUrl ? ProxyAddress.WithoutCredentials : isServerUrl ? ServerUrlCheck.WithoutCredentials : null;
+        var (shownOld, shownNew) = shorten is null ? SyncTree.Show(old, incoming) : (ShownUrl(old, shorten), ShownUrl(incoming, shorten));
         return new SettingsChange(path, shownOld, shownNew, locked);
     }
 
-    private static string? ShownProxy(JsonNode? value) => value switch
+    private static string? ShownUrl(JsonNode? value, Func<string, string> shorten) => value switch
     {
         null => null,
-        JsonValue v when v.TryGetValue<string>(out var url) => JsonValue.Create(ProxyAddress.WithoutCredentials(url)).ToJsonString(),
+        JsonValue v when v.TryGetValue<string>(out var url) => JsonValue.Create(shorten(url)).ToJsonString(),
         _ => "…",
     };
 

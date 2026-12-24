@@ -20,6 +20,8 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     private readonly Func<AccessTarget> _target;
     private string? _deleted;
     private bool _leftBehind;
+    private bool _acted;
+    private bool _reading;
 
     /// <summary>Key mit festem Ziel (Eintrag): Er wird sofort gespeichert.</summary>
     public KeyFieldViewModel(string name, ISecretStore store, IAccessChecker checker, Func<(string ProviderId, string BaseUrl)> target)
@@ -66,6 +68,9 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     /// <summary>Vor dem Speichern eines eingegebenen Keys; der Einrichtungs-Assistent merkt sich, für welchen Server er war.</summary>
     internal Func<string, Task>? Saving { get; set; }
 
+    /// <summary>„Key speichern“ oder „Löschen“ beginnt; der Einrichtungs-Assistent merkt sich, in welcher Arbeitskopie zuletzt.</summary>
+    internal Action? Acting { get; set; }
+
     /// <summary>„Ersetzen …“ nur, wenn ein Key da ist (sonst ist „Key eingeben …“ die Hauptaktion).</summary>
     public bool CanReplace => IsSet && Editable;
 
@@ -102,7 +107,10 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     {
         try
         {
-            IsSet = await Slot.PeekAsync() is not null;
+            var isSet = await Slot.PeekAsync() is not null;
+            _reading = true;
+            IsSet = isSet;
+            _reading = false;
             OnPropertyChanged(nameof(StateText));
             if (IsSet && _leftBehind)
             {
@@ -118,7 +126,8 @@ public sealed partial class KeyFieldViewModel : ObservableObject
 
     /// <summary>
     /// Neue Arbeitskopie: offene Eingabe aus dem Feld der alten übernehmen (nicht, wenn der Key jetzt Fest ist), dazu die Meldung;
-    /// läuft dort noch „Verbindung testen“ oder ein Speichern, kommt das Ergebnis hier an.
+    /// läuft dort noch „Verbindung testen“ oder ein Speichern, kommt das Ergebnis hier an. Liest die alte nur neu ein, zählt das
+    /// hier nicht: Sie kennt weder einen hier wartenden Key noch eine hier vorgemerkte Löschung.
     /// </summary>
     internal void TakeInput(KeyFieldViewModel old)
     {
@@ -128,11 +137,15 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         }
         old.PropertyChanged += (_, e) =>
         {
+            if (_acted)
+            {
+                return; // hier wurde seitdem gespeichert oder gelöscht: Das Ergebnis von dort ist überholt
+            }
             if (e.PropertyName == nameof(Status))
             {
                 Status = old.Status;
             }
-            else if (e.PropertyName == nameof(IsSet))
+            else if (e.PropertyName == nameof(IsSet) && !old._reading)
             {
                 IsSet = old.IsSet;
             }
@@ -172,9 +185,10 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         var value = NewValue.Trim();
         NewValue = "";
         IsReplacing = false;
-        if (value.Length > 0 && Saving is { } saving)
+        if (value.Length > 0)
         {
-            await saving(value);
+            Act();
+            await (Saving?.Invoke(value) ?? Task.CompletedTask);
         }
         if (value.Length > 0 && await StoreAsync(value))
         {
@@ -195,6 +209,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     private async Task Delete()
     {
         Forget();
+        Act();
         try
         {
             // Nur der eigene Key ist umkehrbar: unter Firmen-Verwaltung liefert der Store beim Lesen ggf. den verteilten Firmen-Key,
@@ -249,6 +264,12 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         {
             Status = Loc.Instance["Key_Restored"];
         }
+    }
+
+    private void Act()
+    {
+        _acted = true;
+        Acting?.Invoke();
     }
 
     /// <summary>Rückgängig verfällt: gelöschten Key vergessen (jede Aktion, und wenn die Ansicht verschwindet).</summary>

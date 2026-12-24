@@ -3,7 +3,9 @@ using System.IO.Pipes;
 using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using WhisperLoom.App.Cli;
 using WhisperLoom.App.Instance;
+using WhisperLoom.App.Localization;
 using WhisperLoom.App.Services;
 
 namespace WhisperLoom.App.Tests.Instance;
@@ -235,4 +237,44 @@ public sealed class IpcPipeOwnershipTest
 
         Assert.Null(stream);
     }
+
+    /// <summary>
+    /// Läuft die App als Administrator, kommt das <c>reload</c> nach <c>import</c>, <c>provision</c> oder <c>join</c> nicht an. Der Befehl
+    /// endete trotzdem ohne ein Wort, und die App überschrieb die Änderung beim nächsten Speichern.
+    /// </summary>
+    [Theory]
+    [InlineData("import", "Fix_ReloadUnreachable")]
+    [InlineData("provision", "Fix_ReloadUnreachable")]
+    [InlineData("join", "Fix_ReloadUnreachableJoin")] // ein zweites join endet mit „schon verbunden“ oder legt ein zweites Gerät an
+    public async Task A_running_app_that_refuses_the_reload_is_reported(string verb, string text)
+    {
+        WindowsOnly();
+        var endpoint = Endpoint("reload");
+        await using var foreign = ForeignFirstInstance(endpoint, PipeAccessRights.ReadPermissions);
+
+        var (output, error) = await ReloadAsync(endpoint, verb);
+
+        Assert.Equal("", output);
+        Assert.Contains(error, new[] { "de", "en" }.Select(l => "warn " + Loc.LoadTable(l)[text])); // Sprache des Systems
+    }
+
+    [Fact]
+    public async Task Without_a_running_app_or_with_one_that_reloads_there_is_no_warning()
+    {
+        WindowsOnly();
+        var endpoint = Endpoint("quiet");
+        Assert.Equal(("", ""), await ReloadAsync(endpoint, "import"));
+
+        await using var server = new IpcServer(endpoint, (request, _) => Task.FromResult(new IpcResponse(true, request.Verb + "ed")));
+        server.Start();
+        Assert.Equal(("reloaded", ""), await ReloadAsync(endpoint, "import"));
+    }
+
+    private static Task<(string Output, string Error)> ReloadAsync(InstanceEndpoint endpoint, string verb) => Task.Run(() =>
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        Program.ReloadRunning(endpoint, new CliRequest(verb, ["datei.json"], new AppOptions(endpoint.DataDir), Json: false), output, error);
+        return (output.ToString().Trim(), error.ToString().Trim());
+    });
 }
