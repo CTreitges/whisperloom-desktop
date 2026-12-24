@@ -55,7 +55,8 @@ MODUS, ADRESSE = "desktop.proxyMode", "desktop.proxyUrl"
 
 @pytest.fixture
 def protokoll():
-    """log.propagate ist aus, caplog sieht deshalb nichts."""
+    """log.propagate ist aus, caplog sieht deshalb nichts. Zuerst einrichten: Mit fremdem Handler bliebe der Level aus."""
+    log.einrichten()
     zeilen = []
     fang = logging.Handler()
     fang.emit = lambda r: zeilen.append(r.getMessage())
@@ -177,6 +178,8 @@ FEST_MANUELL = ("fixed", "manual")
     ({MODUS: FEST_MANUELL, ADRESSE: ("fixed", FALSCH)}, {ADRESSE: ("fixed", FALSCH)}, {}),
     # Das „manuell“ der Gruppe fällt mit ihrer Adresse weg, der Modus der Firma gilt wieder.
     ({MODUS: ("fixed", "system")}, {MODUS: FEST_MANUELL, ADRESSE: ("fixed", FALSCH)}, {MODUS: ("fixed", "system")}),
+    # Eine leere Adresse der Firma ist auch keine.
+    ({MODUS: FEST_MANUELL, ADRESSE: ("fixed", "")}, {ADRESSE: ("fixed", FALSCH)}, {ADRESSE: ("fixed", "")}),
     # Andere Modi brauchen keine Adresse.
     ({MODUS: ("fixed", "off"), ADRESSE: ("fixed", FALSCH)}, {}, {MODUS: ("fixed", "off")}),
     ({ADRESSE: ("fixed", "")}, {}, {ADRESSE: ("fixed", "")}),
@@ -190,8 +193,8 @@ def test_firma_und_gruppe(einst, firma, gruppe, erwartet):
     assert _wirksam(einst, fid, "g_v") == erwartet
 
 
-@pytest.mark.parametrize("sprache,hinweis", [("de", "Die Geräte bekommen diese Adresse nicht"),
-                                             ("en", "Devices do not receive this address")])
+@pytest.mark.parametrize("sprache,hinweis", [("de", "Diese Adresse nimmt der Server nicht an"),
+                                             ("en", "The server does not accept this address")])
 def test_portal_zeigt_den_hinweis_am_feld(app, einst, uhr, sprache, hinweis):
     fid = neue_firma(einst, "firma-a")["id"]
     _gruppe(einst, fid)

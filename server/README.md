@@ -198,8 +198,10 @@ Umgebung (Keys, Codes). Ein Fehler in der Datei ändert nichts (vorheriger Stand
 beim Start bricht der Server mit Fehlerklasse und Zeilennummer ab, ohne den Inhalt der Zeile (sie könnte einen Key
 enthalten). Firmen, die aus der Datei verschwinden, werden gesperrt, nicht gelöscht.
 
-Ausnahme: Eine Proxy-Adresse (`desktop.proxyUrl`), die die App nicht annimmt, hält weder den Start noch das Neuladen auf.
-Der Server verteilt sie nicht, der Rest der Datei gilt. Bleibt dadurch keine Adresse übrig, entfällt auch
+Ausnahme: Eine Proxy-Adresse (`desktop.proxyUrl`), die der Server nicht annimmt, hält weder den Start noch das Neuladen auf.
+Er verteilt sie nicht, der Rest der Datei gilt. Die Prüfung ist etwas strenger als die der App: Auch Umlaute im Namen (als
+`xn--…` schreiben), `HTTP://` in Großbuchstaben und Kurzformen wie `1.2.3` fallen weg. Ist nur die Adresse einer Gruppe
+unbrauchbar, gilt dort die der Firma. Bleibt dadurch keine Adresse übrig, entfällt auch
 `desktop.proxyMode: manual`. Das Log nennt Firma, Gruppe und Feld, nie die Adresse:
 `adresse unbrauchbar, nicht verteilt firma=muster feld=desktop.proxyUrl`. Dasselbe gilt für Adressen, die ein älterer
 Server über das Portal gespeichert hat; dort steht zusätzlich ein Hinweis am Feld. Verbundene Geräte behalten ihren
@@ -443,7 +445,7 @@ machine). With `local_only` and a non-local `WL_BASE_URL`, `serve` always warns,
 | `password` (default, together with `password_totp`) | Password, TOTP optional per account. If a company allows both, the first sign-in offers the setup with “Set up later”; accounts with TOTP keep entering their code. |
 | `trusted_header` | Upstream sign-in (Authelia, oauth2-proxy, Authentik). The user-name header counts only from `WL_TRUSTED_PROXIES` and is ignored from any other address. The user name must exist as an admin. Trust only the proxy's exact address (`/32`), never a whole Docker or office network: anything sending from a trusted address can claim any admin. The proxy must set or overwrite the header on every request (Caddy `copy_headers` from 2.11.2); a repeated header is rejected. |
 | `local_only` | Portal without sign-in, only directly on the server machine (`127.0.0.1`/`::1`, local Host header, no `X-Forwarded-*`). Other addresses get 403. Never use behind a reverse proxy on the same machine: nginx with a default `proxy_pass http://127.0.0.1:8080` (no `X-Forwarded-For`) looks local to the server, so anyone on the internet would be instance admin. `serve` only starts on loopback (`--host 127.0.0.1` or `::1`) and aborts with a message otherwise, also inside Docker (`0.0.0.0`). |
-| `file` | No portal, no admin sign-in. Companies, groups, policy and keys come from `WL_CONFIG_FILE` (YAML or JSON, `env:NAME` references for secrets), re-read on SIGHUP and on file change. An error at startup aborts with error class and line number only, never the line's content. Approve devices via `autoApprove` or `device-approve`. |
+| `file` | No portal, no admin sign-in. Companies, groups, policy and keys come from `WL_CONFIG_FILE` (YAML or JSON, `env:NAME` references for secrets), re-read on SIGHUP and on file change. An error at startup aborts with error class and line number only, never the line's content. Exception: a proxy address the server does not accept (`desktop.proxyUrl`) is left out and named in the log, everything else applies. Approve devices via `autoApprove` or `device-approve`. |
 
 Each company may restrict the instance's methods further (page “Company”, owners only).
 

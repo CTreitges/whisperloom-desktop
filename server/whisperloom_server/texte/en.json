@@ -204,7 +204,7 @@
   "h.totp_falsch": "The code is wrong. Please enter the current code.",
   "h.wert": "This value is not allowed.",
   "h.proxy_adresse": "This address does not work. A valid example is http://proxy.company.local:3128. Write special characters in the name as xn--….",
-  "h.proxy_unbrauchbar": "Devices do not receive this address because it does not work. A valid example is http://proxy.company.local:3128. Write special characters in the name as xn--….",
+  "h.proxy_unbrauchbar": "The server does not accept this address, so devices do not receive it. In a group the company address applies instead; without a valid one, “Manual” is dropped too. A valid example is http://proxy.company.local:3128. Write special characters in the name as xn--….",
   "h.pfad_unbekannt": "Unknown setting.",
   "h.kuerzel_fest": "Keyboard shortcuts cannot be locked.",
   "h.anbieter": "Please choose a provider.",

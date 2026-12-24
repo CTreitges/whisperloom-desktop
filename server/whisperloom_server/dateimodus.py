@@ -1,8 +1,8 @@
 """Datei-Modus (WL_AUTH_MODES=file): Firmen, Gruppen, Richtlinie und Keys aus einer YAML- oder JSON-Datei, ohne Portal.
 
 Gelesen beim Start, bei SIGHUP (POSIX) und wenn sich die Datei ändert (Prüfung alle 2 s). Ein Fehler in der Datei
-ändert nichts: der vorige Stand bleibt, das Log nennt nur Firma/Pfad und Fehlerklasse. Ausnahme: Eine Proxy-Adresse,
-die die App nicht annimmt, lässt der Server weg und nennt das Feld im Log; der Rest gilt. Werte der Form `env:NAME`
+ändert nichts: der vorige Stand bleibt, das Log nennt nur Firma/Pfad und Fehlerklasse. Ausnahme: Eine unbrauchbare
+Proxy-Adresse lässt der Server weg und nennt das Feld im Log; der Rest gilt. Werte der Form `env:NAME`
 (Keys, Codes) liest der Server aus der Umgebung, damit keine Keys in der Datei stehen müssen.
 Format: server/README.md „Datei-Modus“, Beispiel server/beispiele/firmen.yaml.
 """

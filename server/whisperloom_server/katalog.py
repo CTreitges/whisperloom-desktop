@@ -147,7 +147,7 @@ def proxy_adresse_ok(text: str) -> bool:
 
 
 def gespeicherte_adresse_ok(wert) -> bool:
-    """Für Werte, die schon gespeichert sind: Ältere Server nahmen auch Adressen an, die die App ablehnt. None = im
+    """Für Werte, die schon gespeichert sind: Ältere Server nahmen auch Adressen an, die [proxy_adresse_ok] ablehnt. None = im
     Datei-Modus verworfen (richtlinie.adresse_verwerfen)."""
     return isinstance(wert, str) and (not wert or proxy_adresse_ok(wert))
 

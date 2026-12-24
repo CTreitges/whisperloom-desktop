@@ -37,7 +37,7 @@ def _schreiben(con: sqlite3.Connection, firma_id: str, gruppe_id: str, pfad: str
 
 
 def adresse_verwerfen(con: sqlite3.Connection, firma_id: str, gruppe_id: str, stufe: str) -> None:
-    """Datei-Modus: Hier steht eine Proxy-Adresse, die die App nicht annimmt. Gespeichert wird nur das, nicht die Adresse
+    """Datei-Modus: Hier steht eine Proxy-Adresse, die der Server nicht annimmt. Gespeichert wird nur das, nicht die Adresse
     (sie kann ein Passwort enthalten); [aufloesen] und [unbrauchbare_melden] behandeln sie wie einen alten Wert."""
     _schreiben(con, firma_id, gruppe_id, PROXY_ADRESSE, stufe, None)
 
@@ -68,7 +68,8 @@ def aufloesen(con: sqlite3.Connection, firma_id: str, gruppe_id: str | None) -> 
     kaputt = [ebene for ebene in ebenen if adresse_unbrauchbar(ebene)]
     for ebene in kaputt:
         del ebene[PROXY_ADRESSE]
-    if kaputt and not any(PROXY_ADRESSE in ebene for ebene in ebenen):
+    stufe, uebrig = {**ebenen[0], **ebenen[1]}.get(PROXY_ADRESSE, ("", ""))
+    if kaputt and stufe != "free" and not uebrig:
         for ebene in ebenen:
             if ebene.get(PROXY_MODUS, ("", None))[1] == "manual":
                 del ebene[PROXY_MODUS]
