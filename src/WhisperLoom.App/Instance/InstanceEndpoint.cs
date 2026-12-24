@@ -179,7 +179,8 @@ internal sealed class InstanceEndpoint
     /// <summary>
     /// $XDG_RUNTIME_DIR gehört der Sitzung, nicht der App: nur prüfen, nie anlegen und nie die Rechte ändern. Privat heißt eigener
     /// Besitzer und genau 700, wie es die XDG-Vorgabe verlangt. Beides liest statx am geöffneten Deskriptor. Dass open gelingt,
-    /// beweist den Besitz nicht: Ein fremder Besitzer könnte die Rechte zwischen open und Prüfung auf 700 setzen.
+    /// beweist den Besitz nicht: Ein fremder Besitzer könnte die Rechte zwischen open und Prüfung auf 700 setzen. Vom Elternordner zählt
+    /// nur das Schreibrecht für andere; wer XDG_RUNTIME_DIR selbst setzt, wählt auch die Ordner darüber.
     /// </summary>
     // Doku: specifications.freedesktop.org/basedir-spec/latest („MUST be owned by the user … access mode MUST be 0700“) und
     // man7.org/linux/man-pages/man2/statx.2.html (abgerufen 2026-12-24).
