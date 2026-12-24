@@ -132,9 +132,24 @@ def test_warnung_beim_start_an_nicht_loopback_ohne_vertraute_proxys(einst, capsy
     assert "WL_CLIENT_IP_PROXIES" in fehler and fehler.startswith("warnung:")
 
 
-@pytest.mark.parametrize("host, proxys", [("127.0.0.1", ""), ("::1", ""), ("[::1]", ""), ("localhost", ""),
-                                          ("0.0.0.0", "172.30.0.1/32")])  # noqa: S104
-def test_keine_warnung_an_loopback_oder_mit_vertrautem_proxy(tmp_path, uhr, capsys, host, proxys):
-    for feld in ("vertraute_proxies", "client_ip_proxies"):
-        cli.serve_pruefen(neue_einst(tmp_path / feld, uhr, **{feld: netze_lesen(proxys)}), host)
-        assert capsys.readouterr().err == ""
+@pytest.mark.parametrize("basis", ["https://wl.example.com", "http://192.168.1.5:8080", "http://[::1"])
+@pytest.mark.parametrize("host", ["127.0.0.1", "::1", "localhost"])
+def test_warnung_an_loopback_wenn_die_basis_url_nicht_lokal_ist(tmp_path, uhr, capsys, host, basis):
+    """README-Hauptfall: Caddy/nginx auf demselben Rechner leitet an 127.0.0.1 weiter, alle Besucher teilen diese Adresse."""
+    cli.serve_pruefen(neue_einst(tmp_path, uhr, basis_url=basis), host)
+    fehler = capsys.readouterr().err
+    assert fehler.startswith(f"warnung: WL_BASE_URL {basis} ") and "WL_CLIENT_IP_PROXIES" in fehler
+
+
+@pytest.mark.parametrize("basis", ["http://127.0.0.1:8080", "http://localhost:8080", "http://[::1]:8080"])
+@pytest.mark.parametrize("host", ["127.0.0.1", "::1", "[::1]", "localhost"])
+def test_keine_warnung_an_loopback_mit_lokaler_basis_url(tmp_path, uhr, capsys, host, basis):
+    cli.serve_pruefen(neue_einst(tmp_path, uhr, basis_url=basis), host)
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize("host, proxys", [("127.0.0.1", "127.0.0.1/32"), ("0.0.0.0", "172.30.0.1/32")])  # noqa: S104
+@pytest.mark.parametrize("feld", ["vertraute_proxies", "client_ip_proxies"])
+def test_keine_warnung_mit_vertrautem_proxy(tmp_path, uhr, capsys, host, proxys, feld):
+    cli.serve_pruefen(neue_einst(tmp_path, uhr, **{feld: netze_lesen(proxys)}), host)
+    assert capsys.readouterr().err == ""

@@ -70,7 +70,7 @@ jobs:
           exit 1
       - if: always()
         run: docker logs wl || true
-      # W2-SRV2: Proxy-Aufruf gegen einen Fake-Anbieter im Compose-Netz (Freigabe nur dieses Netzes per WL_UPSTREAM_ALLOW).
+      # W2-SRV2: Proxy-Aufruf gegen einen Fake-Anbieter im Compose-Netz (WL_UPSTREAM_ALLOW gibt nur dessen feste Adresse frei).
       - name: Compose mit Fake-Anbieter starten
         working-directory: server
         run: |
