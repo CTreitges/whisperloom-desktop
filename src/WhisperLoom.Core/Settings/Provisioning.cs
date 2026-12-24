@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Contracts;
@@ -30,10 +31,13 @@ public sealed record ProvisioningPlan(
     /// <summary>TD-A4: feste (Fest-)Pfade, deren abgeschaltetes Modell auf den Nachfolger ging — fürs Log, nur Pfade.</summary>
     public IReadOnlyList<string> RetiredFixed { get; init; } = [];
 
-    /// <summary>Kurzbericht ohne Werte: geänderte Pfade, gesetzte Zugänge, Sperren.</summary>
+    /// <summary>
+    /// Kurzbericht ohne Werte: geänderte Pfade, gesetzte Zugänge, Sperren. Ein ausgelassener Wert (der Nutzer hat die Vorgabe
+    /// selbst geändert) steht nicht als <c>setting</c> da.
+    /// </summary>
     public IEnumerable<string> Summary()
     {
-        foreach (var c in Changes)
+        foreach (var c in Changes.Where(c => !c.Locked))
         {
             yield return $"setting {c.Path}";
         }
@@ -128,13 +132,23 @@ public static class Provisioning
         var retiredFixed = (file.RetiredModels ?? []).Concat(preview.RetiredModels).Distinct(StringComparer.Ordinal).Where(policy.IsLocked).ToList();
         if (preview.Settings is not null)
         {
+            // Eine Vorgabe, die der Nutzer geändert hat, steckt nicht in preview.Settings: Ihr Typ fiele erst bei „Auf
+            // Firmenvorgabe zurücksetzen“ auf. Deshalb hier einmal zur Probe zurücksetzen.
+            try
+            {
+                ManagedDefaults.Reset(preview.Settings, policy);
+            }
+            catch (JsonException e)
+            {
+                errors.Add($"Falscher Typ bei {e.Path ?? "?"}");
+            }
             // Vorgaben (Stufe „Vorgabe“) ebenfalls auf den Nachfolger, sonst setzte „Zurücksetzen“ das alte Modell.
             policy = RetiredModels.ApplyDefaults(policy, preview.Settings).Policy;
         }
         warnings.AddRange(retiredFixed.Select(p => $"{p}: festes Modell abgeschaltet, auf den Nachfolger umgestellt"));
 
         var secrets = preview.Settings is null ? new Dictionary<string, string>() : MapSecrets(preview.Settings, file.Secrets, errors, warnings);
-        if (file.Policy?["lockSettings"]?.GetValueKind() is System.Text.Json.JsonValueKind.True && secrets.Count > 0)
+        if (file.Policy?["lockSettings"]?.GetValueKind() is JsonValueKind.True && secrets.Count > 0)
         {
             policy = policy with { Locked = [.. policy.Locked, .. secrets.Keys.Order(StringComparer.Ordinal).Select(n => "secrets." + n)] };
         }

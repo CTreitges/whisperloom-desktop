@@ -24,6 +24,7 @@ public sealed partial class CompanyJoinViewModel : ObservableObject
     private readonly ManagementService _service;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private CancellationTokenSource? _poll;
+    private string? _enrolledCode;
 
     /// <param name="delay">Wartezeit zwischen zwei Abfragen; Tests ersetzen sie.</param>
     public CompanyJoinViewModel(ManagementService service, Func<TimeSpan, CancellationToken, Task>? delay = null)
@@ -113,9 +114,14 @@ public sealed partial class CompanyJoinViewModel : ObservableObject
     {
         var (url, urlError) = EnrollInput.NormalizeServer(Server);
         var code = EnrollInput.NormalizeCode(Code);
+        // Schon bei diesem Server angemeldet, nur die Konfiguration kam nicht an (Antwort unlesbar, Sperre): neu abgleichen, ohne Code
+        // oder mit dem der Anmeldung. Ein anderer Code kann zu einer anderen Firma gehören: Dann bleibt es bei „schon verbunden“.
+        var m = _service.Settings.Management;
+        var registered = string.Equals(url, m.ServerUrl, StringComparison.OrdinalIgnoreCase) && m.State is "pending" or "approved" or "blocked"
+            && (string.IsNullOrWhiteSpace(Code) || (code is not null && code == _enrolledCode));
         ServerError = urlError is null ? "" : Loc.Instance[urlError];
-        CodeError = code is null ? Loc.Instance["Company_CodeInvalid"] : "";
-        if (url is null || code is null)
+        CodeError = code is null && !registered ? Loc.Instance["Company_CodeInvalid"] : "";
+        if (url is null || (code is null && !registered))
         {
             // Meldung am Feld, Fokus auf das erste fehlerhafte Feld (Richtlinie 03 §3.4); der Kasten bleibt Server-Antworten.
             Status = "";
@@ -125,9 +131,15 @@ public sealed partial class CompanyJoinViewModel : ObservableObject
         }
         Phase = JoinPhase.Joining;
         Status = "";
+        if (m.State is "none" or "revoked")
+        {
+            _enrolledCode = code;
+        }
         try
         {
-            Handle(await _service.JoinAsync(url, code, EnrollInput.DefaultDeviceName(), CancellationToken.None));
+            Handle(registered
+                ? await _service.SyncAsync(CancellationToken.None)
+                : await _service.JoinAsync(url, code!, EnrollInput.DefaultDeviceName(), CancellationToken.None));
         }
         catch (ManagementException e)
         {

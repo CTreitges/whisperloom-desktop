@@ -49,6 +49,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   app reloads its settings from outside, the preview expires and the file has to be chosen again. Names from
   the file can no longer add lines to the preview and are shortened there; they are stored unchanged. Differences in spaces
   only are visible in the list of changes.
+- **Broken import files**: an empty list entry (`null`) in own modes, providers or other lists and half a character pair
+  (`"\ud800"`), also in a field name, no longer crash the preview, `import` or `provision`; a message says what is wrong
+  and nothing is imported. An answer of the company server with an empty entry in a known list is rejected as a whole.
+- **Command line without access to the data folder**: `key`, `update` and `join` print a message and end with exit code 1
+  instead of crashing; `export` no longer writes a file with default values in that case. A running app that cannot read its
+  settings on `reload` keeps the current ones. `provision` no longer lists values it left out as `setting …`.
 - **Company server over `http://`**: `WhisperLoom join` and `WhisperLoom provision` now print the same warning as the setup
   wizard when the address is on a private network; both still go through. The example logon script no longer stops at `warn` lines in Windows PowerShell 5.1.
 - **Settings window** (W3-PERF): Tab right after ↑/↓ in the sidebar no longer leaves nothing focused (focus returns to
@@ -69,7 +75,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Company server** (#95): new variable `WL_CLIENT_IP_PROXIES` names a reverse proxy only for the client address (rate
   limits, sign-in lock), never for the sign-in header of `trusted_header`. The Compose example uses it with a fixed
   network (`172.30.0.0/24`), so failed sign-ins of one visitor no longer lock out everyone; `serve` warns on a
-  non-loopback address when neither it nor `WL_TRUSTED_PROXIES` is set. Existing settings keep working.
+  non-loopback address when neither it nor `WL_TRUSTED_PROXIES` is set, and on a loopback address too if
+  `WL_BASE_URL` is not local (reverse proxy on the same machine). Existing settings keep working.
 - **Command line**: a command runs exactly once even if the last text was very long. Before, the answer became
   unreadable from roughly 15,000 characters on; `toggle`, `start`, `process-selection` and the window verbs were then
   sent up to 50 times (which could trigger many paid model calls), and `status --json` reported the running app as
@@ -80,15 +87,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Command channel on Windows** (security audit F5, #90): the app creates its named pipe only if the name does not exist
   yet and keeps an instance of its own open at all times. If another program holds the name, the app serves nothing
   there, writes one log line (`ipc.listen.failed`) and retries every second. Before running a command it checks that the
-  caller is the own account (`ipc.caller.rejected`). The command line reports that WhisperLoom is not running instead of
-  crashing when the pipe belongs to someone else.
+  caller is the own account (`ipc.caller.rejected`). When the pipe belongs to someone else, the command line no longer
+  crashes: commands that need the running app report that WhisperLoom is not running (exit 3); `toggle` and the others
+  that can start the app report that it does not answer if the own app is already running (exit 1).
 - **Command line output**: names and field names from a foreign file can no longer write control characters to the
   terminal, not even through characters such as “←” that some console code pages turn into a control byte (shown as “?”).
   Redirected output stays UTF-8, and `--json` is unchanged.
 - **Malformed answers of the company server**: the app rejects an answer with duplicate fields, wrong types or missing
-  required parts as a whole before it writes anything, and the next sync continues normally. Before, such an answer
-  could stop the sync until the restart or leave a half-written state; status 200 without a readable body counted as
-  “unchanged”.
+  required parts as a whole before it writes anything, and the next sync continues normally. Exceptions are fields it
+  drops, including permitted `desktop` fields and whole sections of the wrong type. Before, such an answer could stop the
+  sync until the restart or leave a half-written state; status 200 without a readable body counted as “unchanged”. A
+  default of the wrong type is now rejected even if you changed that setting yourself; “Reset to company default” no
+  longer fails on one that is already stored. If the first configuration after joining is unreadable, “Connect” with
+  the same company code tries the sync again while the window is still open, instead of reporting that the device is
+  already connected.
 - **Company sync** (security audit F3): the app now takes only the settings the company server offers in its catalog
   (plus company-defined providers) from a sync. Everything else in the server's answer is dropped and the value on the
   device stays: the path of a local vocabulary file, own Whisper files, local servers, own modes and which one is

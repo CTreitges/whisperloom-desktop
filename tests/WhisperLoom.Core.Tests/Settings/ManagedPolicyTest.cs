@@ -81,6 +81,28 @@ public class ManagedPolicyTest
         Assert.Equal("beautify", second.Settings.Refine.Stage); // Original unverändert
     }
 
+    /// <summary>
+    /// Todo 01a2a093: Hat der Nutzer die Vorgabe geändert, kommt ihr neuer Wert nicht in die Einstellungen. Ein falscher Typ
+    /// blieb deshalb unbemerkt in der Richtlinie, und „Auf Firmenvorgabe zurücksetzen“ brach mit einer Ausnahme ab.
+    /// </summary>
+    [Theory]
+    [InlineData("\"viel\"")]
+    [InlineData("null")]
+    [InlineData("{}")]
+    public void A_default_of_the_wrong_type_is_an_error_even_if_the_user_changed_the_value(string wrong)
+    {
+        var first = Plan("""{"history":{"size":25},"policy":{"levels":{"history.size":"default"}}}""");
+        var edited = SettingsJson.Deserialize(SettingsJson.Serialize(first.Settings!));
+        edited.History.Size = 100;
+        var own = SyncImport.ApplyPolicy(first.Settings!, edited, first.Policy).Settings!;
+        Assert.Equal(["history.size"], own.Management.Overrides);
+
+        var second = Plan("""{"history":{"size":WRONG},"policy":{"levels":{"history.size":"default"}}}""".Replace("WRONG", wrong), own);
+
+        Assert.False(second.CanApply);
+        Assert.Equal(["Falscher Typ bei $.history.size"], second.Errors);
+    }
+
     [Fact]
     public void User_import_of_a_default_path_counts_as_override_and_same_value_does_not()
     {

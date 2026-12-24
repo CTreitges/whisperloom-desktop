@@ -20,7 +20,7 @@ internal static class JoinCommand
         {
             target = new FileManagedTarget(new SettingsStore(dataDir), new PolicyStore(dataDir));
         }
-        catch (Exception e) when (e is JsonException or NotSupportedException or IOException)
+        catch (Exception e) when (e is JsonException or NotSupportedException or IOException or UnauthorizedAccessException)
         {
             errors.WriteLine($"error settings.json bzw. policy.json unlesbar ({e.GetType().Name})");
             return 1;
@@ -55,9 +55,9 @@ internal static class JoinCommand
             errors.WriteLine($"error offline: {ManagementTexts.Error("offline")}");
             return 1;
         }
-        catch (Exception e) when (e is IOException or ArgumentException)
+        catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException)
         {
-            errors.WriteLine($"error {e.GetType().Name}");
+            errors.WriteLine($"error {(e is UnauthorizedAccessException ? e.Message : e.GetType().Name)}");
             return 1;
         }
         var m = target.Settings.Management;

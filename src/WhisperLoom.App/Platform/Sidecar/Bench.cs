@@ -102,7 +102,7 @@ internal static class Bench
         {
             return new SettingsStore(dataDir).Load();
         }
-        catch (Exception e) when (e is System.Text.Json.JsonException or IOException or NotSupportedException)
+        catch (Exception e) when (e is System.Text.Json.JsonException or IOException or NotSupportedException or UnauthorizedAccessException)
         {
             return new WhisperLoomSettings();
         }

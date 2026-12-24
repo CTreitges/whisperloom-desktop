@@ -20,7 +20,8 @@ public sealed class PolicyStore(string dataDir)
     public string FixedPath { get; } = Path.Combine(dataDir, "policy-fixed.json");
 
     /// <exception cref="JsonException">Datei ist kein gültiges JSON.</exception>
-    public PolicySettings Load() => File.Exists(FilePath) ? PolicyJson.Deserialize(File.ReadAllText(FilePath)) : PolicySettings.None;
+    /// <exception cref="UnauthorizedAccessException">Kein Zugriff auf Datei oder Datenordner.</exception>
+    public PolicySettings Load() => DataFile.ReadOrNull(FilePath) is { } json ? PolicyJson.Deserialize(json) : PolicySettings.None;
 
     public void Save(PolicySettings policy) => Write(FilePath, PolicyJson.Serialize(policy));
 

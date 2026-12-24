@@ -10,6 +10,7 @@ import ipaddress
 import os
 import sys
 import time
+from urllib.parse import urlsplit
 
 from . import __version__, auth, db, firmen, konten, krypto, schluessel, ssrf
 from .config import Einstellungen, KonfigFehler, lade_master
@@ -221,6 +222,13 @@ def loopback(host: str) -> bool:
         return False
 
 
+def _basis_lokal(basis_url: str) -> bool:
+    try:
+        return loopback(urlsplit(basis_url).hostname or "")
+    except ValueError:  # z. B. "http://[::1"
+        return False
+
+
 def serve_pruefen(einst: Einstellungen, host: str) -> None:
     """local_only nur an Loopback (Review N-13): Gebunden an alle Adressen wäre das Portal aus dem Netz erreichbar und
     hinge allein an der Header-Prüfung in netz.ist_lokal. Grenze: Ein Reverse-Proxy auf demselben Rechner, der an
@@ -228,9 +236,21 @@ def serve_pruefen(einst: Einstellungen, host: str) -> None:
     if "local_only" in einst.anmeldearten and not loopback(host):
         raise CliFehler(f"local_only nur mit --host 127.0.0.1 bzw. ::1 (nicht {host}); "
                         "für Zugriff über das Netz eine Anmeldeart mit Passwort oder trusted_header wählen")
-    # Audit F9: Hinter einem Proxy sähe der Server ohne vertraute Proxys alle Besucher unter einer Adresse.
-    if not loopback(host) and not einst.vertraute_proxies and not einst.client_ip_proxies:
-        print(f"warnung: --host {host} ohne WL_CLIENT_IP_PROXIES oder WL_TRUSTED_PROXIES – hinter einem Reverse-Proxy "
+
+
+def serve_warnen(einst: Einstellungen, host: str) -> None:
+    """Audit F9: Hinter einem Proxy sähe der Server ohne vertraute Proxys alle Besucher unter einer Adresse. An Loopback
+    verrät das die öffentliche Adresse: Von außen kommt dort nur an, was ein Proxy weiterreicht. Erst nach create_app
+    aufrufen, damit ein Start mit kaputter Datei nur seinen Fehler zeigt."""
+    if (not loopback(host) or not _basis_lokal(einst.basis_url)) and not einst.vertraute_proxies and not einst.client_ip_proxies:
+        if "local_only" in einst.anmeldearten:
+            # Der Rat unten sperrte hier auch den eigenen Browser aus (netz.ist_lokal); gefährlich ist der Proxy selbst.
+            print(f"warnung: WL_BASE_URL {einst.basis_url} mit local_only – local_only nie hinter einem Reverse-Proxy "
+                  "betreiben: Ohne X-Forwarded-For gilt jeder Besucher als lokal und kommt ohne Login ins Portal; eine "
+                  "andere Anmeldeart wählen oder WL_BASE_URL auf die lokale Adresse setzen", file=sys.stderr)
+            return
+        anlass = f"WL_BASE_URL {einst.basis_url}" if loopback(host) else f"--host {host}"
+        print(f"warnung: {anlass} ohne WL_CLIENT_IP_PROXIES oder WL_TRUSTED_PROXIES – hinter einem Reverse-Proxy "
               "zählen Rate-Limits und Login-Sperre alle Besucher als eine Adresse; WL_CLIENT_IP_PROXIES auf die Adresse "
               "des Proxys setzen (siehe README „Reverse-Proxy“)", file=sys.stderr)
 
@@ -252,7 +272,9 @@ def main(argv: list[str] | None = None, einst: Einstellungen | None = None) -> i
             if a.init:
                 init(einst)
             # Ohne proxy_headers: Client-IP und trusted_header wertet netz.py anhand WL_TRUSTED_PROXIES aus.
-            uvicorn.run(create_app(einst), host=a.host, port=a.port, proxy_headers=False, access_log=False,
+            app = create_app(einst)
+            serve_warnen(einst, a.host)
+            uvicorn.run(app, host=a.host, port=a.port, proxy_headers=False, access_log=False,
                         server_header=False)
             return 0
         print(ausfuehren(a, einst))

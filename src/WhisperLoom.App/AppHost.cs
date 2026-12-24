@@ -171,7 +171,7 @@ public sealed partial class AppHost
             }
             return "reloaded";
         }
-        catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException or IOException)
+        catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException or IOException or UnauthorizedAccessException)
         {
             Log.Event("settings.reload", ("status", "failed"), ("errorClass", e.GetType().Name));
             return "error";

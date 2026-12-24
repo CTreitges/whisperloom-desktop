@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.Input;
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.Services;
@@ -104,7 +105,17 @@ public sealed partial class SettingsViewModel
     {
         await Pending;
         var before = _controller.Settings;
-        var after = source.Reset(before, path);
+        WhisperLoomSettings after;
+        try
+        {
+            after = source.Reset(before, path);
+        }
+        catch (JsonException)
+        {
+            // Vorgabe mit falschem Typ aus einer policy.json, die eine ältere Version noch angenommen hat: nichts ändern.
+            SaveStatus = Loc.Instance["Company_Err_config_invalid"];
+            return;
+        }
         // W2-FIX (Prüfer-Befund 1): Die Vorgabe kann ein anderes Ziel haben (Host, eigener Anbieter gleicher ID, Proxy). Eigene
         // Keys, die danach neu dorthin gingen, verwerfen wie beim Import (K1).
         var stored = await Cli.SyncCommands.StoredKeysAsync(_secrets, CancellationToken.None, before,
