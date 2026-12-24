@@ -128,7 +128,7 @@ def test_ci_override_gibt_nur_den_fake_anbieter_im_festen_netz_frei():
 
 
 def test_warnung_beim_start_an_nicht_loopback_ohne_vertraute_proxys(einst, capsys):
-    cli.serve_pruefen(einst, "0.0.0.0")  # noqa: S104 (Docker-Standard, Test der Warnung)
+    cli.serve_warnen(einst, "0.0.0.0")  # noqa: S104 (Docker-Standard, Test der Warnung)
     fehler = capsys.readouterr().err
     assert "WL_CLIENT_IP_PROXIES" in fehler and fehler.startswith("warnung:")
 
@@ -137,14 +137,25 @@ def test_warnung_beim_start_an_nicht_loopback_ohne_vertraute_proxys(einst, capsy
 @pytest.mark.parametrize("host", ["127.0.0.1", "::1", "localhost"])
 def test_warnung_an_loopback_wenn_die_basis_url_nicht_lokal_ist(tmp_path, uhr, capsys, host, basis):
     """README-Hauptfall: Caddy/nginx auf demselben Rechner leitet an 127.0.0.1 weiter, alle Besucher teilen diese Adresse."""
-    cli.serve_pruefen(neue_einst(tmp_path, uhr, basis_url=basis), host)
+    cli.serve_warnen(neue_einst(tmp_path, uhr, basis_url=basis), host)
     fehler = capsys.readouterr().err
     assert fehler.startswith(f"warnung: WL_BASE_URL {basis} ") and "WL_CLIENT_IP_PROXIES" in fehler
 
 
+def test_serve_warnt_beim_start_und_startet_trotzdem(tmp_path, uhr, capsys, monkeypatch):
+    """Der Weg über die Befehlszeile; mit kaputter Datei kommt keine Warnung (test_dateimodus: erste Zeile „fehler: “)."""
+    import uvicorn
+
+    gestartet = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: gestartet.append(kw["host"]))
+    assert cli.main(["serve", "--host", "127.0.0.1"], neue_einst(tmp_path, uhr, basis_url="https://wl.example.com")) == 0
+    assert gestartet == ["127.0.0.1"]
+    assert capsys.readouterr().err.startswith("warnung: WL_BASE_URL https://wl.example.com ")
+
+
 def test_warnung_bei_local_only_raet_vom_proxy_ab(tmp_path, uhr, capsys):
     einst = neue_einst(tmp_path, uhr, anmeldearten=("local_only",), basis_url="https://wl.example.com")
-    cli.serve_pruefen(einst, "127.0.0.1")
+    cli.serve_warnen(einst, "127.0.0.1")
     fehler = capsys.readouterr().err
     assert fehler.startswith("warnung: ") and "local_only nie hinter einem Reverse-Proxy" in fehler
     assert "WL_CLIENT_IP_PROXIES" not in fehler
@@ -153,12 +164,12 @@ def test_warnung_bei_local_only_raet_vom_proxy_ab(tmp_path, uhr, capsys):
 @pytest.mark.parametrize("basis", ["http://127.0.0.1:8080", "http://localhost:8080", "http://[::1]:8080"])
 @pytest.mark.parametrize("host", ["127.0.0.1", "::1", "[::1]", "localhost"])
 def test_keine_warnung_an_loopback_mit_lokaler_basis_url(tmp_path, uhr, capsys, host, basis):
-    cli.serve_pruefen(neue_einst(tmp_path, uhr, basis_url=basis), host)
+    cli.serve_warnen(neue_einst(tmp_path, uhr, basis_url=basis), host)
     assert capsys.readouterr().err == ""
 
 
 @pytest.mark.parametrize("host, proxys", [("127.0.0.1", "127.0.0.1/32"), ("0.0.0.0", "172.30.0.1/32")])  # noqa: S104
 @pytest.mark.parametrize("feld", ["vertraute_proxies", "client_ip_proxies"])
 def test_keine_warnung_mit_vertrautem_proxy(tmp_path, uhr, capsys, host, proxys, feld):
-    cli.serve_pruefen(neue_einst(tmp_path, uhr, **{feld: netze_lesen(proxys)}), host)
+    cli.serve_warnen(neue_einst(tmp_path, uhr, **{feld: netze_lesen(proxys)}), host)
     assert capsys.readouterr().err == ""

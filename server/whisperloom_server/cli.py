@@ -236,8 +236,12 @@ def serve_pruefen(einst: Einstellungen, host: str) -> None:
     if "local_only" in einst.anmeldearten and not loopback(host):
         raise CliFehler(f"local_only nur mit --host 127.0.0.1 bzw. ::1 (nicht {host}); "
                         "für Zugriff über das Netz eine Anmeldeart mit Passwort oder trusted_header wählen")
-    # Audit F9: Hinter einem Proxy sähe der Server ohne vertraute Proxys alle Besucher unter einer Adresse.
-    # An Loopback verrät das die öffentliche Adresse: Von außen kommt dort nur an, was ein Proxy weiterreicht.
+
+
+def serve_warnen(einst: Einstellungen, host: str) -> None:
+    """Audit F9: Hinter einem Proxy sähe der Server ohne vertraute Proxys alle Besucher unter einer Adresse. An Loopback
+    verrät das die öffentliche Adresse: Von außen kommt dort nur an, was ein Proxy weiterreicht. Erst nach create_app
+    aufrufen, damit ein Start mit kaputter Datei nur seinen Fehler zeigt."""
     if (not loopback(host) or not _basis_lokal(einst.basis_url)) and not einst.vertraute_proxies and not einst.client_ip_proxies:
         if "local_only" in einst.anmeldearten:
             # Der Rat unten sperrte hier auch den eigenen Browser aus (netz.ist_lokal); gefährlich ist der Proxy selbst.
@@ -268,7 +272,9 @@ def main(argv: list[str] | None = None, einst: Einstellungen | None = None) -> i
             if a.init:
                 init(einst)
             # Ohne proxy_headers: Client-IP und trusted_header wertet netz.py anhand WL_TRUSTED_PROXIES aus.
-            uvicorn.run(create_app(einst), host=a.host, port=a.port, proxy_headers=False, access_log=False,
+            app = create_app(einst)
+            serve_warnen(einst, a.host)
+            uvicorn.run(app, host=a.host, port=a.port, proxy_headers=False, access_log=False,
                         server_header=False)
             return 0
         print(ausfuehren(a, einst))
