@@ -80,13 +80,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Command channel on Windows** (security audit F5, #90): the app creates its named pipe only if the name does not exist
   yet and keeps an instance of its own open at all times. If another program holds the name, the app serves nothing
   there, writes one log line (`ipc.listen.failed`) and retries every second. Before running a command it checks that the
-  caller is the own account (`ipc.caller.rejected`). The command line reports that WhisperLoom is not running instead of
-  crashing when the pipe belongs to someone else.
+  caller is the own account (`ipc.caller.rejected`). When the pipe belongs to someone else, the command line no longer
+  crashes: commands that need the running app report that WhisperLoom is not running (exit 3); `toggle` and the others
+  that can start the app report that it does not answer if the own app is already running (exit 1).
 - **Command line output**: names and field names from a foreign file can no longer write control characters to the
   terminal, not even through characters such as “←” that some console code pages turn into a control byte (shown as “?”).
   Redirected output stays UTF-8, and `--json` is unchanged.
-- **Malformed answers of the company server**: the app rejects an answer with duplicate fields, wrong types or missing
-  required parts as a whole before it writes anything, and the next sync continues normally. Before, such an answer
+- **Malformed answers of the company server**: the app rejects an answer with duplicate fields, wrong types (except in
+  fields it drops anyway) or missing required parts as a whole before it writes anything, and the next sync continues
+  normally. Before, such an answer
   could stop the sync until the restart or leave a half-written state; status 200 without a readable body counted as
   “unchanged”.
 - **Company sync** (security audit F3): the app now takes only the settings the company server offers in its catalog
