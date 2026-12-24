@@ -30,7 +30,8 @@ public sealed class LocalStt : ILocalStt, IAsyncDisposable
     public LocalStt(string localDir, Func<WhisperLoomSettings> settings, HttpClient? downloadHttp = null, Func<WhisperLoomSettings, string>? prompt = null)
     {
         _settings = settings;
-        _prompt = prompt ?? (_ => "");        _http = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = Timeout.InfiniteTimeSpan };
+        _prompt = prompt ?? (_ => "");
+        _http = LoopbackClient.Create();
         Models = new ModelStore(Path.Combine(localDir, "models"));
         Release = new SidecarRelease(downloadHttp ?? _http, Path.Combine(localDir, "whisper-server"));
     }
@@ -57,7 +58,7 @@ public sealed class LocalStt : ILocalStt, IAsyncDisposable
 
     public SidecarRelease Release { get; }
 
-    /// <summary>Client ohne Proxy für den Begleitprozess auf 127.0.0.1.</summary>
+    /// <summary>Client für den Begleitprozess auf 127.0.0.1 (<see cref="LoopbackClient"/>).</summary>
     internal HttpClient LoopbackHttp => _http;
 
     /// <summary>Der laufende Begleitprozess (null = keiner).</summary>

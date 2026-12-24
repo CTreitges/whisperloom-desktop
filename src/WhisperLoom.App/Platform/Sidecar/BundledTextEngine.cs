@@ -37,11 +37,14 @@ public sealed class BundledTextEngine : ILocalRefiner, IAsyncDisposable
         _settings = settings;
         _prompts = prompts;
         _cleanup = cleanup;
-        _http = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = Timeout.InfiniteTimeSpan };
+        _http = LoopbackClient.Create();
         _deviceRam = deviceRam ?? TextModelCatalog.DeviceRamBytes;        TestModel = testModel;
         Models = new ModelStore(Path.Combine(localDir, "text-models"));
         Release = new LlamaRelease(downloadHttp ?? _http, Path.Combine(localDir, "llama-server"));
     }
+
+    /// <summary>Client für den Begleitprozess auf 127.0.0.1 (<see cref="LoopbackClient"/>).</summary>
+    internal HttpClient LoopbackHttp => _http;
 
     public ModelStore Models { get; }
 
