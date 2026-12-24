@@ -10,7 +10,7 @@ public sealed record JoinLink(string Server, string Code)
     /// <summary>null = kein Einladungslink bzw. ohne <c>server</c> oder <c>code</c>.</summary>
     public static JoinLink? TryParse(string? text)
     {
-        if (string.IsNullOrWhiteSpace(text) || !Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri)
+        if (string.IsNullOrWhiteSpace(text) || !AbsoluteUri.TryCreate(text.Trim(), out var uri)
             || !uri.Scheme.Equals(Scheme, StringComparison.OrdinalIgnoreCase)
             || !uri.Host.Equals("join", StringComparison.OrdinalIgnoreCase))
         {
@@ -91,7 +91,7 @@ public static class EnrollInput
         {
             return (null, "Company_ServerMissing");
         }
-        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http") || uri.Host.Length == 0
+        if (!AbsoluteUri.TryCreate(text, out var uri) || uri.Scheme is not ("https" or "http") || uri.Host.Length == 0
             || uri.Query.Length > 0 || uri.Fragment.Length > 0 || uri.UserInfo.Length > 0)
         {
             return (null, "Company_ServerInvalid");
@@ -109,7 +109,7 @@ public static class EnrollInput
     /// Nur für den Hinweis, die Prüfung bleibt <see cref="NormalizeServer"/>.
     /// </summary>
     public static bool IsUnencrypted(string? input) =>
-        Uri.TryCreate((input ?? "").Trim(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttp && !uri.IsLoopback;
+        AbsoluteUri.TryCreate((input ?? "").Trim(), out var uri) && uri.Scheme == Uri.UriSchemeHttp && !uri.IsLoopback;
 
     /// <summary>Gerätename fürs Portal: Rechnername, höchstens 64 Zeichen.</summary>
     public static string DefaultDeviceName() =>

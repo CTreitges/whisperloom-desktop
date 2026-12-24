@@ -212,7 +212,7 @@ public static class Http
 
     private static Uri ParseUrl(string url)
     {
-        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        if (!AbsoluteUri.TryCreate(url.Trim(), out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
             throw new UriFormatException("Keine http(s)-URL");
         }

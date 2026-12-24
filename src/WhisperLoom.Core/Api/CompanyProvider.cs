@@ -41,16 +41,23 @@ public static class CompanyProvider
     public static bool Targets(string? proxyBaseUrl, string? accessBaseUrl)
     {
         if (string.IsNullOrWhiteSpace(proxyBaseUrl) || string.IsNullOrWhiteSpace(accessBaseUrl)
-            || !Uri.TryCreate(proxyBaseUrl.Trim(), UriKind.Absolute, out var proxy)
-            || !Uri.TryCreate(accessBaseUrl.Trim(), UriKind.Absolute, out var access))
+            || !AbsoluteUri.TryCreate(proxyBaseUrl.Trim(), out var proxy)
+            || !AbsoluteUri.TryCreate(accessBaseUrl.Trim(), out var access))
         {
             return false;
         }
-        return proxy.Scheme == access.Scheme
-            && string.Equals(proxy.IdnHost, access.IdnHost, StringComparison.OrdinalIgnoreCase)
-            && proxy.Port == access.Port
-            && string.IsNullOrEmpty(proxy.Query) && string.IsNullOrEmpty(access.Query)
-            && proxy.AbsolutePath.TrimEnd('/') == access.AbsolutePath.TrimEnd('/');
+        try
+        {
+            return proxy.Scheme == access.Scheme
+                && string.Equals(proxy.IdnHost, access.IdnHost, StringComparison.OrdinalIgnoreCase)
+                && proxy.Port == access.Port
+                && string.IsNullOrEmpty(proxy.Query) && string.IsNullOrEmpty(access.Query)
+                && proxy.AbsolutePath.TrimEnd('/') == access.AbsolutePath.TrimEnd('/');
+        }
+        catch (UriFormatException)
+        {
+            return false; // Name ohne DNS-Form (fremd\uFF0Fserver.example): Dorthin geht ohnehin kein Aufruf.
+        }
     }
 
     /// <summary>

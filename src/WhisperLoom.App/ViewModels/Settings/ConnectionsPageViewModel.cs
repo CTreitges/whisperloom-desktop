@@ -101,7 +101,7 @@ public sealed partial class CustomProviderRow : ObservableObject
             var error = UrlError(url);
             Error = error ?? "";
             if (error is not null || !Uri.TryCreate(url, UriKind.Absolute, out var u)) return;
-            var oldHost = Uri.TryCreate(Entry.BaseUrl, UriKind.Absolute, out var old) ? old.Authority : "";
+            var oldHost = AbsoluteUri.TryCreate(Entry.BaseUrl, out var old) ? old.Authority : "";
             Hint = Key.IsSet && oldHost.Length > 0 && !string.Equals(oldHost, u.Authority, StringComparison.OrdinalIgnoreCase)
                 ? Loc.Instance.Format("Provider_KeyNewHost", u.Authority)
                 : ServerUrlCheck.Check(url, CustomProviderSource.ToProvider(Entry)) is { Severity: ServerUrlCheck.Severity.Warning } w ? w.Message : "";
@@ -163,7 +163,7 @@ public sealed partial class CustomProviderRow : ObservableObject
     /// <summary>http(s) mit Host; http nur zu privaten Adressen (wie der Import, <see cref="ServerUrlCheck"/>).</summary>
     private string? UrlError(string url)
     {
-        if (!(Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https")) return ServerUrlCheck.MsgScheme;
+        if (!(AbsoluteUri.TryCreate(url, out var u) && u.Scheme is "http" or "https")) return ServerUrlCheck.MsgScheme;
         return ServerUrlCheck.Check(url, CustomProviderSource.ToProvider(Entry)) is { } p &&
                (p.Severity == ServerUrlCheck.Severity.Error || p.Message == ServerUrlCheck.MsgPublicHttp)
             ? p.Message
