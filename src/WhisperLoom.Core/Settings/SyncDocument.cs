@@ -105,14 +105,9 @@ public sealed record SyncDocument(
             throw new SyncFormatException("Die Datei muss ein JSON-Objekt sein.");
         }
         // FIX-CASE-KEYS: vor Migration, Regeln und Merge, damit Regel, Binder und App dieselben Felder sehen.
-        if (checkFieldNames && SyncFieldNames.HasCaseVariant(root))
+        var caseVariant = checkFieldNames && SyncFieldNames.HasCaseVariant(root);
+        if (caseVariant && !SyncFieldNames.OnlyPolicyPaths(root))
         {
-            if (SyncFieldNames.OnlyPolicyPaths(root))
-            {
-                throw new SyncFormatException(
-                    "policy.levels nennt einen Pfad in anderer Groß-/Kleinschreibung als das Feld (z. B. „Language“ statt „language“). Nichts übernommen; Pfade wie die Feldnamen schreiben.",
-                    SyncFieldNames.PolicyPathCase);
-            }
             // Den Namen nicht nennen (könnte ein Key sein).
             throw new SyncFormatException(
                 "Die Datei enthält einen Feldnamen in zweiter Schreibweise (nur Groß-/Kleinschreibung anders). Nichts übernommen; eine mit „Exportieren“ erzeugte Datei wählen.",
@@ -124,6 +119,12 @@ public sealed record SyncDocument(
             throw new SyncFormatException(
                 "Die Datei enthält einen Feldnamen mit Punkt (z. B. „output.pressEnter“ als eigenes Feld). Nichts übernommen; eine mit „Exportieren“ erzeugte Datei wählen.",
                 SyncFieldNames.DottedName);
+        }
+        if (caseVariant)
+        {
+            throw new SyncFormatException(
+                "policy.levels nennt einen Pfad in anderer Groß-/Kleinschreibung als das Feld (z. B. „Language“ statt „language“). Nichts übernommen; Pfade wie die Feldnamen schreiben.",
+                SyncFieldNames.PolicyPathCase);
         }
         if (checkFieldNames && root.Any(p => p.Key != AndroidSection && HasEmptyEntry(p.Key, p.Value)))
         {

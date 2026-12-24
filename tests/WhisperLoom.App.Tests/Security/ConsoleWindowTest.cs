@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using WhisperLoom.App.Updates;
 
@@ -33,6 +34,26 @@ public sealed class ConsoleWindowTest : IDisposable
         var screen = await PseudoConsole.RunAsync($"cmd.exe /d /s /c \"chcp 850 & {line} & echo FERTIG\"", TestContext.Current.CancellationToken);
         Assert.Contains("FERTIG", screen, StringComparison.Ordinal);
         return screen;
+    }
+
+    /// <summary>
+    /// Nach <c>toggle</c> ohne laufende Instanz setzt <c>ParentConsole.Release</c> die gemerkten Handles wieder ein: nur solche mit
+    /// Ziel, nie das ungültige, das die Shell übergeben hat. Unter dieser Nummer könnte inzwischen etwas anderes offen sein.
+    /// </summary>
+    [Fact]
+    public void Only_a_handle_with_a_target_is_kept()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Handles der Konsole gibt es nur unter Windows");
+        var usable = typeof(Program).Assembly.GetType("WhisperLoom.App.Cli.ParentConsole")!.GetMethod("Usable", BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.NotNull(usable);
+        nint Usable(nint handle) => (nint)usable.Invoke(null, [handle])!;
+        using var file = new FileStream(Path.Combine(_dir, "ziel.txt"), FileMode.Create);
+        var open = file.SafeFileHandle.DangerousGetHandle();
+
+        Assert.Equal(open, Usable(open));
+        Assert.Equal(0, Usable(0));
+        Assert.Equal(0, Usable(-1));
+        Assert.Equal(0, Usable(0x7FFFFFF0)); // vergibt Windows nie: wie ein veraltetes Handle
     }
 
     [Fact]
