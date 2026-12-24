@@ -186,8 +186,9 @@ Antwort `304 Not Modified` ohne Body, wenn sich nichts geändert hat. Sonst `200
   Provisioning-Datei ist davon nicht betroffen.
 - Eine fehlerhafte Konfiguration lehnt die App ganz ab und schreibt nichts: doppelte Felder, falsche Typen (außer bei
   Feldern und Abschnitten, die sie wie oben beschrieben nur verwirft), fehlende Pflichtteile (`keyMode`, `settings`,
-  `policy.levels`, bei `proxy` auch `proxy.baseUrl`, bei `distribute` auch `secrets`) und leere Einträge (`null`) in
-  Listen, die die App kennt, auch in solchen, die sie sonst nur verwirft. Status 200 ohne lesbaren Body ist
+  `policy.levels`, bei `proxy` auch `proxy.baseUrl`, bei `distribute` auch `secrets`) halbe
+  Zeichenpaare (`"\ud800"`) und leere Einträge (`null`) in Listen, die die App kennt, auch in solchen, die sie sonst nur
+  verwirft. Status 200 ohne lesbaren Body ist
   ein Fehler; unverändert ist nur 304.
 - **`keyMode: "proxy"`**: `secrets` fehlt. Erkennung und Textmodell zeigen auf `proxy.baseUrl`; die App
   authentifiziert Anfragen an diese Adresse mit dem Geräte-Token (§1.1), nicht mit einem Key. Gespeicherte Keys aus
