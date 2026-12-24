@@ -96,7 +96,8 @@ public sealed class BundledTextEngine : ILocalRefiner, IAsyncDisposable
         var server = await EnsureServerAsync(ct).ConfigureAwait(false);
         try
         {
-            var access = LocalServerRefiner.Access(new LocalServer { Name = ModelLabel, Kind = "text", BaseUrl = server.BaseUrl, Model = ModelLabel }, ModelLabel);
+            // Der eigene llama-server verlangt das Zufalls-Token seines Starts (LlamaServerProcess.ApiKey).
+            var access = LocalServerRefiner.Access(new LocalServer { Name = ModelLabel, Kind = "text", BaseUrl = server.BaseUrl, Model = ModelLabel }, ModelLabel) with { ApiKey = server.ApiKey };
             return await LocalServerRefiner.RefineAtAsync(_http, access, raw, language, refinement, _prompts, _cleanup, ct).ConfigureAwait(false);
         }
         finally
@@ -135,7 +136,8 @@ public sealed class BundledTextEngine : ILocalRefiner, IAsyncDisposable
         try
         {
             _idle?.Cancel();
-            if (_server is { HasExited: false } running && running.Model == path) return running;
+            // Weiterverwenden nur, solange der eigene Prozess den Port allein hält (Audit F8); sonst Neustart auf neuem Port.
+            if (_server is { HasExited: false } running && running.Model == path && running.OwnsPort()) return running;
             await StopCoreAsync().ConfigureAwait(false);
             if (LocalSettings.Of(_settings()).Backend != "cpu" && !_vulkan.Active)
             {
