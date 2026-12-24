@@ -1,7 +1,8 @@
 """Datei-Modus (WL_AUTH_MODES=file): Firmen, Gruppen, Richtlinie und Keys aus einer YAML- oder JSON-Datei, ohne Portal.
 
 Gelesen beim Start, bei SIGHUP (POSIX) und wenn sich die Datei ändert (Prüfung alle 2 s). Ein Fehler in der Datei
-ändert nichts: der vorige Stand bleibt, das Log nennt nur Firma/Pfad und Fehlerklasse. Werte der Form `env:NAME`
+ändert nichts: der vorige Stand bleibt, das Log nennt nur Firma/Pfad und Fehlerklasse. Ausnahme: Eine Proxy-Adresse,
+die die App nicht annimmt, lässt der Server weg und nennt das Feld im Log; der Rest gilt. Werte der Form `env:NAME`
 (Keys, Codes) liest der Server aus der Umgebung, damit keine Keys in der Datei stehen müssen.
 Format: server/README.md „Datei-Modus“, Beispiel server/beispiele/firmen.yaml.
 """
@@ -18,7 +19,7 @@ import yaml
 
 from . import db, firmen, krypto, richtlinie, schluessel
 from .config import Einstellungen
-from .katalog import Ungueltig
+from .katalog import PROXY_ADRESSE, Ungueltig
 from .krypto import Krypto
 from .log import ereignis
 
@@ -56,9 +57,15 @@ def _richtlinie(con: sqlite3.Connection, fid: str, gid: str, eintraege, wo: str)
     for pfad, e in eintraege.items():
         if not isinstance(e, dict) or set(e) - {"level", "value"}:
             raise DateiFehler(f"{wo}.policy.{pfad}: {{level, value}} erwartet")
+        stufe = str(e.get("level", ""))
         try:
-            richtlinie.setzen(con, fid, gid, str(pfad), str(e.get("level", "")), e.get("value"))
+            richtlinie.setzen(con, fid, gid, str(pfad), stufe, e.get("value"))
         except Ungueltig as ex:
+            # Ältere Server nahmen solche Adressen an: Nach einem Update darf daran weder der Start noch eine neue Sperre
+            # in derselben Datei scheitern.
+            if pfad == PROXY_ADRESSE and str(ex) == "h.proxy_adresse":
+                richtlinie.adresse_verwerfen(con, fid, gid, stufe)
+                continue
             raise DateiFehler(f"{wo}.policy.{pfad}: {ex}") from ex
 
 
@@ -147,6 +154,7 @@ def anwenden(einst: Einstellungen, kry: Krypto, eintraege: list[dict]) -> int:
         except BaseException:
             con.execute("ROLLBACK")
             raise
+        richtlinie.unbrauchbare_melden(con)
     finally:
         con.close()
     return len(ids)

@@ -145,9 +145,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   Before, such a file was applied and silently switched the app to the system proxy, even if the proxy was locked.
 - **Company server portal**: rejects a proxy address the app cannot use, e.g. with a `/` in the password, and says so next to
   the field. Host names with special characters must be written as `xn--…`. Before, every device rejected the whole
-  configuration, including new locks. This also applies to the
-  configuration file: a server with such an address in it reports the field and does not start. If a device rejects a
+  configuration, including new locks. If a device rejects a
   configuration, its log now names the fields (`management.invalid_field`), never their values.
+- **Company server, stored proxy addresses**: an address the app cannot use, saved by an older server or written in the
+  configuration file, no longer reaches the devices and does not keep the server from starting. The log names company, group and
+  field, never the address, and the portal shows a note next to the field. Everything else in the configuration applies,
+  including new locks. If no address is left, the fixed “manual” mode is dropped as well; connected devices keep their
+  last proxy, but it is no longer locked.
 - **Company page**: shows when a background sync received an unusable configuration. After a failed “Connect” the form stays
   open with its message, also on the second attempt. Missing write access is reported instead of leaving the form busy, and
   “Sync now” and leaving the company report that the settings could not be saved. A company code that did not register the device itself no longer

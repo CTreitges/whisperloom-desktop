@@ -89,6 +89,7 @@ EINTRAEGE: tuple[Eintrag, ...] = (
     Eintrag("desktop.proxyUrl", "netz", "text"),
 )
 
+PROXY_MODUS, PROXY_ADRESSE = "desktop.proxyMode", "desktop.proxyUrl"
 GRUPPEN = ("allgemein", "erkennung", "text", "regeln", "offline", "ausgabe", "verlauf", "kuerzel", "netz")
 NACH_PFAD = {e.pfad: e for e in EINTRAEGE}
 # Eigene Anbieter (providers.custom) heißen in Zugängen "custom:<id>" (settings-format.md, W2-C0).
@@ -145,6 +146,12 @@ def proxy_adresse_ok(text: str) -> bool:
     return all(_HOSTTEIL.fullmatch(teil) for teil in name.split("."))
 
 
+def gespeicherte_adresse_ok(wert) -> bool:
+    """Für Werte, die schon gespeichert sind: Ältere Server nahmen auch Adressen an, die die App ablehnt. None = im
+    Datei-Modus verworfen (richtlinie.adresse_verwerfen)."""
+    return isinstance(wert, str) and (not wert or proxy_adresse_ok(wert))
+
+
 def wert_pruefen(e: Eintrag, roh):
     """Formular- (str) oder Datei-Wert (JSON-Typ) → geprüfter JSON-Wert."""
     if e.typ == "bool":
@@ -184,7 +191,7 @@ def wert_pruefen(e: Eintrag, roh):
         raise Ungueltig("h.wert")
     if e.pfad in _URL_PFADE and text and not re.fullmatch(r"https?://[^\s]+", text):
         raise Ungueltig("h.wert")
-    if e.pfad == "desktop.proxyUrl" and text and not proxy_adresse_ok(text):
+    if e.pfad == PROXY_ADRESSE and text and not proxy_adresse_ok(text):
         raise Ungueltig("h.proxy_adresse")
     if e.kuerzel and e.typ == "text" and text and not _KOMBI.match(text):
         raise Ungueltig("h.wert")

@@ -198,6 +198,13 @@ Umgebung (Keys, Codes). Ein Fehler in der Datei ändert nichts (vorheriger Stand
 beim Start bricht der Server mit Fehlerklasse und Zeilennummer ab, ohne den Inhalt der Zeile (sie könnte einen Key
 enthalten). Firmen, die aus der Datei verschwinden, werden gesperrt, nicht gelöscht.
 
+Ausnahme: Eine Proxy-Adresse (`desktop.proxyUrl`), die die App nicht annimmt, hält weder den Start noch das Neuladen auf.
+Der Server verteilt sie nicht, der Rest der Datei gilt. Bleibt dadurch keine Adresse übrig, entfällt auch
+`desktop.proxyMode: manual`. Das Log nennt Firma, Gruppe und Feld, nie die Adresse:
+`adresse unbrauchbar, nicht verteilt firma=muster feld=desktop.proxyUrl`. Dasselbe gilt für Adressen, die ein älterer
+Server über das Portal gespeichert hat; dort steht zusätzlich ein Hinweis am Feld. Verbundene Geräte behalten ihren
+bisherigen Proxy, er ist aber nicht mehr gesperrt.
+
 ### Geräte sperren bei automatischer Freigabe
 
 Ist „Neue Geräte automatisch freigeben“ an, kann sich ein gesperrtes Gerät mit dem bekannten Firmencode sofort neu
