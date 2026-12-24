@@ -355,9 +355,10 @@ public sealed class SyncAllowlistTest
     [InlineData("""{"levels":{"Stt.ReadTimeoutSec":"fixed"}}""")]
     [InlineData("""{"levels":{"Stt.ReadTimeoutSec":"default"}}""")]
     [InlineData("""{"levels":{"stt":"fixed"}}""")]
-    [InlineData("""{"levels":{"STT":"default"}}""")]
+    [InlineData("""{"levels":{"stt":"default"}}""")]
     [InlineData("""{"lockSettings":["stt.readTimeoutSec"]}""")]
     [InlineData("""{"lockSettings":["Stt"]}""")]
+    [InlineData("""{"lockSettings":[" stt.readTimeoutSec "]}""")]
     public void Richtlinie_auf_Gestrichenes_sperrt_nichts_auf_dem_Geraet(string policy)
     {
         var plan = Plan("""{"stt":{"readTimeoutSec":120},"refine":{"stage":"polish"}}""", policy: policy);
@@ -366,6 +367,18 @@ public sealed class SyncAllowlistTest
         Assert.False(plan.Policy.IsLocked("stt.readTimeoutSec"));
         Assert.False(plan.Policy.IsLocked("stt.model"));
         Assert.Equal("polish", plan.Settings!.Refine.Stage);
+    }
+
+    /// <summary>
+    /// Ein ganzer Abschnitt in zweiter Schreibweise kommt gar nicht so weit: <c>SyncDocument.Parse</c> prüft Namen auch in der
+    /// Richtlinie und lehnt die ganze Antwort ab.
+    /// </summary>
+    [Fact]
+    public void Abschnitt_in_zweiter_Schreibweise_lehnt_die_ganze_Antwort_ab()
+    {
+        var plan = Plan("""{"stt":{"readTimeoutSec":120}}""", policy: """{"levels":{"STT":"default"}}""");
+
+        Assert.False(plan.CanApply);
     }
 
     /// <summary>Gegenprobe: Bleibt im Abschnitt ein erlaubtes Feld übrig, gilt die Stufe des Abschnitts weiter.</summary>

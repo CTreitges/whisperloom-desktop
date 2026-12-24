@@ -179,7 +179,8 @@ Antwort `304 Not Modified` ohne Body, wenn sich nichts geändert hat. Sonst `200
   (`stt.vocabularyFile`, `offline.customModels`, `local`), eigene Modi (`refine.customModes`, `refine.customActive`),
   App-Profile und den Update-Kanal; der Wert auf dem Gerät bleibt. Eine Stufe in `policy.levels` für ein verworfenes
   Feld verwirft sie mit, ebenso ein erlaubtes Feld in `desktop` mit falschem Typ. Das Log nennt die Anzahl
-  (`management.config … strippedFields=n`). Stufen und Sperren, die nur auf Verworfenes zeigen, entfallen mit. Der ETag
+  (`management.config … strippedFields=n`). Stufen und Sperren, die nur auf Verworfenes zeigen, entfallen mit
+  (Sperren deshalb als einzelne Pfade schicken, nicht als ganzen Abschnitt). Der ETag
   gilt dann nur für diese App-Version: Nach einem App-Update holt der erste Abgleich die volle Konfiguration. Eine
   Provisioning-Datei ist davon nicht betroffen.
 - **`keyMode: "proxy"`**: `secrets` fehlt. Erkennung und Textmodell zeigen auf `proxy.baseUrl`; die App

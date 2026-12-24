@@ -56,7 +56,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   device stays: the path of a local vocabulary file, own Whisper files, local servers, own modes and which one is
   active, app profiles, the update channel and unknown sections. The log counts dropped fields
   (`management.config … strippedFields=n`). A provisioning file applied on the device is not affected. Values a server set
-  before this update stay on the device; check vocabulary file, own modes and local servers of connected devices once.
+  before this update stay on the device, and fixed ones stay locked until the company sends a new configuration; after
+  that, check vocabulary file, own modes and local servers of connected devices once.
 
 ## [1.0.0] – 2026-11-02
 
