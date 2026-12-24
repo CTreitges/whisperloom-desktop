@@ -75,7 +75,14 @@ versions follow [Semantic Versioning](https://semver.org/).
   key stored, setting or policy changed), the new preview appears first, and holding Enter does not apply it. If the
   app reloads its settings from outside, the preview expires and the file has to be chosen again. Names from
   the file can no longer add lines to the preview and are shortened there; they are stored unchanged. Differences in spaces
-  only are visible in the list of changes.
+  only are visible in the list of changes. If two different addresses look the same there (hidden credentials, query or path, or
+  another spelling), the line says so. A rejected file no longer claims that “Enter afterwards” was turned off.
+- **Addresses that made the import crash**: a server address with an invisible direction character (`//` + U+202E) in a file
+  or in the settings no longer ends the preview, `import` or `provision` with a crash; a message names the field. A proxy
+  address with an IPv6 zone works again in both spellings (`%5`, `%255`), and a second host inside the zone is refused.
+  For a refused proxy address, the settings window now names the usual mistake (`@` or `/` in the password, `%40` instead of the
+  separating `@`). The message for HTTP 407 no longer shows what follows host and port. Messages about an unknown command or switch no longer
+  repeat an address or a company code typed in the wrong place.
 - **Import and `provision` name the real target**: a file that only changes the provider leaves the saved server address in
   place, so dictations keep going to that server. Preview, `import` and `provision` now say so and name the host (never user
   name, path or key). How the file is read has not changed.

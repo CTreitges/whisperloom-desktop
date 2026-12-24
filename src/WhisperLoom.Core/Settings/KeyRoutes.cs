@@ -167,14 +167,28 @@ public static class KeyRoutes
         ];
     }
 
-    /// <summary>Nur der Host, in ASCII-Schreibweise (fremde Schriftzeichen als <c>xn--…</c>): nie Nutzerteil, Pfad oder Abfrage.</summary>
-    private static string Host(string url) =>
-        !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) ? ""
-        : u.HostNameType == UriHostNameType.IPv6 ? u.IdnHost.Split('%')[0] // die Zonen-Kennung ist freier Text
-        : u.IdnHost;
+    /// <summary>
+    /// Nur der Host, in ASCII-Schreibweise (fremde Schriftzeichen als <c>xn--…</c>): nie Nutzerteil, Pfad oder Abfrage. Einen Namen ohne
+    /// DNS-Form (<c>fremd\uFF0Fserver.example</c>) kann .NET nicht umwandeln und wirft; er steht dann prozentkodiert da.
+    /// </summary>
+    private static string Host(string url)
+    {
+        if (!AbsoluteUri.TryCreate(url.Trim(), out var u))
+        {
+            return "";
+        }
+        try
+        {
+            return u.HostNameType == UriHostNameType.IPv6 ? u.IdnHost.Split('%')[0] : u.IdnHost; // die Zonen-Kennung ist freier Text
+        }
+        catch (UriFormatException)
+        {
+            return Uri.EscapeDataString(u.Host);
+        }
+    }
 
     /// <summary>Schema, Host und Port in Kleinbuchstaben; keine gültige URL bleibt, wie sie ist.</summary>
-    internal static string Origin(string url) => Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) ? Origin(u) : url.Trim();
+    internal static string Origin(string url) => AbsoluteUri.TryCreate(url.Trim(), out var u) ? Origin(u) : url.Trim();
 
     /// <summary><see cref="Uri.Authority"/> nennt weder Nutzer und Passwort noch den Standard-Port.</summary>
     private static string Origin(Uri u) => $"{u.Scheme}://{u.Authority}".ToLowerInvariant();
