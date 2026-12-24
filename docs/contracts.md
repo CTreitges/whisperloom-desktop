@@ -326,5 +326,5 @@ Nach Erfolg schicken `import` (nicht mit `--dry-run`), `provision` und `join` ei
 |---|---|
 | App antwortet | `reloaded` oder `error` als weitere Zeile auf stdout. Bei `error` (z. B. `policy.json` gerade nicht lesbar) behält sie ihren alten Stand und kann die Änderung beim nächsten Speichern überschreiben: Befehl wiederholen. Scheiterte nur das Leeren des Verlaufs, gilt der neue Stand schon |
 | Verbindung stand, keine lesbare Antwort | Meldung auf stderr |
-| App läuft nicht | keine |
-| App läuft, nimmt den Befehl aber nicht an, z. B. als Administrator gestartet (Windows) | `warn …` auf stderr. Sie behält ihren alten Stand und kann die Änderung beim nächsten Speichern überschreiben: App beenden, Befehl wiederholen, App starten |
+| App läuft unter Windows mit anderen Rechten als der Befehl, z. B. eins von beiden als Administrator | `warn …` auf stderr. Sie behält ihren alten Stand und kann die Änderung beim nächsten Speichern überschreiben: App beenden, `import` oder `provision` wiederholen, App starten. Nach `join` App beenden und starten, den Befehl nur wiederholen, wenn das Gerät danach nicht verbunden ist |
+| App läuft nicht oder ist aus einem anderen Grund nicht erreichbar (unter Linux auch bei anderen Rechten) | keine |

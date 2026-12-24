@@ -50,14 +50,44 @@ public sealed class HistoryClearRetryTest
         Assert.False(controller.Settings.History.Enabled);
         Assert.Single(await history.ListAsync(CancellationToken.None));
 
-        history.Fail = false;
+        // Noch immer gesperrt: Der Abgleich selbst gelingt trotzdem, mit voller Konfiguration und mit 304, und bleibt dran.
         Assert.Equal(SyncOutcome.Synced, await service.SyncAsync(CancellationToken.None));
+        Assert.Equal(SyncOutcome.NotModified, await service.SyncAsync(CancellationToken.None));
+        Assert.Equal((3, true), (history.Clears, service.LastError is null));
+        Assert.Single(await history.ListAsync(CancellationToken.None));
+
+        history.Fail = false;
+        Assert.Equal(SyncOutcome.NotModified, await service.SyncAsync(CancellationToken.None));
         Assert.Empty(await history.ListAsync(CancellationToken.None));
         var clears = history.Clears;
         Assert.Equal(SyncOutcome.NotModified, await service.SyncAsync(CancellationToken.None));
         Assert.Equal(clears, history.Clears); // erledigt, nicht bei jedem Abgleich wieder
     }
 
+    [Fact]
+    public async Task A_later_clearing_keeps_the_last_dictation_made_since()
+    {
+        using var f = new ControllerFixture();
+        var history = new StubbornHistory(f.History) { Fail = true };
+        var controller = Controller(f, history);
+        await controller.ToggleAsync();
+        await controller.ToggleAsync();
+        Assert.NotEqual("", controller.LastResult);
+        await Assert.ThrowsAsync<IOException>(() => controller.ApplySettingsAsync(With(controller.Settings, history: false)));
+        Assert.Equal(("", ""), (controller.LastRaw, controller.LastResult)); // auch wenn das Leeren scheitert
+
+        await controller.ToggleAsync();
+        await controller.ToggleAsync();
+        var last = controller.LastResult;
+        Assert.NotEqual("", last);
+        history.Fail = false;
+        await controller.ApplySettingsAsync(With(controller.Settings, history: false, "neu"));
+
+        Assert.Empty(await history.ListAsync(CancellationToken.None));
+        Assert.Equal(last, controller.LastResult); // „erneut einfügen“ geht weiter
+    }
+
+    /// <summary>Gegenstück: Wieder eingeschaltet, bleibt der Verlauf stehen.</summary>
     [Fact]
     public async Task A_history_switched_on_again_is_kept()
     {

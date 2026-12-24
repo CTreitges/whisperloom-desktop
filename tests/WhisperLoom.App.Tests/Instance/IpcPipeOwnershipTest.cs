@@ -243,10 +243,10 @@ public sealed class IpcPipeOwnershipTest
     /// endete trotzdem ohne ein Wort, und die App überschrieb die Änderung beim nächsten Speichern.
     /// </summary>
     [Theory]
-    [InlineData("import")]
-    [InlineData("provision")]
-    [InlineData("join")]
-    public async Task A_running_app_that_refuses_the_reload_is_reported(string verb)
+    [InlineData("import", "Fix_ReloadUnreachable")]
+    [InlineData("provision", "Fix_ReloadUnreachable")]
+    [InlineData("join", "Fix_ReloadUnreachableJoin")] // ein zweites join endet mit „schon verbunden“ oder legt ein zweites Gerät an
+    public async Task A_running_app_that_refuses_the_reload_is_reported(string verb, string text)
     {
         WindowsOnly();
         var endpoint = Endpoint("reload");
@@ -255,7 +255,7 @@ public sealed class IpcPipeOwnershipTest
         var (output, error) = await ReloadAsync(endpoint, verb);
 
         Assert.Equal("", output);
-        Assert.Contains(error, new[] { "de", "en" }.Select(l => "warn " + Loc.LoadTable(l)["Fix_ReloadUnreachable"])); // Sprache des Systems
+        Assert.Contains(error, new[] { "de", "en" }.Select(l => "warn " + Loc.LoadTable(l)[text])); // Sprache des Systems
     }
 
     [Fact]

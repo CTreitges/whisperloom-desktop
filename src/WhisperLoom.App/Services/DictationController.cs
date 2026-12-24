@@ -271,7 +271,7 @@ public sealed partial class DictationController : ObservableObject
     /// <summary>
     /// Übernimmt geänderte Einstellungen (Einstellungsfenster) und speichert sie. Schaltet die Änderung den Verlauf
     /// aus, wird er geleert (wie Android <c>History.setEnabled(false)</c>): danach liegt kein Diktattext mehr ab. Scheitert das, holt
-    /// es das nächste Übernehmen nach, z. B. der nächste Abgleich.
+    /// es das nächste Übernehmen nach, z. B. der nächste Abgleich; scheitert es auch dort, steht das nur im Log.
     /// </summary>
     /// <exception cref="IOException">Verlauf ließ sich nicht leeren (die Einstellung ist trotzdem übernommen).</exception>
     public async Task ApplySettingsAsync(WhisperLoomSettings settings)
@@ -280,15 +280,27 @@ public sealed partial class DictationController : ObservableObject
         _saveSettings(settings);
         Settings = settings;
         HistoryClearPending = !settings.History.Enabled && (historyTurnedOff || HistoryClearPending);
-        if (HistoryClearPending)
+        if (historyTurnedOff)
         {
-            await _history.ClearAsync(CancellationToken.None);
-            HistoryClearPending = false;
-            _log.Event("history.cleared", ("reason", "disabled"));
-            // Auch Tray-Liste und „erneut einfügen“ zeigen danach keinen alten Text mehr.
+            // Auch „erneut einfügen“ zeigt danach keinen alten Text mehr. Nicht beim Nachholen: Dann stammt er von einem späteren Diktat.
             LastRaw = "";
             LastResult = "";
-            HistoryChanged?.Invoke();
+        }
+        if (HistoryClearPending)
+        {
+            try
+            {
+                await _history.ClearAsync(CancellationToken.None);
+            }
+            catch (IOException e) when (!historyTurnedOff)
+            {
+                // Dieser Aufruf hat mit dem Verlauf nichts zu tun, und gespeichert ist er: kein Fehler für Abgleich, Beitritt oder reload.
+                _log.Event("history.cleared", ("status", "error"), ("errorClass", e.GetType().Name));
+                return;
+            }
+            HistoryClearPending = false;
+            _log.Event("history.cleared", ("reason", "disabled"));
+            HistoryChanged?.Invoke(); // auch die Tray-Liste zeigt danach keinen alten Text mehr
         }
     }
 

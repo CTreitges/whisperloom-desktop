@@ -154,7 +154,8 @@ internal static class Program
     {
         if (Forward(endpoint, request with { Verb = "reload", Args = [], Json = false }, attempts: 1, output, error) is null && endpoint.AccessDenied)
         {
-            error.WriteLine($"warn {Localization.Loc.Instance["Fix_ReloadUnreachable"]}");
+            // „join“ wiederholen hieße: „schon verbunden“ oder ein zweites Gerät beim Server.
+            error.WriteLine($"warn {Localization.Loc.Instance[request.Verb == "join" ? "Fix_ReloadUnreachableJoin" : "Fix_ReloadUnreachable"]}");
         }
     }
 
