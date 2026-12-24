@@ -109,7 +109,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   window). Another access with the same provider and no key of its own still uses that key, as before, even at an address
   you typed; for providers with a fixed address, `allowedProviders` only rules out the other server, not the shared key.
   With a slow key store, saving or deleting a key that is still running during the rebuild now counts as well: a deletion is
-  no longer lost, and of several keys the one entered last applies.
+  no longer lost, and of several keys the one entered last applies. The answer of a slow key store also no longer mixes up
+  servers, in setup and in the settings: a key belongs to the provider shown when you saved it, and deleting or “Test
+  connection” does not touch a key that IT brought for another server meanwhile.
 - **Company sync after a write error** (#98): if saving the company's settings fails, the next sync fetches them again
   instead of treating them as received. On a connected device the sync keeps running after an error instead of stopping
   until the restart, and the Company page shows the error, also for the sync right after a command. If the very first

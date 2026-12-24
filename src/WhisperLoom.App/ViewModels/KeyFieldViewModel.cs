@@ -183,6 +183,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
             return;
         }
         var value = NewValue.Trim();
+        var target = _target(); // beim Klick: Wählt der Nutzer während des Wartens einen anderen Anbieter, ginge der Key sonst an den
         NewValue = "";
         IsReplacing = false;
         if (value.Length > 0)
@@ -190,7 +191,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
             Act();
             await (Saving?.Invoke(value) ?? Task.CompletedTask);
         }
-        if (value.Length > 0 && await StoreAsync(value))
+        if (value.Length > 0 && await StoreAsync(value, target))
         {
             // Fest-Ziel der Firma: gespeichert, aber unter Verwaltung nicht genutzt (W3-REST Befund 3, wie die CLI).
             Status = Loc.Instance[Slot.IsHeld ? "Key_Held"
@@ -260,7 +261,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     {
         var value = _deleted;
         Forget();
-        if (value is not null && await StoreAsync(value, undo: true))
+        if (value is not null && await StoreAsync(value, _target(), undo: true))
         {
             Status = Loc.Instance["Key_Restored"];
         }
@@ -298,9 +299,8 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     /// <summary>Ablage oder Zieldatei nicht erreichbar bzw. gerade gesperrt.</summary>
     internal static bool IsStoreError(Exception e) => e is IOException or UnauthorizedAccessException;
 
-    private async Task<bool> StoreAsync(string value, bool undo = false)
+    private async Task<bool> StoreAsync(string value, AccessTarget target, bool undo = false)
     {
-        var target = _target();
         try
         {
             if (undo)
