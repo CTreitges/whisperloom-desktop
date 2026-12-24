@@ -28,7 +28,7 @@ ein (Pflicht); Firmen-Admins können es überspringen („Später einrichten“)
 
 - Anmeldearten `password_totp,password` (Zwei-Faktor freiwillig, Instanz-Admin immer mit TOTP), Cookies
   `Secure`/`__Host-` über `WL_BASE_URL=https://…`, Header setzt die App.
-- `WL_TRUSTED_PROXIES=127.0.0.1/32`: nur Caddy liefert `X-Forwarded-For` (Rate-Limits je Client). **Grenze
+- `WL_CLIENT_IP_PROXIES=127.0.0.1/32`: nur Caddy liefert `X-Forwarded-For` (Rate-Limits je Client). **Grenze
   (Review N-17):** Der Server kann Caddy nicht von anderen lokalen Prozessen unterscheiden. Wer auf dem VPS Code
   ausführt (anderer Dienst, anderer Benutzer), kann `X-Forwarded-For` fälschen und die IP-Limits für Login und
   Enrollment umgehen. Die Grenze je Benutzer ist weich (ab 50 Fehlversuchen ein Versuch je Adresse und Stunde, neue
@@ -45,7 +45,8 @@ ein (Pflicht); Firmen-Admins können es überspringen („Später einrichten“)
   die auf allen Adressen lauschen (`0.0.0.0`/`*`: sshd, rpcbind, Dev-Server). Basis-URLs mit `#`, `?`, `@` oder
   Backslash lehnt der Server ab, der Anbieter-Pfad lässt sich nicht abschneiden.
 - **Umstellen einer bestehenden Demo:** in `~/.config/whisperloom-admin/env` `WL_UPSTREAM_ALLOW=127.0.0.2:8100` und
-  `WL_AUTH_MODES=password_totp,password` setzen, dann `systemctl --user restart whisperloom-admin`.
+  `WL_AUTH_MODES=password_totp,password` setzen und eine Zeile mit `WL_TRUSTED_PROXIES` in `WL_CLIENT_IP_PROXIES`
+  umbenennen (gleicher Wert; das Update ändert `env` nicht), dann `systemctl --user restart whisperloom-admin`.
 - **Update:** `git -C ~/whisperloom-admin/app pull --ff-only`, `sh ~/whisperloom-admin/app/server/deploy/setup-demo.sh`
   (installiert venv-Abhängigkeiten und Units neu, lässt env, Schlüssel, Admins und Keys stehen), dann
   `systemctl --user restart whisperloom-admin whisperloom-admin-fake`.

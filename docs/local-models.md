@@ -6,18 +6,18 @@
 
 WhisperLoom kann ganz ohne Cloud arbeiten. Standard ist Whisper zum Herunterladen; daneben lassen sich eigene
 Modelldateien, lokale Server und ein mitgeliefertes Textmodell nutzen. Alles steht in den Einstellungen unter
-**Quellen → Lokale Modelle** bzw. **Quellen → Anbieter**; gewählt wird auf den Seiten **Erkennung** und **Text & Stufen**.
+**Erkennung → Lokale Erkennung**, **Text → Bei lokaler Erkennung** und **Verbindungen** (Server und eigene Anbieter).
 
 ### Übersicht
 
 | Weg | Wofür | Einrichten | Auswahl |
 |---|---|---|---|
-| Whisper (Standard) | Erkennung | Lokale Modelle → Whisper → „Laden“ (Tiny/Base/Small/Large v3 Turbo) | Erkennung → Lokal → Modell |
-| Eigene Whisper-Datei | Erkennung | Lokale Modelle → „Datei hinzufügen …“ (`.bin`/`.gguf`, ggml- oder GGUF-Format) | Erkennung → Lokal → Modell „… (eigene Datei)“ |
-| Lokaler Server | Erkennung oder Text | Lokale Modelle → Lokale Server → „Server hinzufügen“ | als Anbieter „Name · lokaler Server“ in jedem Zugang; für Text auch unter Text & Stufen → Lokales Textmodell „Lokaler Server“ |
-| Mitgeliefertes Textmodell | Text | Lokale Modelle → Textmodell → „Laden“ | Text & Stufen → Lokales Textmodell „Mitgeliefertes Modell“ |
-| Ollama | Text | Ollama selbst installieren, Modell mit `ollama pull` | Text & Stufen → Lokales Textmodell „Ollama“ |
-| Eigener Anbieter | Erkennung und/oder Text | Anbieter → „Anbieter hinzufügen“ | als Anbieter „Name · eigener Anbieter“ in jedem Zugang |
+| Whisper (Standard) | Erkennung | Erkennung → „Lokale Erkennung“ → „Herunterladen“ (Tiny/Base/Small/Large v3 Turbo) | in derselben Liste |
+| Eigene Whisper-Datei | Erkennung | Erkennung → „Lokale Erkennung“ → „Datei hinzufügen …“ (`.bin`/`.gguf`, ggml- oder GGUF-Format) | in derselben Liste |
+| Lokaler Server | Erkennung oder Text | Verbindungen → „Server oder Anbieter hinzufügen …“ → „Ohne Key, lokal: lokaler Server“ | als Anbieter „Name · lokaler Server“ in jedem Zugang; für Text auch unter Text → Bei lokaler Erkennung → Lokales Textmodell „Lokaler Server“ |
+| Mitgeliefertes Textmodell | Text | Text → „Bei lokaler Erkennung“ → „Mitgeliefertes Modell“ → „Herunterladen“ | Text → Bei lokaler Erkennung → Lokales Textmodell „Mitgeliefertes Modell“ |
+| Ollama | Text | Ollama selbst installieren, Modell mit `ollama pull` | Text → Bei lokaler Erkennung → Lokales Textmodell „Ollama“ |
+| Eigener Anbieter | Erkennung und/oder Text | Verbindungen → „Server oder Anbieter hinzufügen …“ → „Mit API-Key: Online-Anbieter“ oder „Eigener Server (Key optional)“ | als Anbieter „Name · eigener Anbieter“ in jedem Zugang |
 
 ### Eigene Whisper-Datei
 
@@ -65,7 +65,7 @@ von Google sind „gated“, ein Download ohne Anmeldung und Zustimmung bei Hugg
 ### Ollama
 
 Unverändert: Ollama selbst installieren (https://ollama.com/download), Modell per `ollama pull` holen, unter
-Text & Stufen „Ollama“ wählen. Adresse unter „Erweitert“ (Standard `http://127.0.0.1:11434`).
+Text → Bei lokaler Erkennung „Ollama“ wählen. Adresse unter „Erweitert“ (Standard `http://127.0.0.1:11434`).
 
 ### Eigene Anbieter
 
@@ -84,19 +84,19 @@ der Auswahl; die zuletzt geladene Liste bleibt.
 ## English
 
 WhisperLoom can work without any cloud. Downloadable Whisper models are the default; you can also use your own model
-files, local servers and a bundled text model. Set them up under **Sources → Local models** and **Sources →
-Providers**; choose them on the pages **Recognition** and **Text & stages**.
+files, local servers and a bundled text model. Everything is in the settings under **Recognition →
+Local recognition**, **Text → With local recognition** and **Connections** (servers and custom providers).
 
 ### Overview
 
 | Option | Used for | Set up | Choose |
 |---|---|---|---|
-| Whisper (default) | recognition | Local models → Whisper → “Download” | Recognition → Local → Model |
-| Own Whisper file | recognition | Local models → “Add file …” (`.bin`/`.gguf`, ggml or GGUF) | Recognition → Local → “… (own file)” |
-| Local server | recognition or text | Local models → Local servers → “Add server” | provider “Name · local server” in any access; for text also Text & stages → Local text model “Local server” |
-| Bundled text model | text | Local models → Text model → “Download” | Text & stages → Local text model “Bundled model” |
-| Ollama | text | install Ollama yourself, `ollama pull` a model | Text & stages → Local text model “Ollama” |
-| Custom provider | recognition and/or text | Providers → “Add provider” | provider “Name · custom provider” in any access |
+| Whisper (default) | recognition | Recognition → “Local recognition” → “Download” | in the same list |
+| Own Whisper file | recognition | Recognition → “Local recognition” → “Add file …” (`.bin`/`.gguf`, ggml or GGUF) | in the same list |
+| Local server | recognition or text | Connections → “Add server or provider …” → “Without key, local: local server” | provider “Name · local server” in any access; for text also Text → With local recognition → Local text model “Local server” |
+| Bundled text model | text | Text → “With local recognition” → “Bundled model” → “Download” | Text → With local recognition → Local text model “Bundled model” |
+| Ollama | text | install Ollama yourself, `ollama pull` a model | Text → With local recognition → Local text model “Ollama” |
+| Custom provider | recognition and/or text | Connections → “Add server or provider …” → “With API key: online provider” or “Own server (key optional)” | provider “Name · custom provider” in any access |
 
 ### Own Whisper file
 
@@ -138,7 +138,7 @@ anonymous download) and **Qwen2.5-3B** (Qwen Research License, non-commercial).
 
 ### Ollama
 
-Unchanged: install Ollama (https://ollama.com/download), `ollama pull` a model, choose “Ollama” under Text & stages.
+Unchanged: install Ollama (https://ollama.com/download), `ollama pull` a model, choose “Ollama” under Text → With local recognition.
 
 ### Custom providers
 
