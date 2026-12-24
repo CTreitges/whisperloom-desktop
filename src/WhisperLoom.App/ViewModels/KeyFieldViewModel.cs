@@ -36,7 +36,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
         _store = store;
         _checker = checker;
         _target = target;
-        Slot = new AccessKeySlot(name, store, target, saved, queue, savesAtOnce, known);
+        Slot = new AccessKeySlot(name, store, target, saved, queue, savesAtOnce, known, locked);
     }
 
     /// <summary>Der Key, gebunden an den Anbieter, für den er eingegeben wurde.</summary>

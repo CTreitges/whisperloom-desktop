@@ -177,6 +177,19 @@ public sealed class SetupReloadForeignKeyTest
         Assert.Equal((url, ItKey), await DictationAsync(rig, await rig.FinishAsync()));
     }
 
+    /// <summary>„Fertig“, bevor der Neuaufbau lief: Die IT sperrt nur den Anbieter. Ihr Key ging mit der getippten Adresse an den Nutzer-Server.</summary>
+    [AvaloniaFact]
+    public async Task A_locked_provider_is_not_saved_with_the_address_the_user_typed()
+    {
+        using var rig = Rig(ownServer: false);
+        Choose(rig, ProviderCatalog.CustomId);
+        rig.Vm.ServerUrl = ServerB;
+
+        await rig.QueueAsync("provision", ItOpenAiFixed);
+
+        Assert.Equal((OpenAi, ItKey), await DictationAsync(rig, await rig.FinishAsync()));
+    }
+
     /// <summary>
     /// Die Key-Ablage antwortet langsam (Secret Service), inzwischen kommt eine neue Richtlinie: „Fertig“ schrieb den vorher
     /// geprüften Stand darüber, samt nicht freigegebenem Anbieter.

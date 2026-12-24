@@ -116,7 +116,13 @@ public sealed partial class SettingsViewModel
         // Keys, die danach neu dorthin gingen, verwerfen wie beim Import (K1).
         var stored = await Cli.SyncCommands.StoredKeysAsync(_secrets, CancellationToken.None, before,
             after.Providers.Custom.Select(c => ProvidersSettings.CustomPrefix + c.Id));
-        foreach (var drop in KeyRoutes.Dropped(before, after, stored))
+        var drops = KeyRoutes.Dropped(before, after, stored);
+        if (drops.Any(d => KeyPinned(d.Name)))
+        {
+            SaveStatus = Loc.Instance["Key_LockedTarget"]; // ein gesperrter Key wird nicht gelöscht, auch nicht für die Vorgabe
+            return;
+        }
+        foreach (var drop in drops)
         {
             await _secrets.DeleteAsync(drop.Name, CancellationToken.None);
         }
@@ -217,7 +223,7 @@ public sealed partial class SettingsViewModel
             result = build();
             if (policy.IsActive)
             {
-                var preview = SyncImport.ApplyPolicy(live, result, policy);
+                var preview = SyncImport.ApplyPolicy(live, KeepLockedServers(live, result, policy), policy);
                 ShowPolicyErrors(preview.Errors);
                 if (!preview.CanApply)
                 {

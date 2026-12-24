@@ -1,9 +1,11 @@
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.Management;
+using WhisperLoom.App.Services;
 using WhisperLoom.Core.Api;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
 using WhisperLoom.Core.Pipeline;
+using WhisperLoom.Core.Settings;
 
 namespace WhisperLoom.App.ViewModels;
 
@@ -231,8 +233,28 @@ public sealed partial class SettingsViewModel
     }
 
     /// <summary>
+    /// Verwirft eine Sperre den Anbieter oder die Adresse des Nutzers, gilt für diesen Zugang der Server der IT ganz (wie
+    /// <see cref="KeepOneServer"/> beim Neuaufbau). Sonst stünde ihr Anbieter neben seiner Adresse, und ihr Key ginge dorthin.
+    /// </summary>
+    private static WhisperLoomSettings KeepLockedServers(WhisperLoomSettings live, WhisperLoomSettings edited, PolicySettings policy)
+    {
+        var paths = new List<string>();
+        foreach (var section in SecretNames.All.Select(ConfigApply.Section))
+        {
+            var (provider, url, _) = ConfigApply.Access(edited, section);
+            var (liveProvider, liveUrl, _) = ConfigApply.Access(live, section);
+            if ((provider != liveProvider && policy.IsLocked(section + ".providerId")) || (url != liveUrl && policy.IsLocked(section + ".baseUrl")))
+            {
+                paths.AddRange([section + ".providerId", section + ".baseUrl", section + ".model"]);
+            }
+        }
+        return paths.Count == 0 ? edited : SettingsMerge.Apply(edited, live, paths);
+    }
+
+    /// <summary>
     /// Key per Provisioning gesetzt und gesperrt. Unter Firmen-Verwaltung liegen die Keys der Firma getrennt
-    /// (<see cref="CompanySecretStore"/>); die Sperre betrifft dort nicht den Key in der eigenen Ablage.
+    /// (<see cref="CompanySecretStore"/>); die Sperre betrifft dort nicht den Key in der eigenen Ablage. Geprüft wird nur der eigene
+    /// Zugang des Keys: Ein anderer ohne eigenen Key erbt ihn beim selben Anbieter wie bisher (<see cref="AccessResolver"/>).
     /// </summary>
     private bool KeyPinned(string name) =>
         LivePolicy.IsLocked("secrets." + name) && !CompanySecretStore.IsManaged(_controller.Settings.Management);

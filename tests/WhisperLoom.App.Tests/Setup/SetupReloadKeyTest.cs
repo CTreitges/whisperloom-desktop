@@ -171,6 +171,30 @@ public sealed class SetupReloadKeyTest
         Assert.Equal((Private, TypedKey), await DictationAsync(await rig.FinishAsync(), rig.Secrets));
     }
 
+    /// <summary>Gegenstück: Der Nutzer berichtigt nichts, im Feld steht wieder die alte Adresse. Dann gilt ihr alter Key.</summary>
+    [AvaloniaFact]
+    public async Task After_a_finish_that_could_not_save_the_old_address_keeps_its_old_key()
+    {
+        var before = new WhisperLoomSettings();
+        (before.Stt.ProviderId, before.Stt.BaseUrl) = (ProviderCatalog.CustomId, Mine);
+        GatedStore? store = null;
+        using var rig = new SetupReloadRig(before, s => store = new GatedStore(s));
+        rig.Secrets.Values[SecretNames.Stt] = OldKey;
+        Choose(rig, ProviderCatalog.CustomId, Rejected);
+        await SaveKeyAsync(rig.Vm, TypedKey);
+        await rig.ProvisionAsync(LockedLanguage);
+        rig.Vm.Settings.Local.Engine = rig.Vm.Settings.Local.Engines.Single(e => e.Value == "offline");
+        store!.Broken = true;
+        await rig.Vm.FinishCommand.ExecuteAsync(null);
+        Assert.Equal((Loc.Instance["Key_StoreError"], 0), (rig.Vm.Status, rig.Closed));
+
+        store.Broken = false;
+        rig.Vm.Settings.Local.Engine = rig.Vm.Settings.Local.Engines.Single(e => e.Value == "online");
+        Assert.Equal(Mine, rig.Vm.ServerUrl);
+
+        Assert.Equal((Mine, OldKey), await DictationAsync(await rig.FinishAsync(), rig.Secrets));
+    }
+
     [AvaloniaFact]
     public async Task The_error_of_a_rejected_address_stays_when_the_field_is_only_visited()
     {

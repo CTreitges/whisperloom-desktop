@@ -18,6 +18,9 @@ public sealed partial class SetupViewModel
     /// <summary>Eine abgelehnte Adresse ist beim Abschließen weggefallen; gilt, bis der Abschluss ihren Key geprüft hat.</summary>
     private bool _addressDropped;
 
+    /// <summary>Adresse, die der Assistent statt der weggefallenen eingesetzt hat.</summary>
+    private string _addressAfterDrop = "";
+
     /// <summary>Im Assistenten gespeicherter Key; nur im Speicher, nie angezeigt oder geloggt.</summary>
     /// <param name="targets">Ziele (Origins), für die der Nutzer ihn eingegeben hat.</param>
     /// <param name="before">Key, der vor dem Assistenten gespeichert war; null = keiner.</param>
@@ -107,14 +110,16 @@ public sealed partial class SetupViewModel
     {
         if (ShowServer)
         {
-            _addressDropped = false; // nach einem gescheiterten Speichern wieder zu sehen: Ihr Key gehört jetzt dazu
+            // Nach einem gescheiterten Speichern wieder zu sehen. Hat der Nutzer sie seitdem neu eingegeben, gehört ihr Key dazu; zur
+            // eingesetzten alten Adresse gehört er nicht.
+            _addressDropped &= Settings.SttBaseUrl == _addressAfterDrop;
             return;
         }
         if (!Settings.DropRejectedAddress())
         {
             return;
         }
-        _addressDropped = true;
+        (_addressDropped, _addressAfterDrop) = (true, Settings.SttBaseUrl);
         OnPropertyChanged(nameof(ServerUrl));
     }
 

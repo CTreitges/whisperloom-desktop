@@ -363,4 +363,26 @@ public sealed class ProviderSwitchTest
         Assert.Equal("openai", w.Saved.Stt.ProviderId);
         Assert.Equal((expected, ""), await slot.TargetAsync(w.Saved, w.Secrets));
     }
+
+    /// <summary>Ein per Provisioning gesperrter Key wird auch für die Vorgabe nicht gelöscht: Es bleibt alles, wie es ist, und die Meldung sagt warum.</summary>
+    [AvaloniaFact]
+    public async Task Resetting_the_provider_does_not_delete_a_locked_key()
+    {
+        var slot = new AccessSlot(SecretNames.Stt);
+        var policy = new PolicySettings
+        {
+            Locked = ["secrets.stt"],
+            Defaults = new Dictionary<string, System.Text.Json.JsonElement>
+            {
+                ["stt.providerId"] = System.Text.Json.JsonSerializer.SerializeToElement("openai"),
+            },
+        };
+        using var w = new Window(slot.Saved("custom", Server), policy: policy);
+        w.Memory.Values[slot.Key] = ServerKey;
+
+        await w.Vm.ResetToDefaultAsync("stt.providerId", new PolicyManagedSource(policy, () => w.Saved));
+
+        Assert.Equal((Server, ServerKey), await slot.TargetAsync(w.Saved, w.Secrets));
+        Assert.Equal(Loc.Instance["Key_LockedTarget"], w.Vm.SaveStatus);
+    }
 }
