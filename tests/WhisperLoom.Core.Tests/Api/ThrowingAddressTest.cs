@@ -27,6 +27,8 @@ public class ThrowingAddressTest
     /// <summary>Modell-Liste: Ein fehlerhafter Server schickt den Aufruf an ein Ziel, das es nicht geben kann.</summary>
     [Theory]
     [InlineData("//")]
+    [InlineData("\\\\\u202E")]
+    [InlineData("ftp://stt.example/v1")]
     [InlineData("https://server\uFF1A8000/v1")]
     public async Task A_redirect_to_nowhere_ends_with_the_usual_network_error(string target)
     {
@@ -68,7 +70,7 @@ public class ThrowingAddressTest
         {
             _ = request.RequestUri!.IdnHost;
             var response = new HttpResponseMessage(System.Net.HttpStatusCode.Found);
-            response.Headers.Location = new Uri(target, UriKind.RelativeOrAbsolute);
+            response.Headers.TryAddWithoutValidation("Location", target);
             return Task.FromResult(response);
         }
     }

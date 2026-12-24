@@ -31,18 +31,44 @@ public sealed class ThrowingAddressFieldTest
         Assert.Equal("", row.BaseUrl);
     }
 
-    /// <summary>Von Hand kaputt gespeichert: Das Feld nimmt eine richtige Adresse an.</summary>
-    [AvaloniaFact]
-    public void A_stored_one_can_be_corrected()
+    /// <summary>Kaputt gespeichert: Das Feld nimmt eine richtige Adresse an und sagt, wohin der gespeicherte Key jetzt geht.</summary>
+    [AvaloniaTheory]
+    [InlineData(Broken)]
+    [InlineData("https://server\uFF1A8000/v1")]
+    public async Task A_stored_one_can_be_corrected(string stored)
     {
         var settings = new WhisperLoomSettings();
-        settings.Providers.Custom.Add(new CustomProvider { Id = "labor", Name = "Labor", BaseUrl = Broken });
+        settings.Providers.Custom.Add(new CustomProvider { Id = "labor", Name = "Labor", BaseUrl = stored });
         using var f = new ControllerFixture(settings);
-        var row = Assert.Single(((ConnectionsPageViewModel)Shell(f).Page("connections")).Rows);
+        var secrets = new MemorySecretStore();
+        secrets.Values[SecretNames.ForProvider("custom:labor")] = "test-key-not-real-1";
+        var shell = new SettingsShellViewModel(new SettingsViewModel(f.Controller, secrets, new FakeAccessChecker()));
+        var row = Assert.Single(((ConnectionsPageViewModel)shell.Page("connections")).Rows);
+        await row.Key.LoadAsync();
 
         row.BaseUrl = "https://lab.example/v1";
 
         Assert.Equal(("", "https://lab.example/v1"), (row.Error, row.BaseUrl));
+        Assert.Equal(Loc.Instance.Format("Provider_KeyNewHost", "lab.example"), row.Hint);
+    }
+
+    /// <summary>Eine frühere Version nahm die Adresse an. Ändert der Nutzer einen anderen Eintrag, bleibt dieser trotzdem stehen.</summary>
+    [AvaloniaFact]
+    public async Task A_stored_one_that_cannot_be_called_survives_a_change_elsewhere()
+    {
+        const string stored = "https://server\uFF1A8000/v1";
+        var settings = new WhisperLoomSettings { Stt = { ProviderId = "custom:labor" } };
+        settings.Providers.Custom.Add(new CustomProvider { Id = "labor", Name = "Labor", BaseUrl = stored });
+        settings.Providers.Custom.Add(new CustomProvider { Id = "studio", Name = "Studio", BaseUrl = "https://studio.example/v1" });
+        using var f = new ControllerFixture(settings);
+        var shell = Shell(f);
+        var rows = ((ConnectionsPageViewModel)shell.Page("connections")).Rows;
+
+        rows[1].Name = "Studio 2";
+        await shell.Session.Save();
+
+        Assert.Equal([("labor", stored), ("studio", "https://studio.example/v1")], f.Controller.Settings.Providers.Custom.Select(p => (p.Id, p.BaseUrl)));
+        Assert.Equal("Studio 2", f.Controller.Settings.Providers.Custom[1].Name);
     }
 
     [AvaloniaFact]

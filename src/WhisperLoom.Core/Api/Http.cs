@@ -176,9 +176,9 @@ public static class Http
                 using var response = await http.SendAsync(request, HttpCompletionOption.ResponseContentRead, timer.Token).ConfigureAwait(false);
                 var code = (int)response.StatusCode;
                 if (o.FollowRedirects && method == HttpMethod.Get && code is >= 300 and < 400 &&
-                    response.Headers.Location is { } location && redirects < MaxRedirects)
+                    redirects < MaxRedirects && RedirectTarget(response, uri) is { } target)
                 {
-                    uri = new Uri(uri, location);
+                    uri = target;
                     continue;
                 }
                 var body = await response.Content.ReadAsStringAsync(timer.Token).ConfigureAwait(false);
@@ -211,6 +211,23 @@ public static class Http
         catch (UriFormatException e)
         {
             throw ApiErrors.Network(e); // unbrauchbares Ziel einer Weiterleitung
+        }
+    }
+
+    /// <summary>null = kein Ziel genannt.</summary>
+    /// <exception cref="UriFormatException">Das Ziel ist keine http(s)-Adresse, auch an <c>\\\u202E</c> (<see cref="AbsoluteUri"/>).</exception>
+    private static Uri? RedirectTarget(HttpResponseMessage response, Uri from)
+    {
+        try
+        {
+            var target = response.Headers.Location is { } location ? new Uri(from, location) : null;
+            return target is null || target.Scheme == Uri.UriSchemeHttp || target.Scheme == Uri.UriSchemeHttps
+                ? target
+                : throw new UriFormatException("Weiterleitung nicht nutzbar");
+        }
+        catch (IndexOutOfRangeException e)
+        {
+            throw new UriFormatException("Weiterleitung nicht nutzbar", e);
         }
     }
 

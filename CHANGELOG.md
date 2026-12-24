@@ -84,7 +84,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **The same address elsewhere**: such an address no longer causes a crash in the fields for own servers and providers, in the company
   server or invitation link, in the access test or during a dictation either; it counts as unusable like any other wrong address. So does
   a name that cannot exist, e.g. with a full-width colon (`https://server：8000`): the fields refuse it now, before the call failed
-  without a message.
+  without a message. An address of this kind that is already saved stays until you change it, and files may still contain one.
 - **Import and `provision` name the real target**: a file that only changes the provider leaves the saved server address in
   place, so dictations keep going to that server. Preview, `import` and `provision` now say so and name the host (never user
   name, path or key). How the file is read has not changed.
