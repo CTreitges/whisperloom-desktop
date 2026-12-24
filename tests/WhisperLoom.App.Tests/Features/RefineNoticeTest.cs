@@ -3,7 +3,9 @@ using WhisperLoom.App.Cli;
 using WhisperLoom.App.Features.History;
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.Output;
+using WhisperLoom.App.Services;
 using WhisperLoom.App.Platform.Windows.Input;
+using WhisperLoom.App.Platform.Windows.Overlay;
 using WhisperLoom.App.Platform.Windows.TextOutput;
 using WhisperLoom.App.Tests.Windows;
 using WhisperLoom.App.ViewModels;
@@ -48,7 +50,7 @@ public sealed class RefineNoticeTest : IDisposable
     public async Task Without_inserting_the_copied_hint_says_so(RefineNotice notice, string expected)
     {
         Directory.CreateDirectory(_dir);
-        new Services.SettingsStore(_dir).Save(Polish());
+        new SettingsStore(_dir).Save(Polish());
         var pipeline = new FakeDictationPipeline();
         Set(pipeline, notice);
         AppHost? host = null;
@@ -74,20 +76,66 @@ public sealed class RefineNoticeTest : IDisposable
     [InlineData(RefineNotice.Unchanged, true, "Kopiert – Strg+V. KI: nichts zu ändern")]
     public async Task With_a_shortcut_the_hint_comes_even_if_the_text_was_only_copied(RefineNotice notice, bool rejected, string expected)
     {
-        var rig = new InsertRig();
-        rig.Keys.Reject = rejected;
-        ControllerFixture? f = null;
-        var sink = new InsertOutputSink(new CaptureSink(), rig.Inserter, () => InsertMode.Paste, () => f!.Controller.Settings.Output);
-        f = new ControllerFixture(Polish(), sink);
+        var (f, rig, flow, ui) = Flow();
         using var _ = f;
+        rig.Keys.Reject = rejected;
         Set(f.Pipeline, notice);
-        var ui = new FakePresenter();
-        var flow = new InputFlow(f.Controller, sink, ui, () => rig.Windows.Current, _ => { });
 
         await flow.HandleAsync(HotkeyAction.HoldStart);
         await flow.HandleAsync(HotkeyAction.HoldEnd);
 
         Assert.Equal(expected, ui.Hints[^1].Message);
+    }
+
+    /// <summary>„Erneut senden“ im Overlay: Jetzt klappt die Erkennung, die KI fällt aus.</summary>
+    [AvaloniaFact]
+    public async Task Sending_again_from_the_overlay_says_so()
+    {
+        var (f, _, flow, ui) = Flow();
+        using var _f = f;
+        f.Pipeline.Failure = FakeFailure.SttNetwork;
+        await flow.HandleAsync(HotkeyAction.Toggle);
+        var send = flow.HandleAsync(HotkeyAction.OverlaySend);
+        await Waits.For(() => flow.Overlay.CanRetry && flow.Overlay.State == OverlayState.Error);
+        Set(f.Pipeline, RefineNotice.RawOnly);
+
+        flow.Overlay.RetrySendCommand.Execute(null);
+        await Waits.For(() => ui.Hints.Count > 0 && f.Controller.State == DictationState.Idle);
+
+        Assert.Equal("Ohne KI eingefügt – Textverbesserung ausgefallen", ui.Hints[^1].Message);
+        GC.KeepAlive(send); // endet mit dem Zeitfenster für „Erneut senden“
+    }
+
+    /// <summary>Während das erste Diktat noch verarbeitet wird, beginnt per Kürzel das zweite.</summary>
+    [AvaloniaFact]
+    public async Task A_dictation_overtaken_by_the_next_one_says_so_too()
+    {
+        var pipeline = new GatedRefinePipeline { RefineFailure = "Fake-401" };
+        var (f, _, flow, ui) = Flow(pipeline);
+        using var _f = f;
+        await flow.HandleAsync(HotkeyAction.Toggle);
+        f.Now += TimeSpan.FromSeconds(1);
+        var first = flow.HandleAsync(HotkeyAction.Toggle);
+        await Waits.For(() => pipeline.Refining(1));
+        await flow.HandleAsync(HotkeyAction.Toggle);
+        Assert.Equal(DictationState.Recording, f.Controller.State);
+
+        pipeline.Release(1);
+        await first.Within();
+
+        Assert.Equal("Ohne KI eingefügt – Textverbesserung ausgefallen", ui.Hints[^1].Message);
+        Assert.Equal(DictationState.Recording, f.Controller.State);
+        await flow.HandleAsync(HotkeyAction.OverlayDiscard);
+    }
+
+    private static (ControllerFixture F, InsertRig Rig, InputFlow Flow, FakePresenter Ui) Flow(IDictationPipeline? pipeline = null)
+    {
+        var rig = new InsertRig();
+        ControllerFixture? f = null;
+        var sink = new InsertOutputSink(new CaptureSink(), rig.Inserter, () => InsertMode.Paste, () => f!.Controller.Settings.Output);
+        f = new ControllerFixture(Polish(), sink, pipeline: pipeline);
+        var ui = new FakePresenter();
+        return (f, rig, new InputFlow(f.Controller, sink, ui, () => rig.Windows.Current, _ => { }), ui);
     }
 
     [AvaloniaTheory]
@@ -124,6 +172,21 @@ public sealed class RefineNoticeTest : IDisposable
 
         Assert.Equal(("Glätten · KI", true), (stage.ResultBadge, stage.ResultUsedAi));
         Assert.Equal("Glätten", await NewestLabelAsync(f));
+    }
+
+    /// <summary>Das Etikett gehört zum Ergebnis, nicht zum Modus, der danach gewählt wurde.</summary>
+    [AvaloniaFact]
+    public async Task The_label_names_the_mode_the_result_was_made_with()
+    {
+        using var f = new ControllerFixture();
+        using var stage = new StageViewModel(f.Controller, () => { }, () => { });
+        f.Controller.SetStage("off");
+        f.Controller.Start();
+        await f.Controller.StopAsync();
+
+        f.Controller.SetStage("polish");
+
+        Assert.Equal("", stage.ResultBadge); // roher Text, keine KI
     }
 
     private static async Task<string> NewestLabelAsync(ControllerFixture f) =>

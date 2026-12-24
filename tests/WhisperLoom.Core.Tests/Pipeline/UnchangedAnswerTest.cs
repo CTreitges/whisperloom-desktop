@@ -31,6 +31,16 @@ public sealed class UnchangedAnswerTest : IAsyncLifetime
         Assert.Equal(expected, result.Result.Notice);
     }
 
+    /// <summary>Ohne Absätze wird ein Umbruch wieder zum Leerzeichen: Zu sehen ist keine Änderung.</summary>
+    [Fact]
+    public async Task Without_paragraphs_a_line_break_is_no_change()
+    {
+        _f.H.Settings.Refine.ParagraphsPolish = false;
+        _f.Answer = () => "Ich komme morgen\num zehn vorbei.";
+
+        Assert.Equal(RefineNotice.Unchanged, (await _f.DictateAsync()).Result.Notice);
+    }
+
     [Fact]
     public async Task Without_a_mode_there_is_no_notice()
     {

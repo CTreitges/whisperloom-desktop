@@ -45,14 +45,30 @@ public sealed partial class StageViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Etikett am Ergebnis: „Glätten · KI“ bzw. „Mein Modus · KI“; leer, wenn „Aus“ gilt (dann ist das Ergebnis der bereinigte
-    /// Rohtext). Ein aktiver eigener Modus gilt vor der Stufe, eine von IT festgelegte Stufe vor ihm. Kam das gezeigte Ergebnis
-    /// ohne KI zustande (ausgefallen oder übersprungen), steht „ohne KI“ da.
+    /// Rohtext). Ein aktiver eigener Modus gilt vor der Stufe, eine von IT festgelegte Stufe vor ihm. Steht ein Ergebnis da, zählt
+    /// der Modus, mit dem es entstand; kam es ohne KI zustande (ausgefallen oder übersprungen), steht „ohne KI“ da.
     /// </summary>
-    public string ResultBadge => Controller.ActiveModeKey == RefineMode.Off.Key() ? ""
-        : Loc.Instance.Format(ResultUsedAi ? "Stage_ResultBadge" : "Stage_ResultBadgeRaw", StageText);
+    public string ResultBadge
+    {
+        get
+        {
+            var used = Shown?.Refinement;
+            if (used is null ? Controller.ActiveModeKey == RefineMode.Off.Key() : used.Mode == RefineMode.Off)
+            {
+                return "";
+            }
+            // „Lesbar“ ist eine Bereinigung von „Glätten“, kein eigener Modus.
+            var mode = used is null ? StageText : used.Custom is { } custom ? ModeSlots.NameOf(custom)
+                : Loc.Instance["Stage_" + (used.Mode == RefineMode.Readable ? RefineMode.Polish : used.Mode).Key()];
+            return Loc.Instance.Format(ResultUsedAi ? "Stage_ResultBadge" : "Stage_ResultBadgeRaw", mode);
+        }
+    }
 
-    /// <summary>false nur, wenn ein Ergebnis dasteht, das die KI bearbeiten sollte und nicht bearbeitet hat.</summary>
-    public bool ResultUsedAi => !(Controller.LastResult.Length > 0 && Controller.LastRefined is { Refined: false, Refinement.Mode: not RefineMode.Off });
+    /// <summary>false nur, wenn ein Ergebnis dasteht, das keine KI bearbeitet hat.</summary>
+    public bool ResultUsedAi => Shown is not { Refined: false };
+
+    /// <summary>Das Ergebnis, das gerade dasteht; null = keins.</summary>
+    private RefinedText? Shown => Controller.LastResult.Length > 0 ? Controller.LastRefined : null;
 
     public bool HasResultBadge => ResultBadge.Length > 0;
 

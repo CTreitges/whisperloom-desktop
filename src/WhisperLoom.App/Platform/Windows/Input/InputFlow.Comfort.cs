@@ -74,7 +74,7 @@ public sealed partial class InputFlow
 
     /// <summary>
     /// Hat nach <paramref name="run"/> schon das nächste Diktat per Kürzel begonnen (W3-NEXT; auch wenn es inzwischen selbst
-    /// verarbeitet wird), gehören Overlay, Pille und gemerktes Ziel ihm: vom fertigen Diktat bleibt nur ein Fehler-Hinweis.
+    /// verarbeitet wird), gehören Overlay, Pille und gemerktes Ziel ihm: Vom fertigen Diktat bleibt nur ein Hinweis (Fehler, ohne KI).
     /// </summary>
     private bool Superseded(int run, StopOutcome outcome)
     {
@@ -82,10 +82,7 @@ public sealed partial class InputFlow
         {
             return false;
         }
-        if (outcome.Code == "error")
-        {
-            ErrorToast(outcome.ErrorKey ?? "Overlay_Error");
-        }
+        AfterResult(outcome);
         return true;
     }
 
@@ -108,12 +105,18 @@ public sealed partial class InputFlow
     /// </summary>
     private void HintAfterRefine(Core.Contracts.RefinedText? refined)
     {
-        if (refined is { Notice: not Core.Contracts.RefineNotice.None and var notice } && _sink.LastOutcome is { } outcome
-            && outcome.Hint() != Core.Output.OutputHint.PasswordField)
+        if (refined is { Notice: not Core.Contracts.RefineNotice.None and var notice }
+            && _delivered.TryGetValue(refined, out var hint) && hint is not Core.Output.OutputHint.PasswordField)
         {
-            Toast(Output.OutputHints.Key(outcome.Hint(), notice));
+            Toast(Output.OutputHints.Key((Core.Output.OutputHint)hint, notice));
         }
     }
+
+    /// <summary>
+    /// Wie die Ausgabe je Ergebnis ausging (<see cref="Core.Output.OutputHint"/>). <c>LastOutcome</c> der Senke kann schon zum nächsten
+    /// Diktat gehören; ein Eintrag verschwindet mit seinem Ergebnis.
+    /// </summary>
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Core.Contracts.RefinedText, object> _delivered = [];
 
     /// <summary>Längen-Takt aus <see cref="Tick"/>.</summary>
     private void LengthTick()
@@ -166,27 +169,30 @@ public sealed partial class InputFlow
         Overlay.State = OverlayState.Processing;
         _sink.Arm(_target, null, null, trailingSpace: _controller.Settings.Polish.TrailingSpace, leadingSpace: true);
         var run = _run;
-        var result = await _controller.RetryAsync();
-        if (Superseded(run, new StopOutcome(result, _controller.LastErrorKey)))
+        var outcome = await _controller.RetryDictationAsync();
+        if (Superseded(run, outcome))
         {
             return;
         }
         _sink.Disarm();
-        if (result == "error")
+        if (outcome.Code == "error")
         {
-            Overlay.ErrorKey = _controller.LastErrorKey;
+            Overlay.ErrorKey = outcome.ErrorKey;
             Overlay.CanRetry = _controller.CanRetry;
             Overlay.State = OverlayState.Error;
             return;
         }
         _ui.HideOverlay();
+        AfterResult(outcome);
     }
 
     /// <summary>Hinweis aus dem Längen-Takt der App (Diktate ohne Kürzel).</summary>
     public void ShowNotice(string key) => Toast(key);
 
     /// <summary>Hinweis nach der Ausgabe: „Kopiert – Strg+V“ bzw. „Passwortfeld – nicht eingefügt“.</summary>
-    public void ShowFallback(InsertOutcome outcome) => ShowHint(outcome.Hint());
+    /// <param name="notice">Was die KI getan hat: So stimmt der Hinweis auch, wenn er erst nach dem aus <see cref="HintAfterRefine"/> erscheint.</param>
+    public void ShowFallback(InsertOutcome outcome, Core.Contracts.RefineNotice notice = Core.Contracts.RefineNotice.None) =>
+        ShowHint(outcome.Hint(), notice);
 
     /// <summary>Hinweis anzeigen (auch für Tray-Kopieren und Ausgaben ohne Einfügen).</summary>
     /// <param name="notice">Dazu, wenn die KI ausgefallen ist oder nichts geändert hat.</param>

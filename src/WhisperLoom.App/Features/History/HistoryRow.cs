@@ -33,14 +33,15 @@ public sealed record HistoryRow(HistoryEntry Entry, bool FirstOfDay, string DayL
         }
     }
 
-    /// <summary>Stufe der damaligen Fassung; „Glätten · ohne KI“, wenn die KI dabei ausgefallen ist.</summary>
+    /// <summary>Stufe der damaligen Fassung; „Glätten · ohne KI“, wenn die KI dabei ausgefallen oder übersprungen ist.</summary>
     public string StageLabel
     {
         get
         {
             var key = HistoryVersions.MainKey(Entry);
             var stage = Loc.Instance["Stage_" + key];
-            return HistoryVersions.Find(Entry, key)?.Failed is null ? stage : Loc.Instance.Format("Stage_ResultBadgeRaw", stage);
+            return Entry.Refinement.Mode != RefineMode.Off && HistoryVersions.Find(Entry, key) is { Model: null }
+                ? Loc.Instance.Format("Stage_ResultBadgeRaw", stage) : stage;
         }
     }
 
