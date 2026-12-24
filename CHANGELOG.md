@@ -63,6 +63,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   limits, sign-in lock), never for the sign-in header of `trusted_header`. The Compose example uses it with a fixed
   network (`172.30.0.0/24`), so failed sign-ins of one visitor no longer lock out everyone; `serve` warns on a
   non-loopback address when neither it nor `WL_TRUSTED_PROXIES` is set. Existing settings keep working.
+- **Command line**: a command runs exactly once even if the last text was very long. Before, the answer became
+  unreadable from roughly 15,000 characters on; `toggle`, `start`, `process-selection` and the window verbs were then
+  sent up to 50 times (which could trigger many paid model calls), and `status --json` reported the running app as
+  `{"running":false}`. If no readable answer arrives after sending, the CLI now says so (exit 1) instead of repeating
+  the command.
 
 ### Security
 - **Company sync** (security audit F3): the app now takes only the settings the company server offers in its catalog

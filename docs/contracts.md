@@ -264,3 +264,66 @@ Kein neuer Typ im Core: Der Stand steht im App-Abschnitt `desktop`, den der Core
 |---|---|
 | App-Abschnitt `desktop.tourSeenVersion` (`DesktopSettings.TourSeenVersion`, Zahl) | zuletzt gesehene Tour-Version (`TourCatalog.Version`, derzeit 1); fehlt das Feld oder ist es 0, gilt die Tour als nie gesehen. Gerätelokal (`DeviceLocal`): Export, Sync und Provisioning lassen es weg, ein Import überschreibt es nicht. Format in `docs/settings-format.md` |
 
+
+### WL-IPC: Befehle an die laufende Instanz (additiv)
+
+Kein Feld ändert sich: Jede Antwort trägt weiter den vollen Status (`status --json`) mit `lastRaw`, `lastResult` und `history.latest`.
+
+| Typ / Member | Inhalt |
+|---|---|
+| App: `IpcProtocol.MaxRequestBytes` (64 KiB), `MaxResponseBytes` (16 MiB) | Obergrenzen je Richtung, ersetzen `MaxLineChars`; was länger ist, gilt als nicht lesbar |
+| App: `Program.Forward` | wiederholt nur das Verbinden; steht die Verbindung, geht der Befehl genau einmal hinaus |
+
+**Exit-Codes der Befehlszeile.** Exit 0 heißt bei Verben an die laufende App: angenommen und beantwortet, nicht immer gelungen. Skripte prüfen deshalb auch die Meldung, und zwar ohne `--json`: Damit entfällt sie.
+
+| Exit | Bedeutung |
+|---|---|
+| 0 | Verb an die App: Antwort auf stdout, Meldungen je Verb siehe unten · lokales Verb: gelungen |
+| 1 | Verb an die App: Meldung aus der Spalte „Exit 1“ unten oder `unknown-verb`, wenn die laufende App älter ist und das Verb nicht kennt (stdout) · Verbindung stand, aber keine lesbare Antwort, auch nach 10 Minuten Warten: Befehl möglicherweise ausgeführt oder noch in Arbeit (Meldung auf stderr, stdout leer, auch bei `--json`) · Verben, die die App selbst starten: eine Instanz läuft, nimmt aber keine Verbindung an (`WhisperLoom antwortet nicht.` auf stderr) · lokales Verb: gescheitert, Grund auf stderr (Ausnahme `join`, siehe unten) · Linux, vor jedem Verb, auch bei `--version` und `status --json`: kein privater Socket-Ordner (Meldung auf stderr, stdout leer) |
+| 2 | Aufruf falsch: Meldung und Aufrufübersicht auf stderr; `bench` mit unbekanntem Modell: nur die Meldung |
+| 3 | App läuft nicht oder ist nicht erreichbar, z. B. mit anderer Rechtestufe gestartet: `WhisperLoom läuft nicht.` auf stdout, mit `--json` `{"running":false}`. Nur Verben, die eine laufende App brauchen: `stop`, `cancel`, `pause`, `resume`, `stage`, `status`, `quit`, `reprocess`, `reinsert`, `recent-insert`, `history-copy`, `focus-probe`, `retry`, `sync` |
+| 4 | nur `update`: von der IT abgeschaltet (`updatesEnabled: false`), Meldung auf stderr |
+| andere | unerwarteter Abbruch durch eine nicht abgefangene Ausnahme, z. B. fehlende Zugriffsrechte auf den Datenordner. `export`, `import` und `provision` enden bei verweigertem Zugriff in der Regel mit 1 |
+
+`toggle`, `start`, `process-selection`, `show`, `setup`, `settings`, `help` und der Aufruf ohne Verb starten die App selbst, wenn keine läuft. Der Aufruf ist dann die App: keine Antwort auf stdout, auch nicht bei einem Fehler wie `audio-unavailable`; er endet erst mit der App, bei normalem Beenden mit Exit 0.
+
+**Meldungen der laufenden App** (stdout; mit `--json` steht dort statt der Meldung immer der Status):
+
+| Verb | Exit 0 | Exit 1 |
+|---|---|---|
+| `toggle` | `recording`, `done`, `busy`, `skipped`, `too-short`; Linux auch `cancelled` | `audio-unavailable`, `error` |
+| `start` | `recording`, `already-recording`, `busy`, `skipped` | `audio-unavailable` |
+| `stop` | `done`, `not-recording`, `busy`, `tap`, `too-short` | `error` |
+| `cancel` | `cancelled`, `idle` | – |
+| `pause` | `paused`, `not-recording` | – |
+| `resume` | `recording`, `not-paused`, `capped` | – |
+| `stage` | `stage=<modus>` | `stage-locked`, `stage-unavailable` |
+| `reprocess` | `done`, `skipped`, `busy`, `cancelled`, `stage-locked` (anders als bei `stage`) | `no-entry`, `error`, `stage-unavailable` |
+| `retry` | `done`, `busy` | `nothing`, `error` |
+| `reinsert`, `recent-insert` | `copied`; Windows mit laufendem Tastatur-Hook stattdessen `busy` oder das Ergebnis des Einfügens (`InsertOutcome`, z. B. `Pasted`, `ClipboardOnly`), auch wenn nichts im Ziel ankam (`TargetGone`, `PasswordField`). Der Hook läuft auch bei ausgeschalteten Tastenkürzeln (`desktop.hotkeysEnabled`); wurde die App mit `--test-audio` gestartet, nur bei `--hotkeys`, mit `--output-file` nie | `no-entry`, `error` |
+| `history-copy` | `copied` | `no-entry`, `error` |
+| `process-selection` | `done`, `instruction`, `busy`; nur Windows: `picker` (Wähler ist offen, das Ergebnis der Wahl wird nicht gemeldet; Linux wartet darauf) | jede andere, z. B. `stage-locked`, `stage-unavailable`, `mode-locked`, `empty`, `password`, `cancelled`, `no-tool`, `unavailable`, `audio-unavailable`, `error` |
+| `sync` | jedes Ergebnis, auch ein gescheitertes: `sync=synced`, `sync=notmodified`, `sync=pending`, `sync=offline`, `sync=failed`, `sync=blocked`, `sync=revoked`, `sync=notmanaged` (Gerät ohne Firma) | `not-managed` nur in einem Host ohne `Manager` (Tests), nie in der fertigen App |
+| `status` | `state=… stage=… language=…` | – |
+| `show`, `setup`, `settings`, `help`, ohne Verb | `shown` | – |
+| `focus-probe` | `<Klasse> <Control-Type>`, auch `Unknown 0` | – |
+| `quit` | `quitting` | – |
+
+**Lokale Verben** (laufen im aufrufenden Prozess, brauchen keine App):
+
+| Verb | Exit-Codes |
+|---|---|
+| `--version`, `--help`, `-h` | 0 |
+| `key set`, `key delete` | 0 · 1: Key von der IT gesperrt, Name unbekannt, Wert leer, `policy.json` beschädigt oder Ablage nicht erreichbar |
+| `export`, `import`, `provision` | 0, auch wenn gesperrte Werte ausgelassen wurden (`import`: `locked …` auf stdout; `provision` auf einem Gerät unter Firmen-Verwaltung: `warn …` auf stderr) · 1: Datei oder eigene Einstellungen ungültig bzw. nicht lesbar, Ziel nicht schreibbar; bei `import` und bei `provision` unter Firmen-Verwaltung auch `policy.json` ungültig bzw. nicht lesbar; bei `import` und `provision` auch Key-Ablage nicht erreichbar oder ein Verstoß gegen die Richtlinie (`provision`: die der Datei, unter Firmen-Verwaltung auch die der Firma). `import` gibt seine Vorschau (`change …`, `locked …`) auch bei Exit 1 auf stdout aus, sofern sich Datei, eigene Einstellungen und `policy.json` auswerten ließen und die Key-Ablage erreichbar war |
+| `join` | 0: wartet auf Freigabe oder freigegeben, auch wenn der erste Abgleich scheitert (`sync=offline`, `sync=failed` in der Ausgabe) · 1: Fehler (stderr) oder Gerät gesperrt bzw. widerrufen; dann steht `ok join state=blocked …` bzw. `state=revoked` auf stdout |
+| `update` | 0: aktuell oder Installation gestartet · 1: nicht installiert, `policy.json` beschädigt oder Fehler · 4: siehe oben |
+| `bench` | 0 · 1: Fehler · 2: Modell unbekannt |
+
+Nach Erfolg schicken `import` (nicht mit `--dry-run`), `provision` und `join` ein `reload` an die laufende App. Der Exit-Code bleibt der des Befehls:
+
+| Lage | Ausgabe |
+|---|---|
+| App antwortet | `reloaded` oder `error` als weitere Zeile auf stdout |
+| Verbindung stand, keine lesbare Antwort | Meldung auf stderr |
+| App läuft nicht oder ist nicht erreichbar, z. B. mit anderer Rechtestufe gestartet | keine. Eine nicht erreichbare App behält ihren alten Stand und kann die Änderung beim nächsten Speichern überschreiben |
