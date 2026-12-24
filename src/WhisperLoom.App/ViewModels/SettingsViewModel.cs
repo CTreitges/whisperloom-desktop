@@ -59,14 +59,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <param name="local">Lokale Teile der App (Modelle, Begleitprozess, Ollama); null = Seite „Erkennung“ ohne Downloads.</param>
     /// <param name="recordHotkey">Rekorder des globalen Hooks (Windows, Phase 3); null = Tastenkürzel nur anzeigen.</param>
+    /// <param name="start">Inhalt der Kopie; null = Stand der App (sonst nur <see cref="ReopenWithEdits"/>).</param>
     public SettingsViewModel(DictationController controller, ISecretStore secrets, IAccessChecker checker, IReadOnlyList<string>? microphones = null,
-        Platform.Sidecar.LocalParts? local = null, Func<Task<string?>>? recordHotkey = null)
+        Platform.Sidecar.LocalParts? local = null, Func<Task<string?>>? recordHotkey = null, WhisperLoomSettings? start = null)
     {
         _controller = controller;
         _secrets = secrets;
         Checker = checker;
-        _reopen = () => new SettingsViewModel(controller, secrets, checker, microphones, local, recordHotkey);
-        _s = SettingsJson.Deserialize(SettingsJson.Serialize(controller.Settings));
+        _reopen = from => new SettingsViewModel(controller, secrets, checker, microphones, local, recordHotkey, from);
+        _s = SettingsJson.Deserialize(SettingsJson.Serialize(start ?? controller.Settings));
         _desktop = SettingsStore.Desktop(_s);
         _policy = controller.Policy;
         Editable = new LockMap(_policy);
@@ -115,12 +116,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         };
         _historySize = HistorySizes.Contains(_s.History.Size) ? _s.History.Size : HistorySettings.DefaultSize;
 
-        SttKey = new KeyFieldViewModel(SecretNames.Stt, secrets, checker, () => (SttProvider.Value, SttBaseUrl)) { Editable = KeyEditable(SecretNames.Stt), Policy = _policy };
-        SttFallbackKey = new KeyFieldViewModel(SecretNames.SttFallback, secrets, checker, () => (SttFallbackProvider.Value, SttFallbackBaseUrl)) { Editable = KeyEditable(SecretNames.SttFallback), Policy = _policy };
-        // „wie Erkennung“: Adresse der Erkennung wie in der Auflösung (llm.baseUrl gilt dann nicht).
-        LlmKey = new KeyFieldViewModel(SecretNames.Llm, secrets, checker,
-            () => LlmProvider.Value == LlmSettings.Same ? (SttProvider.Value, SttBaseUrl) : (LlmProvider.Value, LlmBaseUrl)) { Editable = KeyEditable(SecretNames.Llm), Policy = _policy };
-        LlmFallbackKey = new KeyFieldViewModel(SecretNames.LlmFallback, secrets, checker, () => (LlmFallbackProvider.Value, LlmFallbackBaseUrl)) { Editable = KeyEditable(SecretNames.LlmFallback), Policy = _policy };
+        SttKey = AccessKey(SecretNames.Stt);
+        SttFallbackKey = AccessKey(SecretNames.SttFallback);
+        LlmKey = AccessKey(SecretNames.Llm);
+        LlmFallbackKey = AccessKey(SecretNames.LlmFallback);
         Local = new LocalViewModel(_s, local);
         Local.PropertyChanged += (_, e) =>
         {
@@ -252,15 +251,19 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// (Status „Gespeichert“ für „Fertig“).
     /// </summary>
     [RelayCommand]
-    public async Task Save()
+    public Task Save() => Enqueue(async () =>
     {
         var result = BuildResult();
-        var merged = SettingsMerge.Apply(_controller.Settings, result, SettingsMerge.Changed(_baseline, result));
-        if (await ApplyAsync(merged))
+        if (await ApplyAsync(() => SettingsMerge.Apply(_controller.Settings, result, WithTargets(SettingsMerge.Changed(_baseline, result)))))
         {
             _baseline = result;
+            _seen.Clear();
+            if (SaveStatus == Loc.Instance["Settings_Saved"] && AccessKeyFields.Any(f => f.Slot.IsHeld))
+            {
+                SaveStatus = Loc.Instance["Key_NotSaved"]; // z. B. von IT gesperrte Adresse: nicht still verlieren
+            }
         }
-    }
+    });
 
     private string StageModel(string stage) => _s.Llm.StageModels.GetValueOrDefault(stage, "");
 
@@ -278,17 +281,18 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // Auswahllisten: jede Änderung zählt sofort (AutoSave).
     // Beim Neuaufbau der Listen (RefreshProviders) setzt die ComboBox kurz null: nicht speichern.
-    partial void OnSttProviderChanged(Choice value) => ProviderChanged(value);
-    partial void OnSttFallbackProviderChanged(Choice value) => ProviderChanged(value);
-    partial void OnLlmProviderChanged(Choice value) => ProviderChanged(value);
-    partial void OnLlmFallbackProviderChanged(Choice value) => ProviderChanged(value);
+    partial void OnSttProviderChanged(Choice value) => ProviderChanged("stt", value);
+    partial void OnSttFallbackProviderChanged(Choice value) => ProviderChanged("sttFallback", value);
+    partial void OnLlmProviderChanged(Choice value) => ProviderChanged("llm", value);
+    partial void OnLlmFallbackProviderChanged(Choice value) => ProviderChanged("llmFallback", value);
 
-    private void ProviderChanged(Choice? value)
+    private void ProviderChanged(string section, Choice? value)
     {
         if (_refreshingProviders || value is null)
         {
             return;
         }
+        SwitchProvider(section, value.Value);
         NotifyEntryUse();
         Touch();
     }

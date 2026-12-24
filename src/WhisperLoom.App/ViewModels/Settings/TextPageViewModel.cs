@@ -21,8 +21,8 @@ public sealed class TextPageViewModel : SettingsPageViewModel
             ct => session.LoadServerModelsAsync("llm", ModelKind.Llm, ct), () => LlmModelsChanged?.Invoke());
         LlmFallbackModelPicker = new ModelPickerViewModel(FallbackOptions, () => session.LlmFallbackModel, v => session.LlmFallbackModel = v,
             ct => session.LoadServerModelsAsync("llmFallback", ModelKind.Llm, ct));
-        AdvancedOpen = session.LlmProvider.Value != LlmSettings.Same && NeedsUrl(session.LlmProvider.Value);
-        FallbackAdvancedOpen = NeedsUrl(session.LlmFallbackProvider.Value);
+        AdvancedOpen = session.LlmProvider.Value != LlmSettings.Same && (NeedsUrl(session.LlmProvider.Value) || session.LlmBaseUrl.Length > 0);
+        FallbackAdvancedOpen = NeedsUrl(session.LlmFallbackProvider.Value) || session.LlmFallbackBaseUrl.Length > 0;
         session.PropertyChanged += OnSessionChanged;
         Local.PropertyChanged += OnLocalChanged;
     }

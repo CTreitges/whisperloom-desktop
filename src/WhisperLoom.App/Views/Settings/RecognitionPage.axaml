@@ -115,6 +115,7 @@
             <ds:SettingRow Path="sttFallback.providerId">
               <ComboBox Classes="row" ItemsSource="{Binding Session.SttProviders}" SelectedItem="{Binding Session.SttFallbackProvider}" />
             </ds:SettingRow>
+            <ds:HintRow Text="{Binding Session.SttFallbackAddressHint}" IsVisible="{Binding Session.SttFallbackAddressHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="16,0,16,12" />
             <ds:SettingRow Path="secrets.sttFallback" Stacked="True" IsVisible="{Binding !Session.SttFallbackUsesEntry}">
               <v:KeyFieldView x:Name="SttFallbackKeyView" DataContext="{Binding Session.SttFallbackKey}" />
             </ds:SettingRow>
