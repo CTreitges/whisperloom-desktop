@@ -4,7 +4,8 @@ namespace WhisperLoom.App.Platform.Sidecar;
 
 /// <summary>
 /// Ist die Exe eines Begleitprozesses kaputt oder fehlt ihm eine Bibliothek, zeigt Windows von sich aus ein Fehlerfenster
-/// und hält den Start an, bis jemand klickt. Mit <c>SEM_FAILCRITICALERRORS</c> kommt stattdessen sofort der Fehlercode.
+/// und hält den Start auf: bei kaputter Exe, bis jemand klickt, bei fehlender Bibliothek bis zur Zeitgrenze. Mit
+/// <c>SEM_FAILCRITICALERRORS</c> kommt stattdessen der Fehlercode, ohne Fenster.
 /// </summary>
 /// <remarks>
 /// Bewusst der Modus des ganzen Prozesses und nicht <c>SetThreadErrorMode</c>: Nur er geht auf den Begleitprozess über, und

@@ -52,7 +52,8 @@ public sealed class BrokenSidecarExeTest : IDisposable
 
     /// <summary>
     /// Der Modus muss am Prozess hängen: Nur so erbt ihn der Begleitprozess, dessen eigenes Fenster (fehlende Bibliothek)
-    /// sonst offen bliebe. Die Exe fehlt hier ganz, das zeigt auch ohne den Fix kein Fenster.
+    /// sonst offen bliebe. Ein schon gesetztes Flag bleibt erhalten. Die Exe fehlt hier ganz, das zeigt auch ohne den Fix
+    /// kein Fenster.
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -60,11 +61,12 @@ public sealed class BrokenSidecarExeTest : IDisposable
     public async Task Start_setzt_den_vererbbaren_Fehlermodus_und_nur_diesen(bool llama)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Den Fehlermodus gibt es nur unter Windows");
+        SetErrorMode(0x8000); // SEM_NOOPENFILEERRORBOX als bisheriger Modus
 
         var error = await StartAsync(Exe(llama), llama).WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
 
         Assert.IsType<SidecarStartException>(error);
-        Assert.Equal(1u, GetErrorMode()); // SEM_FAILCRITICALERRORS; Abstürze bleiben sichtbar
+        Assert.Equal(0x8001u, GetErrorMode()); // dazu nur SEM_FAILCRITICALERRORS; Abstürze bleiben sichtbar
     }
 
     private string Exe(bool llama) => Path.Combine(_dir.FullName, llama ? "llama-server.exe" : "whisper-server.exe");
