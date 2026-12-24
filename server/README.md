@@ -125,19 +125,22 @@ server {
 }
 ```
 
-Dazu `WL_TRUSTED_PROXIES=127.0.0.1/32`, damit Rate-Limits die echte Client-IP sehen. **Achtung:** Dann vertraut der
-Server jedem Prozess auf diesem Rechner. Wer dort lokal Code ausführt (anderer Dienst, anderer Benutzer), kann
+Dazu `WL_CLIENT_IP_PROXIES=127.0.0.1/32`, damit Rate-Limits die echte Client-IP sehen (`WL_TRUSTED_PROXIES` nur für
+`trusted_header`, siehe „Anmeldearten“). **Achtung:** Dann vertraut der Server dabei jedem Prozess auf diesem Rechner. Wer dort lokal Code ausführt (anderer Dienst, anderer Benutzer), kann
 `X-Forwarded-For` fälschen und so die IP-Limits für Login und Enrollment umgehen. Die Grenze je Benutzer ist weich
 (ab 50 Fehlversuchen ein Versuch je Adresse und Stunde, neue Adressen bleiben frei); mit gefälschten Adressen hat ein
 solcher Prozess praktisch unbegrenzt viele Passwortversuche, gebremst nur durch argon2. Voraussetzung ist
 Code-Ausführung auf dem Server-Rechner. Auf geteilten Rechnern den Proxy über eine eigene Loopback-Adresse anbinden (z. B. Server auf
-`127.0.0.3`, `WL_TRUSTED_PROXIES` auf die Quelladresse des Proxys) oder Server und Proxy in ein eigenes Netz legen.
+`127.0.0.3`, `WL_CLIENT_IP_PROXIES` auf die Quelladresse des Proxys) oder Server und Proxy in ein eigenes Netz legen.
 
 Im Docker-Beispiel ([`docker-compose.yml`](docker-compose.yml)) kommt ein Proxy auf dem Host (an `127.0.0.1:8080`) im
 Container vom Gateway des Compose-Netzes an. Das Beispiel legt das Netz fest (`172.30.0.0/24`) und setzt
 `WL_CLIENT_IP_PROXIES=172.30.0.1/32`; kollidiert das Netz mit einem vorhandenen, beide Werte zusammen ändern. Die
 Variable gilt nur für die Client-Adresse: Stellt man das Beispiel auf `trusted_header` um, startet der Server erst, wenn
-auch `WL_TRUSTED_PROXIES` bewusst gesetzt ist (siehe „Anmeldearten“). Das gilt für Docker mit Root-Daemon; bei rootless
+auch `WL_TRUSTED_PROXIES` bewusst gesetzt ist (siehe „Anmeldearten“). Läuft der Proxy selbst als Container im
+Compose-Netz, `WL_CLIENT_IP_PROXIES` durch dessen feste IP ersetzen (bei `trusted_header` entfernen, dort zählt
+`WL_TRUSTED_PROXIES`), nie das Gateway zusätzlich stehen lassen: Besucher können am Proxy-Container als Gateway ankommen
+und wählten dann ihre Adresse für die Limits selbst. Der Weg über das Gateway gilt für Docker mit Root-Daemon; bei rootless
 Docker, Docker Desktop oder Podman kann die Gegenstelle eine andere sein. Prüfen: fünfmal mit falschem Passwort anmelden,
 dann von einem anderen Anschluss mit richtigem. Klappt das nicht, stimmt die Adresse nicht. Die Achtung oben zu
 gefälschten Adressen gilt hier genauso. Ohne beide Variablen sieht der Server alle Besucher unter einer Adresse:
@@ -173,7 +176,7 @@ Server erreicht, kann sich als beliebiger Admin ausgeben, auch als Instanz-Admin
   Im Compose-Netz dem Proxy eine feste IP geben.
 - Läuft der Proxy auf demselben Rechner (`127.0.0.1/32`), vertraut der Server jedem lokalen Prozess. Den Server dann an
   eine eigene Adresse/einen Unix-Socket des Proxys binden oder in ein eigenes Netz legen.
-- Der Proxy muss den Header bei jeder Anfrage selbst setzen bzw. überschreiben (Caddy `copy_headers`, nginx
+- Der Proxy muss den Header bei jeder Anfrage selbst setzen bzw. überschreiben (Caddy ab 2.11.2 `copy_headers`, nginx
   `proxy_set_header Remote-User $upstream_http_remote_user;`). Kommt der Header mehrfach an, lehnt der Server ab.
 
 Beispiel Authelia/Caddy:
@@ -348,7 +351,7 @@ whisperloom_server admin-unlock <benutzer>`). Eine angenommene Einladung (`admin
 Admin-Namen kennt, den echten Admin mit 5 falschen Passwörtern für 15 Minuten aussperren und das wiederholen. Abhilfe:
 von einer anderen Adresse anmelden (z. B. Mobilfunk), `admin-unlock` auf dem Server, nicht erratbare Admin-Namen, das
 Portal nur aus dem Firmennetz bzw. per VPN erreichbar machen. Der Reverse-Proxy muss die echte Client-IP liefern
-(`WL_TRUSTED_PROXIES`); sonst sehen alle Anfragen wie eine Adresse aus und jeder kann jeden aussperren.
+(`WL_CLIENT_IP_PROXIES`); sonst sehen alle Anfragen wie eine Adresse aus und jeder kann jeden aussperren.
 
 ---
 
@@ -401,8 +404,8 @@ only from `WL_TRUSTED_PROXIES` and `WL_CLIENT_IP_PROXIES`.
 
 ### Reverse proxy
 
-See the Caddy and nginx examples above; set `WL_TRUSTED_PROXIES=127.0.0.1/32` so rate limits see the real client IP.
-**Note:** the server then trusts every process on that machine. Anyone running code there (another service or user)
+See the Caddy and nginx examples above; set `WL_CLIENT_IP_PROXIES=127.0.0.1/32` so rate limits see the real client IP
+(`WL_TRUSTED_PROXIES` only for `trusted_header`). **Note:** the server then trusts every process on that machine for this. Anyone running code there (another service or user)
 can forge `X-Forwarded-For` and bypass the IP limits for sign-in and enrollment. The per-user limit is soft (from 50
 failures one attempt per address and hour, new addresses stay free); with forged addresses such a process gets
 practically unlimited password attempts, slowed only by argon2. This requires code execution on the server machine.
@@ -412,7 +415,10 @@ In the Docker example (`docker-compose.yml`) a proxy on the host (at `127.0.0.1:
 gateway of the Compose network. The example fixes the network (`172.30.0.0/24`) and sets
 `WL_CLIENT_IP_PROXIES=172.30.0.1/32`; if the network collides with an existing one, change both values together. The
 variable covers only the client address: when you switch the example to `trusted_header`, the server starts only after
-`WL_TRUSTED_PROXIES` is set deliberately as well (see “Sign-in methods”). This holds for Docker with a root daemon; with
+`WL_TRUSTED_PROXIES` is set deliberately as well (see “Sign-in methods”). If the proxy itself runs as a container in the
+Compose network, replace `WL_CLIENT_IP_PROXIES` with its fixed IP (remove it for `trusted_header`, where
+`WL_TRUSTED_PROXIES` counts) and never keep the gateway as well: visitors can reach the proxy container as the gateway and
+would then choose their own address for the limits. The gateway route holds for Docker with a root daemon; with
 rootless Docker, Docker Desktop or Podman the peer may differ. To check, sign in five times with a wrong password, then
 from another connection with the right one; if that fails, the address is wrong. The note above on forged addresses
 applies here as well. Without both variables the server sees all visitors as one address: rate limits apply to everyone
@@ -425,7 +431,7 @@ a non-loopback address when both are missing.
 |---|---|
 | `password_totp` (default, together with `password`) | Password plus 6-digit authenticator code. If a company allows only this method, every account without TOTP sets it up at first sign-in (mandatory). |
 | `password` (default, together with `password_totp`) | Password, TOTP optional per account. If a company allows both, the first sign-in offers the setup with “Set up later”; accounts with TOTP keep entering their code. |
-| `trusted_header` | Upstream sign-in (Authelia, oauth2-proxy, Authentik). The user-name header counts only from `WL_TRUSTED_PROXIES` and is ignored from any other address. The user name must exist as an admin. Trust only the proxy's exact address (`/32`), never a whole Docker or office network: anything sending from a trusted address can claim any admin. The proxy must set or overwrite the header on every request; a repeated header is rejected. |
+| `trusted_header` | Upstream sign-in (Authelia, oauth2-proxy, Authentik). The user-name header counts only from `WL_TRUSTED_PROXIES` and is ignored from any other address. The user name must exist as an admin. Trust only the proxy's exact address (`/32`), never a whole Docker or office network: anything sending from a trusted address can claim any admin. The proxy must set or overwrite the header on every request (Caddy `copy_headers` from 2.11.2); a repeated header is rejected. |
 | `local_only` | Portal without sign-in, only directly on the server machine (`127.0.0.1`/`::1`, local Host header, no `X-Forwarded-*`). Other addresses get 403. Never use behind a reverse proxy on the same machine: nginx with a default `proxy_pass http://127.0.0.1:8080` (no `X-Forwarded-For`) looks local to the server, so anyone on the internet would be instance admin. `serve` only starts on loopback (`--host 127.0.0.1` or `::1`) and aborts with a message otherwise, also inside Docker (`0.0.0.0`). |
 | `file` | No portal, no admin sign-in. Companies, groups, policy and keys come from `WL_CONFIG_FILE` (YAML or JSON, `env:NAME` references for secrets), re-read on SIGHUP and on file change. An error at startup aborts with error class and line number only, never the line's content. Approve devices via `autoApprove` or `device-approve`. |
 
@@ -571,5 +577,5 @@ lifts the lock.
 public IP (NAT in the company network, company proxy, carrier NAT, same Wi-Fi), an attacker who only knows the admin
 name can lock the real admin out for 15 minutes with 5 wrong passwords, and repeat that. Remedies: sign in from another
 address (e.g. mobile network), `admin-unlock` on the server, admin names that are hard to guess, portal reachable only
-from the company network or via VPN. The reverse proxy must pass the real client IP (`WL_TRUSTED_PROXIES`); otherwise
+from the company network or via VPN. The reverse proxy must pass the real client IP (`WL_CLIENT_IP_PROXIES`); otherwise
 all requests look like one address and anyone can lock out anyone.

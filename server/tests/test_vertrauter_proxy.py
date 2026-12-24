@@ -8,11 +8,13 @@ WL_CLIENT_IP_PROXIES gilt nur für X-Forwarded-For: Das Beispiel darf die Starts
 
 import ipaddress
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 
-from whisperloom_server import cli
+from whisperloom_server import cli, netz
 from whisperloom_server.app import create_app
 from whisperloom_server.config import Einstellungen, KonfigFehler, netze_lesen
 
@@ -63,6 +65,15 @@ def test_client_ip_proxy_darf_den_anmelde_header_nicht_setzen(tmp_path, uhr):
     assert vom_gateway.get("/", headers=kopf, follow_redirects=False).status_code == 403
     vom_proxy = TestClient(app, base_url=BASIS, client=("172.30.0.10", 1))
     assert vom_proxy.get("/", headers=kopf, follow_redirects=False).status_code == 200
+
+
+@pytest.mark.parametrize("felder", [{"client_ip_proxies": "172.30.0.10/32"}, {"vertraute_proxies": "172.30.0.10/32"}])
+def test_proxy_container_ohne_gateway_freigabe_laesst_die_adresse_nicht_waehlen(felder):
+    """Review-Fund: Besucher kommt am Proxy-Container als Gateway an und schickt selbst ein X-Forwarded-For mit."""
+    einst = Einstellungen(daten=Path("x"), **{k: netze_lesen(v) for k, v in felder.items()})
+    anfrage = Request({"type": "http", "client": ("172.30.0.10", 1), "headers": [(b"x-forwarded-for", b"6.6.6.6, 172.30.0.1")],
+                       "app": SimpleNamespace(state=SimpleNamespace(einst=einst))})
+    assert netz.client_ip(anfrage) == GATEWAY
 
 
 def test_local_only_gilt_nicht_ueber_einen_client_ip_proxy(tmp_path, uhr):

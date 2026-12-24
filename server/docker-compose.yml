@@ -19,7 +19,9 @@ services:
       # Vorgeschaltete Anmeldung (Authelia, oauth2-proxy, README „Anmeldearten“): Der Header gilt von jeder Adresse in
       # WL_TRUSTED_PROXIES; ohne sie startet der Server mit trusted_header nicht. Der Proxy muss den Header bei JEDER
       # Anfrage selbst setzen bzw. überschreiben (Caddy ab 2.11.2 mit forward_auth + copy_headers); ein Header vom
-      # Besucher darf nie durchgehen. Am besten läuft der Proxy als Container in whisperloom-net mit fester IP:
+      # Besucher darf nie durchgehen. Am besten läuft der Proxy als Container in whisperloom-net mit fester IP. Dann die
+      # Zeile WL_CLIENT_IP_PROXIES oben ENTFERNEN (ohne trusted_header: durch die IP des Proxy-Containers ersetzen).
+      # Besucher können am Proxy-Container als Gateway ankommen; bliebe es freigegeben, wählten sie ihre Adresse selbst:
       # WL_AUTH_MODES: "trusted_header"
       # WL_TRUSTED_PROXIES: "172.30.0.10/32"
       # WL_TRUSTED_HEADER: "Remote-User"
