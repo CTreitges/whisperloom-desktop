@@ -248,6 +248,40 @@ public sealed class SetupReloadInputTest
         Assert.Equal(["mail"], saved.Refine.CustomModes.Select(m => m.Id));
     }
 
+    /// <summary>„Aus“ statt des aktiven eigenen Modus gewählt: Die gespeicherte Stufe ist dieselbe, geändert ist nur <c>customActive</c>.</summary>
+    [AvaloniaFact]
+    public async Task Off_chosen_instead_of_an_active_own_mode_survives_the_reload()
+    {
+        var stored = ModesUiKit.Settings(customs: 2);
+        stored.Refine.CustomActive = "m2";
+        using var rig = new SetupReloadRig(stored);
+        rig.GoTo(SetupStep.Stage);
+        Assert.Null(rig.Vm.StageChoice);
+        rig.Vm.StageChoice = Pick(rig.Vm.Settings.Stages, "off");
+
+        await rig.ProvisionAsync(Unrelated);
+
+        Assert.Equal(("off", ""), (rig.Vm.StageChoice?.Value, rig.Vm.StageDefaultNote));
+        var saved = await rig.FinishAsync();
+        Assert.Equal(("off", "", 250), (saved.Refine.Stage, saved.Refine.CustomActive, saved.History.Size));
+    }
+
+    /// <summary>Ohne eigene Wahl bleibt der aktive eigene Modus auch nach dem Neuaufbau stehen und wird weiter genannt.</summary>
+    [AvaloniaFact]
+    public async Task An_active_own_mode_stays_shown_and_active_after_the_reload()
+    {
+        var stored = ModesUiKit.Settings(customs: 2);
+        stored.Refine.CustomActive = "m2";
+        using var rig = new SetupReloadRig(stored);
+        rig.GoTo(SetupStep.Stage);
+
+        await rig.ProvisionAsync(Unrelated);
+
+        Assert.Null(rig.Vm.StageChoice);
+        Assert.Contains("„Modus 2“", rig.Vm.StageDefaultNote, StringComparison.Ordinal);
+        Assert.Equal(("off", "m2"), ((await rig.FinishAsync()).Refine.Stage, rig.Live.Refine.CustomActive));
+    }
+
     [AvaloniaTheory]
     [InlineData("")]
     [InlineData("mail")] // schon vorher aktiv: die Wahl im Assistenten hat ihn beendet, die Sperre nimmt sie zurück
