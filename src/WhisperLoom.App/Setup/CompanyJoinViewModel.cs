@@ -131,15 +131,11 @@ public sealed partial class CompanyJoinViewModel : ObservableObject
         }
         Phase = JoinPhase.Joining;
         Status = "";
-        if (m.State is "none" or "revoked")
-        {
-            _enrolledCode = code;
-        }
         try
         {
             Handle(registered
                 ? await _service.SyncAsync(CancellationToken.None)
-                : await _service.JoinAsync(url, code!, EnrollInput.DefaultDeviceName(), CancellationToken.None));
+                : await EnrollAsync(url, code!));
         }
         catch (ManagementException e)
         {
@@ -156,10 +152,40 @@ public sealed partial class CompanyJoinViewModel : ObservableObject
             Phase = JoinPhase.Input;
             ShowError(Loc.Instance[e.Message]);
         }
+        catch (UnauthorizedAccessException)
+        {
+            Phase = JoinPhase.Input;
+            ShowError(ManagementTexts.Error(ManagementTexts.ApplyFailed));
+        }
         catch (Exception e) when (e is IOException or ArgumentException)
         {
             Phase = JoinPhase.Input;
             ShowError(ManagementTexts.Error(null));
+        }
+    }
+
+    /// <summary>
+    /// Verbindet und merkt sich den Code erst, wenn er dieses Gerät angemeldet hat, auch wenn danach die erste Konfiguration
+    /// scheitert. Kommt der Abgleich im Hintergrund mit dem Code aus dem Provisioning zuvor, gehört das Gerät zu jenem Code.
+    /// </summary>
+    private async Task<SyncOutcome> EnrollAsync(string url, string code)
+    {
+        var enrolled = true;
+        try
+        {
+            return await _service.JoinAsync(url, code, EnrollInput.DefaultDeviceName(), CancellationToken.None);
+        }
+        catch (ArgumentException)
+        {
+            enrolled = false; // „schon verbunden“ oder Eingabe abgelehnt
+            throw;
+        }
+        finally
+        {
+            if (enrolled && _service.Settings.Management.State is "pending" or "approved" or "blocked")
+            {
+                _enrolledCode = code;
+            }
         }
     }
 
@@ -244,6 +270,13 @@ public sealed partial class CompanyJoinViewModel : ObservableObject
         catch (OperationCanceledException)
         {
             // Schritt verlassen
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Die Freigabe ließ sich nicht speichern: Ohne Meldung stünde hier weiter „Wartet auf Freigabe“, und niemand fragte mehr nach.
+            _poll = null;
+            Phase = JoinPhase.Input;
+            ShowError(ManagementTexts.Error(ManagementTexts.ApplyFailed));
         }
     }
 

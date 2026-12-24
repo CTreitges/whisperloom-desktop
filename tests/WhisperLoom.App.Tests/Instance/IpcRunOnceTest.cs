@@ -93,11 +93,39 @@ public sealed class IpcRunOnceTest
         Assert.Equal(LongText, status["lastRaw"]!.GetValue<string>());
     }
 
+    /// <summary>Beendet sich, während der Befehl läuft: Die Verbindung endet ohne Antwort.</summary>
+    private static IpcServer QuittingServer(InstanceEndpoint endpoint, Action? executed = null)
+    {
+        IpcServer server = null!;
+        server = new IpcServer(endpoint, (_, _) =>
+        {
+            executed?.Invoke();
+            _ = server.DisposeAsync().AsTask();
+            return new TaskCompletionSource<IpcResponse>().Task;
+        });
+        return server;
+    }
+
+    /// <summary>Nr. 108: Scheitert der Befehl in der App, nennt auch <c>--json</c> den Grund, auf der Fehlerausgabe.</summary>
+    [Fact]
+    public async Task A_failed_command_names_the_reason_with_json_too()
+    {
+        var endpoint = Endpoint("failed-json");
+        await using var server = new IpcServer(endpoint, (_, _) => throw new IOException("C:\\geheim"));
+        server.Start();
+
+        var result = await ForwardAsync(endpoint, Request(endpoint, "status", json: true), attempts: 5);
+
+        Assert.Equal((1, "{}"), (result.Code, result.Output));
+        Assert.Contains(nameof(IOException), result.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("geheim", result.Error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Status_json_does_not_claim_the_app_is_gone_when_the_answer_is_missing()
     {
         var endpoint = Endpoint("broken-status");
-        await using var server = new IpcServer(endpoint, (_, _) => throw new IOException("weg"));
+        await using var server = QuittingServer(endpoint);
         server.Start();
 
         var (code, stdout, stderr) = await RunCliAsync("status", "--json", "--data-dir", endpoint.DataDir);
@@ -139,12 +167,8 @@ public sealed class IpcRunOnceTest
     {
         var endpoint = Endpoint("lost");
         var executed = 0;
-        // Der Befehl kommt an, dann reißt die Verbindung ab (z. B. App abgestürzt): der Server schließt ohne Antwort.
-        await using var server = new IpcServer(endpoint, (_, _) =>
-        {
-            Interlocked.Increment(ref executed);
-            throw new IOException("weg");
-        });
+        // Der Befehl kommt an, dann reißt die Verbindung ab (z. B. App beendet): der Server schließt ohne Antwort.
+        await using var server = QuittingServer(endpoint, () => Interlocked.Increment(ref executed));
         server.Start();
 
         var result = await ForwardAsync(endpoint, Request(endpoint, "toggle"), attempts: 5);
