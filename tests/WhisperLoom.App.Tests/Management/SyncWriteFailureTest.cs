@@ -1,5 +1,10 @@
 using System.Text.Json.Nodes;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using WhisperLoom.App.Localization;
 using WhisperLoom.App.Management;
+using WhisperLoom.App.ViewModels;
+using WhisperLoom.App.ViewModels.Settings;
 using WhisperLoom.Core.Contracts.Settings;
 using WhisperLoom.Core.Settings;
 
@@ -57,11 +62,59 @@ public sealed class SyncWriteFailureTest
         Assert.Equal(1, target.Failures);
         await Task.WhenAny(run, Task.Delay(500));
         Assert.False(run.IsCompleted, "Schleife endete nach dem Schreibfehler: " + run.Exception?.InnerException?.Message);
-        Assert.Equal("apply_failed", service.LastError); // Seite „Firma“ zeigt den Fehler
+        Assert.Equal(ManagementTexts.ApplyFailed, service.LastError);
 
         await cts.CancelAsync();
         await run.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.True(run.IsCompletedSuccessfully);
+    }
+
+    /// <summary>
+    /// Review-Fund: Der Fehler der Schleife stand nur am Dienst. Die offene Seite „Firma“ zeigt ihn jetzt als Hinweis, eine neu
+    /// gebaute Seite auch; der nächste gelungene Abgleich nimmt ihn weg.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Seite_Firma_zeigt_den_Schreibfehler_bis_ein_Abgleich_gelingt()
+    {
+        using var r = new ManagementRig(uiThread: true);
+        var target = new FailingTarget(r.Target);
+        var service = new ManagementService(target, r.User, r.Company, r.Server.Api(), r.Cache, r.F.Log, () => r.F.Now);
+        r.Server.AutoApprove = true;
+        await service.JoinAsync(FakeManagementServer.Url, FakeManagementServer.Code, "PC-Test", CancellationToken.None);
+        var session = new SettingsViewModel(r.F.Controller, r.Secrets, new FakeAccessChecker(), ["USB-Mikrofon"]) { Company = service };
+        using var page = new CompanyPageViewModel(session);
+        var shown = page.Notice;
+        Assert.Equal("", shown);
+        page.PropertyChanged += (_, e) => shown = e.PropertyName == nameof(CompanyPageViewModel.Notice) ? page.Notice : shown;
+
+        r.Server.Settings["refine"] = new JsonObject { ["stage"] = "beautify" };
+        target.Fail = true;
+        using var cts = new CancellationTokenSource();
+        var run = Task.Run(() => service.RunAsync(cts.Token));
+        await WaitUntil(() => shown.Length > 0);
+
+        Assert.Equal(Loc.Instance["Company_Err_apply_failed"], shown);
+        using (var rebuilt = new CompanyPageViewModel(session))
+        {
+            Assert.Equal(shown, rebuilt.Notice);
+        }
+
+        target.Fail = false;
+        Assert.Equal(SyncOutcome.Synced, await service.SyncAsync(CancellationToken.None));
+        await WaitUntil(() => shown.Length == 0);
+
+        await cts.CancelAsync();
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        for (var i = 0; i < 1000 && !condition(); i++)
+        {
+            await Task.Delay(10);
+            Dispatcher.UIThread.RunJobs();
+        }
+        Assert.True(condition());
     }
 
     /// <summary>Echtes Ziel, dessen Speichern auf Wunsch mit IOException scheitert.</summary>

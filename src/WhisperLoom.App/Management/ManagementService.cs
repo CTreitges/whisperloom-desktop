@@ -158,7 +158,7 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
             catch (Exception e)
             {
                 // Todo 27: ein Schreibfehler darf den Abgleich nicht für die ganze Laufzeit beenden; nur die Fehlerklasse ins Log.
-                LastError = "apply_failed"; // unbekannter Code → allgemeiner Fehlertext auf der Seite „Firma“
+                LastError = ManagementTexts.ApplyFailed; // die Seite „Firma“ zeigt ihn als Hinweis, bis ein Abgleich gelingt
                 log?.Event("management.sync", ("outcome", "error"), ("error", e.GetType().Name));
                 Changed?.Invoke();
                 try
