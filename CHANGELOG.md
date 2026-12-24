@@ -48,6 +48,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   help window. `build/pack.py` now runs `WhisperLoom --version` on the published binary before packing and stops if it fails.
 
 ### Fixed
+- **Privacy note names the program in the log**: help, settings and README now say that the log contains the name of the program
+  the text goes into (Windows). It was already logged before; the text did not mention it. No window title and no path.
+  The list is now marked as examples: the log also contains e.g. the mode, the model and character counts.
+- **Log names the reason when a local engine does not start**: `sidecar.failed` with the program name and the error
+  code of the system or the exit code of the program (`-` if unknown, e.g. after a timeout), also when WhisperLoom then
+  continues with the CPU variant. No path and no user name.
 - **Damaged local engine on Windows**: if the program file of the local recognition or text model is damaged, or one of its
   libraries is missing, Windows no longer opens an error window that holds up the start. WhisperLoom gets the error within
   seconds and switches to the CPU variant or reports it. Crashes are still reported by Windows.
@@ -168,9 +174,14 @@ versions follow [Semantic Versioning](https://semver.org/).
   Before, such a file was applied and silently switched the app to the system proxy, even if the proxy was locked.
 - **Company server portal**: rejects a proxy address the app cannot use, e.g. with a `/` in the password, and says so next to
   the field. Host names with special characters must be written as `xn--…`. Before, every device rejected the whole
-  configuration, including new locks. This also applies to the
-  configuration file: a server with such an address in it reports the field and does not start. If a device rejects a
+  configuration, including new locks. If a device rejects a
   configuration, its log now names the fields (`management.invalid_field`), never their values.
+- **Company server, stored proxy addresses**: an address the portal rejects, saved by an older server or written in the
+  configuration file, no longer reaches the devices and does not keep the server from starting. The log names company, group and
+  field, never the address, and the portal shows a note next to the field. Everything else in the configuration applies,
+  including new locks. If no address is left, the fixed “manual” mode is dropped as well; connected devices keep their
+  last proxy, but it is no longer locked. This also affects a few spellings that worked so far, such as short
+  IPv4 addresses and host names with special characters (write them as `xn--…`).
 - **Company page**: shows when a background sync received an unusable configuration. After a failed “Connect” the form stays
   open with its message, also on the second attempt. Missing write access is reported instead of leaving the form busy, and
   “Sync now” and leaving the company report that the settings could not be saved. A company code that did not register the device itself no longer
@@ -185,6 +196,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Tour**: the picture of the first step shows the tray icon and its menu instead of the Windows taskbar, so it fits Linux too.
 
 ### Security
+- **Saved keys after unreadable settings**: if settings.json is damaged outside the `desktop` section, the defaults apply and the app
+  no longer knows which server a saved key was entered for. It now locks all saved keys, also after saving and restarting, until
+  you enter each one again. Dictation stays off until you enter the recognition key, save a change in the settings window, import a
+  file that sets the recognition (`engine`) or the company sets the target. Before, the key went to the default provider after the next save and restart. A section that appears twice
+  now counts as damaged too. If the app cannot copy the damaged file or store the lock, it saves no settings until that works,
+  instead of replacing the file. Switching the mode by hotkey or tray then still works, but only until the app closes.
 - **Passwords in server addresses**: the import preview, `import` and `provision` no longer show user name, password or query
   of a server address (`baseUrl`, also of own providers); host and port stay visible. An unknown switch such as `--code=…` is
   named without its value.
