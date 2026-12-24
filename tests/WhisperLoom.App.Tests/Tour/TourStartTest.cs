@@ -112,7 +112,7 @@ public sealed class TourStartTest : IDisposable
         Assert.True(TourKit.Named<Grid>(tour, "StepsPanel").IsEffectivelyVisible);
         Assert.False(TourKit.Named<TextBlock>(tour, "OfferTitle").IsEffectivelyVisible);
         // Nach dem Update nur das Neue (T-5 bis T-8) und der Abschluss (T-10).
-        Assert.Equal(["instruct", "prompt", "slots", "custom", "help"], tour.Tour.StepItems.Select(i => i.Step.Id));
+        Assert.Equal(["prompt", "instruct", "slots", "custom", "help"], tour.Tour.StepItems.Select(i => i.Step.Id));
         TourKit.Snap(tour, "angebot-annehmen");
         Assert.Equal(0, TourKit.SeenOnDisk(f.DataDir));
 

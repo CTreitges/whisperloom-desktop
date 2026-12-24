@@ -27,14 +27,14 @@ Weitere Befehle für eigene Kürzel:
 | `start` / `stop` | nur starten bzw. nur stoppen |
 | `cancel` | Aufnahme verwerfen |
 | `pause` / `resume` | Pause bzw. weiter |
-| `stage next` | nächste Stufe (z. B. Roh → Verschönern → Prompt) |
-| `stage prompt` | feste Stufe: `off`, `polish`, `beautify`, `summarize`, `readable`, `prompt` |
+| `stage next` | nächster Modus, in der Reihenfolge des Wählers (z. B. Aus → Glätten → Verschönern) |
+| `stage prompt` | fester Modus: `off`, `polish`, `beautify`, `summarize`, `readable`, `prompt` |
 | `show` | Bühnenansicht öffnen |
 | `setup` | Einrichtungs-Assistent erneut öffnen |
 | `settings` / `help` | Einstellungen bzw. Hilfe öffnen |
 | `status --json` | Zustand ausgeben (für Skripte) |
-| `process-selection` | markierten Text verarbeiten: Stufen-Wähler als kleines Fenster, Ergebnis in die Zwischenablage |
-| `process-selection --stage beautify` | markierten Text sofort mit dieser Stufe verarbeiten (`polish`, `beautify`, `summarize`, `prompt`) |
+| `process-selection` | markierten Text verarbeiten: Modus-Wähler als kleines Fenster, Ergebnis in die Zwischenablage |
+| `process-selection --stage beautify` | markierten Text sofort mit diesem Modus verarbeiten (`polish`, `beautify`, `summarize`, `prompt`) |
 
 „Halten zum Sprechen“ geht über Kürzel der Desktop-Umgebung nicht, weil sie nur beim Drücken auslösen. Nimm
 `toggle`: einmal drücken = Aufnahme, nochmal drücken = fertig.
@@ -87,15 +87,17 @@ Text in einem beliebigen Programm mit der Maus markieren (nicht kopieren nötig)
 "/pfad/zu/WhisperLoom" process-selection
 ```
 
-drücken. WhisperLoom liest die **Primärauswahl** (das zuletzt Markierte), zeigt die Stufen zur Wahl (Klick, ↑/↓, Tab,
+drücken. WhisperLoom liest die **Primärauswahl** (das zuletzt Markierte), zeigt die Modi zur Wahl (Klick, ↑/↓, Tab,
 1–9, Enter; Esc bricht ab) und legt das Ergebnis in die **Zwischenablage** – mit Strg+V über die Markierung einfügen.
-Mit `--stage <stufe>` entfällt die Wahl, z. B. ein zweites Kürzel nur für „Verschönern“. Der Eintrag landet im Verlauf
+Mit `--stage <modus>` entfällt die Wahl, z. B. ein zweites Kürzel nur für „Verschönern“. Der Eintrag landet im Verlauf
 mit Quelle „Markierung“.
 
 - Wayland: `wl-paste` aus `wl-clipboard` nötig; X11: `xclip` (oder `xsel`). Fehlt das Werkzeug, meldet WhisperLoom
   per Benachrichtigung, was zu installieren ist.
 - Ist nichts markiert, kommt der Hinweis „Nichts markiert“.
-- „Nach Anweisung umschreiben“ und direktes Ersetzen der Markierung gibt es nur unter Windows.
+- „Nach Anweisung“ geht auch hier; bis zur Freischaltung (Einstellungen › Modi, Schalter für „Prompt“) ist es gesperrt. Wählen,
+  Anweisung sprechen, dann `toggle` erneut auslösen; das Ergebnis kommt in die Zwischenablage.
+- Direktes Ersetzen der Markierung gibt es nur unter Windows.
 
 ## Wayland oder X11?
 
@@ -137,9 +139,11 @@ dictation is still improved and then put on the clipboard (results in dictation 
 no global keyboard hook).
 
 **Process selected text:** select text anywhere, then run `"/path/to/WhisperLoom" process-selection` from a shortcut.
-WhisperLoom reads the primary selection, shows the stage picker as a small window (click, ↑/↓, Tab, 1–9, Enter; Esc
+WhisperLoom reads the primary selection, shows the mode picker as a small window (click, ↑/↓, Tab, 1–9, Enter; Esc
 cancels) and puts the result on the clipboard. `--stage <stage>` skips the picker. Needs `wl-paste` (`wl-clipboard`) on
-Wayland and `xclip` or `xsel` on X11; a notification names a missing tool.
+Wayland and `xclip` or `xsel` on X11; a notification names a missing tool. “By instruction” works here too; it is
+locked until you turn on the switch for “Prompt” (Settings › Modes). Choose it, speak the instruction, then run `toggle` again; the result
+goes to the clipboard. Replacing the selection directly is Windows only.
 
 - **KDE Plasma 6:** System Settings → Keyboard → Shortcuts → *Add New → Command or Script…* → command as above → set a
   key (e.g. Meta+Space or Ctrl+Alt+D) → Apply.
