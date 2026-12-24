@@ -33,9 +33,9 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
   den Pfad, z. B. `history.size: eine von 10, 25, 50, 100, 250, 500`.
 - Das gilt auch für den Typ jedes bekannten Felds in `desktop` (samt App-Profilen): Text statt Zahl oder `null` lehnt die
   Datei ab. Unbekannte Felder gelten weiter.
-- Ist `settings.json` beim Start der App zum Teil unlesbar, startet sie trotzdem. Nur die unlesbaren
-  Felder fallen auf den Standard, der Rest der Datei gilt. Ist sie gar nicht lesbar oder aus einer neueren
-  Version, gelten überall die Standardwerte. Vorher legt die App eine Kopie daneben, `settings.broken.json` bzw. mit Datum und
+- Ist `settings.json` beim Start der App zum Teil unlesbar, startet sie trotzdem. Im Abschnitt `desktop`
+  fallen nur die unlesbaren Felder auf den Standard, der Rest der Datei gilt. Ist etwas anderes unlesbar oder die Datei aus einer
+  neueren Version, gelten überall die Standardwerte. Vorher legt die App eine Kopie daneben, `settings.broken.json` bzw. mit Datum und
   Uhrzeit im Namen, und zeigt einen Hinweis. Die Kopie enthält alles aus der alten Datei, auch Zugangsdaten in
   `desktop.proxyUrl`; die App löscht sie nicht. `import`, `provision`, `export` und `join` brechen bei einem doppelten Feld in
   `desktop` oder einem unvollständigen Zeichen mit einer Meldung ab und lassen die Datei, wie sie ist.
