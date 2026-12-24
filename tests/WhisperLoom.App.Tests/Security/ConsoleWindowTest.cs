@@ -39,6 +39,7 @@ public sealed class ConsoleWindowTest : IDisposable
     /// <summary>
     /// Nach <c>toggle</c> ohne laufende Instanz setzt <c>ParentConsole.Release</c> die gemerkten Handles wieder ein: nur solche mit
     /// Ziel, nie das ungültige, das die Shell übergeben hat. Unter dieser Nummer könnte inzwischen etwas anderes offen sein.
+    /// Geprüft ist nur die Auswahl der Handles, nicht <c>Release</c> selbst.
     /// </summary>
     [Fact]
     public void Only_a_handle_with_a_target_is_kept()

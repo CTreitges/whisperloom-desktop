@@ -16,7 +16,7 @@ public class HotkeyTest
     [InlineData("Alt+Pause")]
     public void Parse_and_format_round_trip(string text) => Assert.Equal(text, Hotkey.Parse(text)!.ToString());
 
-    /// <summary>„Markierung verarbeiten“: Hook und Einstellungen lesen das Kürzel mit derselben Funktion, nur Leerzeichen heißt aus.</summary>
+    /// <summary>„Markierung verarbeiten“: Nur Leerzeichen heißt aus, in der Funktion für den Hook und in den Einstellungen.</summary>
     [Theory]
     [InlineData("", null)]
     [InlineData("   ", null)]
