@@ -102,7 +102,7 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
         if (IsSaved(target) || (atOnce && waiting is null))
         {
             var kept = await Own.GetAsync(name, CancellationToken.None);
-            if (home is not null && !saved!().Matches(home))
+            if (home is not null && !saved!().Matches(home) && !IsSaved(target))
             {
                 _held.Remove(target.Choice);
                 return (waiting, KeyDeletion.Done); // inzwischen kam ein anderes Ziel samt Key: Dem galt der Klick nicht

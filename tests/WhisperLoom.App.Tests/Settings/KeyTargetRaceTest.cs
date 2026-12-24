@@ -25,9 +25,9 @@ public sealed class KeyTargetRaceTest
     private static WhisperLoomSettings With(string address) => new() { Stt = { ProviderId = "custom", BaseUrl = address } };
 
     /// <summary>Gespeichert ist Server A.</summary>
-    private static async Task<SettingsViewModel> OpenAsync(ControllerFixture f, SlowStore store, IAccessChecker? checker = null)
+    private static async Task<SettingsViewModel> OpenAsync(ControllerFixture f, SlowStore store, IAccessChecker? checker = null, bool autoSave = false)
     {
-        var vm = new SettingsViewModel(f.Controller, store, checker ?? new FakeAccessChecker()) { AutoSave = false };
+        var vm = new SettingsViewModel(f.Controller, store, checker ?? new FakeAccessChecker()) { AutoSave = autoSave };
         await vm.LoadKeysAsync();
         return vm;
     }
@@ -55,6 +55,26 @@ public sealed class KeyTargetRaceTest
 
         Assert.Equal(KeyC, store.Values[SecretNames.Stt]);
         Assert.False(vm.SttKey.CanUndo); // es gibt nichts zurückzulegen
+    }
+
+    /// <summary>Gegenstück: Die neue Adresse hat der Nutzer selbst eingetragen, sie wird vor dem Löschen noch gespeichert.</summary>
+    [AvaloniaFact]
+    public async Task A_deletion_still_counts_when_the_users_own_address_is_saved_first()
+    {
+        using var f = new ControllerFixture(With(ServerA));
+        var store = new SlowStore { Values = { [SecretNames.Stt] = KeyA } };
+        var vm = await OpenAsync(f, store, autoSave: true);
+        var gate = store.Hold();
+        var checking = vm.SttKey.CheckCommand.ExecuteAsync(null); // hält die Reihe auf
+        vm.SttBaseUrl = ServerB;
+        var deleting = vm.SttKey.DeleteCommand.ExecuteAsync(null);
+        Assert.Equal(ServerA, f.Controller.Settings.Stt.BaseUrl);
+
+        gate.SetResult();
+        await Task.WhenAll(checking, deleting);
+
+        Assert.Equal(ServerB, f.Controller.Settings.Stt.BaseUrl);
+        Assert.Empty(store.Values);
     }
 
     [AvaloniaFact]
