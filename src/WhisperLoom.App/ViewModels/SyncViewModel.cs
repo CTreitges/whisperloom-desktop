@@ -106,7 +106,7 @@ public sealed partial class SyncViewModel(DictationController controller, ISecre
     {
         var file = SyncDocument.Parse(json);
         var stored = await SyncCommands.StoredKeysAsync(secrets, CancellationToken.None, controller.Settings, SyncImport.ProviderKeyNames(file));
-        return SyncImport.Preview(controller.Settings, file, controller.Policy, stored);
+        return DesktopSection.Check(SyncImport.Preview(controller.Settings, file, controller.Policy, stored), file);
     }
 
     private void Show(string json, ImportPreview preview, List<ChangeRow> rows, string text)

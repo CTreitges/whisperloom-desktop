@@ -31,6 +31,8 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
   ohne Bedeutungswechsel einführen.
 - Ein Import prüft die Werte streng (Tabelle unten). Bei einem Fehler wird nichts übernommen; die Meldung nennt
   den Pfad, z. B. `history.size: eine von 10, 25, 50, 100, 250, 500`.
+- Das gilt auch für den Typ jedes bekannten Felds in `desktop` (samt App-Profilen): Text statt Zahl oder `null` lehnt die
+  Datei ab. Unbekannte Felder gelten weiter.
 - Ist `settings.json` beim Start der App zum Teil unlesbar, startet sie trotzdem: Im Abschnitt `desktop` fallen nur die
   unlesbaren Felder auf den Standard. Ist die Datei auch sonst kaputt, gelten überall die Standardwerte. Die alte Datei liegt
   danach als `settings.broken.json` daneben, ein Hinweis nennt sie. `import`, `provision`, `export` und `join` brechen bei

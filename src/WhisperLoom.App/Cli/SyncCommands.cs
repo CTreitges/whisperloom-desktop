@@ -59,7 +59,7 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
         var current = _settings.Load();
         var file = SyncDocument.Parse(File.ReadAllText(path));
         var stored = await StoredKeysAsync(secrets, ct, current, SyncImport.ProviderKeyNames(file));
-        var plan = Provisioning.Plan(current, file, stored);
+        var plan = DesktopSection.Check(Provisioning.Plan(current, file, stored), file);
         Report(plan.Warnings, plan.Errors);
         if (!plan.CanApply)
         {
@@ -134,7 +134,7 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
         var current = _settings.Load();
         var file = SyncDocument.Parse(File.ReadAllText(path));
         var stored = await StoredKeysAsync(secrets, ct, current, SyncImport.ProviderKeyNames(file));
-        var preview = SyncImport.Preview(current, file, _policy.Load(), stored);
+        var preview = DesktopSection.Check(SyncImport.Preview(current, file, _policy.Load(), stored), file);
         Report([.. preview.Warnings, .. preview.DroppedKeys.Select(DropWarning),
             .. preview.EnterDisabled.Select(p => $"Profil {p}: Enter danach ausgeschaltet (fremde Datei); bei Bedarf im Profil selbst einschalten"),
             .. preview.DictationTargets.Select(t => $"Diktate gehen künftig auch an {t} (Erkennung bzw. Textverbesserung); nur übernehmen, wenn du dem Server vertraust")],
