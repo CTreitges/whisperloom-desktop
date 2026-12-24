@@ -41,8 +41,8 @@ public static class CompanyProvider
     public static bool Targets(string? proxyBaseUrl, string? accessBaseUrl)
     {
         if (string.IsNullOrWhiteSpace(proxyBaseUrl) || string.IsNullOrWhiteSpace(accessBaseUrl)
-            || !Uri.TryCreate(proxyBaseUrl.Trim(), UriKind.Absolute, out var proxy)
-            || !Uri.TryCreate(accessBaseUrl.Trim(), UriKind.Absolute, out var access))
+            || !AbsoluteUri.TryCreate(proxyBaseUrl.Trim(), out var proxy)
+            || !AbsoluteUri.TryCreate(accessBaseUrl.Trim(), out var access))
         {
             return false;
         }

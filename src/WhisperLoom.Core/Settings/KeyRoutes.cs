@@ -173,7 +173,7 @@ public static class KeyRoutes
     /// </summary>
     private static string Host(string url)
     {
-        if (!AbsoluteUri.TryCreate(url.Trim(), out var u))
+        if (!AbsoluteUri.TryParse(url.Trim(), out var u))
         {
             return "";
         }
@@ -188,7 +188,7 @@ public static class KeyRoutes
     }
 
     /// <summary>Schema, Host und Port in Kleinbuchstaben; keine gültige URL bleibt, wie sie ist.</summary>
-    internal static string Origin(string url) => AbsoluteUri.TryCreate(url.Trim(), out var u) ? Origin(u) : url.Trim();
+    internal static string Origin(string url) => AbsoluteUri.TryParse(url.Trim(), out var u) ? Origin(u) : url.Trim();
 
     /// <summary><see cref="Uri.Authority"/> nennt weder Nutzer und Passwort noch den Standard-Port.</summary>
     private static string Origin(Uri u) => $"{u.Scheme}://{u.Authority}".ToLowerInvariant();

@@ -35,7 +35,8 @@ public sealed partial class CustomProviderRow : ObservableObject
                 OnPropertyChanged(nameof(Summary));
             }
         };
-        IsValid = UrlError(entry.BaseUrl) is null;
+        // Gespeichertes gilt wie beim Import: Streng geprüft verschwände der Eintrag, sobald der Nutzer einen anderen ändert.
+        IsValid = UrlError(ServerUrlCheck.Check(entry.BaseUrl, CustomProviderSource.ToProvider(entry))) is null;
     }
 
     /// <summary>Kopf des eingeklappten Eintrags: „OpenAI-kompatibel · https://… · Key gespeichert“.</summary>
@@ -98,10 +99,10 @@ public sealed partial class CustomProviderRow : ObservableObject
         set
         {
             var url = value.Trim();
-            var error = UrlError(url);
+            var error = UrlError(ServerUrlCheck.CheckInput(url, CustomProviderSource.ToProvider(Entry)));
             Error = error ?? "";
-            if (error is not null || !Uri.TryCreate(url, UriKind.Absolute, out var u)) return;
-            var oldHost = Uri.TryCreate(Entry.BaseUrl, UriKind.Absolute, out var old) ? old.Authority : "";
+            if (error is not null || !AbsoluteUri.TryCreate(url, out var u)) return;
+            var oldHost = AbsoluteUri.TryCreate(Entry.BaseUrl, out var old) ? old.Authority : Entry.BaseUrl; // auch eine unbrauchbare war eine andere
             Hint = Key.IsSet && oldHost.Length > 0 && !string.Equals(oldHost, u.Authority, StringComparison.OrdinalIgnoreCase)
                 ? Loc.Instance.Format("Provider_KeyNewHost", u.Authority)
                 : ServerUrlCheck.Check(url, CustomProviderSource.ToProvider(Entry)) is { Severity: ServerUrlCheck.Severity.Warning } w ? w.Message : "";
@@ -161,14 +162,8 @@ public sealed partial class CustomProviderRow : ObservableObject
     private void CancelDelete() => DeletePending = false;
 
     /// <summary>http(s) mit Host; http nur zu privaten Adressen (wie der Import, <see cref="ServerUrlCheck"/>).</summary>
-    private string? UrlError(string url)
-    {
-        if (!(Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https")) return ServerUrlCheck.MsgScheme;
-        return ServerUrlCheck.Check(url, CustomProviderSource.ToProvider(Entry)) is { } p &&
-               (p.Severity == ServerUrlCheck.Severity.Error || p.Message == ServerUrlCheck.MsgPublicHttp)
-            ? p.Message
-            : null;
-    }
+    private static string? UrlError(ServerUrlCheck.Problem? problem) =>
+        problem is { } p && (p.Severity == ServerUrlCheck.Severity.Error || p.Message == ServerUrlCheck.MsgPublicHttp) ? p.Message : null;
 }
 
 /// <summary>

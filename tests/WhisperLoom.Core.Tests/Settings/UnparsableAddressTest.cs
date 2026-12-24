@@ -14,6 +14,10 @@ public class UnparsableAddressTest
 {
     public static TheoryData<string> Throwing => ["//\u202E", "///\u202E", "\\\\\u202E", "/\\\u200E", " //\u202E "];
 
+    /// <summary>Breiter Doppelpunkt, breiter Schrägstrich, Bindestrich am Ende eines Namens mit Umlaut.</summary>
+    public static TheoryData<string> WithoutDnsForm =>
+        ["https://server\uFF1A8000/v1", "https://fremd\uFF0Fserver.example/v1", "https://b\u00FCro-.example/v1"];
+
     private static string Json(string text) => System.Text.Json.Nodes.JsonValue.Create(text).ToJsonString();
 
     private static WhisperLoomSettings With(string url) => new() { Stt = { ProviderId = "custom", BaseUrl = url } };
@@ -28,6 +32,38 @@ public class UnparsableAddressTest
         Assert.True(AbsoluteUri.TryCreate("https://stt.example/v1", out uri));
         Assert.Equal("stt.example", uri.Host);
     }
+
+    [Theory]
+    [MemberData(nameof(WithoutDnsForm))]
+    public void A_name_that_cannot_be_called_is_no_address(string address)
+    {
+        Assert.False(AbsoluteUri.TryCreate(address, out var uri));
+        Assert.Null(uri);
+        Assert.Equal(ServerUrlCheck.MsgInvalid, ServerUrlCheck.CheckInput(address, ProviderCatalog.Custom)?.Message);
+    }
+
+    /// <summary>Frühere Versionen speicherten solche Namen: Eine Datei mit etwas anderem, auch von der Firma, kommt trotzdem an.</summary>
+    [Theory]
+    [MemberData(nameof(WithoutDnsForm))]
+    public void A_stored_name_that_cannot_be_called_does_not_stop_other_changes(string address)
+    {
+        var stored = With(address);
+        stored.Providers.Custom.Add(new CustomProvider { Id = "studio", Name = "Studio", BaseUrl = address });
+
+        var preview = SyncFixtures.Import("""{"history":{"enabled":false}}""", stored);
+        var plan = Provisioning.Plan(stored, SyncDocument.Parse("""{"schemaVersion":1,"history":{"enabled":false}}"""), []);
+
+        Assert.True(preview.CanApply, string.Join("; ", preview.Errors));
+        Assert.True(plan.CanApply, string.Join("; ", plan.Errors));
+    }
+
+    [Theory]
+    [InlineData("https://b\u00FCro.example/v1")]
+    [InlineData("http://mein_server:8000")]
+    [InlineData("http://[fe80::1%255]:8000")]
+    [InlineData("https://a-.example")]
+    [InlineData("http://localhost")]
+    public void Names_that_work_are_still_accepted(string address) => Assert.True(AbsoluteUri.TryCreate(address, out _));
 
     [Theory]
     [MemberData(nameof(Throwing))]

@@ -120,8 +120,9 @@ internal static class CommandLine
                     if (a.StartsWith("--", StringComparison.Ordinal))
                     {
                         // Ohne den Wert: In „--server=https://nutzer:passwort@…“, „--code=…“ oder "--code …" als einem Argument steht
-                        // dort ein Geheimnis.
-                        throw new UsageException($"Unbekannter Schalter: {a.Split(['=', ':', ' '], 2)[0]}");
+                        // dort ein Geheimnis. Hinter --server und --code zählt deshalb kein Zeichen, auch kein „,“ oder geschütztes Leerzeichen.
+                        var known = JoinSwitches.FirstOrDefault(s => a.StartsWith(s, StringComparison.OrdinalIgnoreCase));
+                        throw new UsageException($"Unbekannter Schalter: {(known is null ? a.Split(['=', ':', ' '], 2)[0] : a[..known.Length])}");
                     }
                     positional.Add(a);
                     break;
