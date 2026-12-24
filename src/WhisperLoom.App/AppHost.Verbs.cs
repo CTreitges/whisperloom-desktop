@@ -41,7 +41,7 @@ public sealed partial class AppHost
             case "reprocess":
                 try
                 {
-                    message = await Controller.ReprocessAsync(args.Count > 0 ? args[0] : Controller.Stage.Key(), args.Count > 1 ? args[1] : null);
+                    message = await Controller.ReprocessAsync(args.Count > 0 ? args[0] : Controller.ActiveModeKey, args.Count > 1 ? args[1] : null);
                 }
                 catch (ArgumentException)
                 {

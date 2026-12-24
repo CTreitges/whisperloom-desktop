@@ -49,6 +49,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   app reloads its settings from outside, the preview expires and the file has to be chosen again. Names from
   the file can no longer add lines to the preview and are shortened there; they are stored unchanged. Differences in spaces
   only are visible in the list of changes.
+- **Custom modes, loose ends**: the stage shows the “… · AI” label for a custom mode too, also when the default mode is Off.
+  `reprocess` accepts custom modes (`custom:<id>`) and “By instruction”; without an argument it uses the mode that applies now.
+  If IT has set the mode, the Modes page no longer lets you pick an active custom mode that would silently apply later.
 - **Broken import files**: an empty list entry (`null`) in own modes, providers or other lists and half a character pair
   (`"\ud800"`), also in a field name, no longer crash the preview, `import` or `provision`; a message says what is wrong
   and nothing is imported. An answer of the company server with an empty entry in a known list is rejected as a whole.

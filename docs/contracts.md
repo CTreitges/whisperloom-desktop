@@ -298,7 +298,7 @@ Kein Feld ändert sich: Jede Antwort trägt weiter den vollen Status (`status --
 | `pause` | `paused`, `not-recording` | – |
 | `resume` | `recording`, `not-paused`, `capped` | – |
 | `stage` | `stage=<modus>` | `stage-locked`, `stage-unavailable` |
-| `reprocess` | `done`, `skipped`, `busy`, `cancelled`, `stage-locked` (anders als bei `stage`) | `no-entry`, `error`, `stage-unavailable` |
+| `reprocess` (Stufe, `instruct`, `custom:<id>` oder `custom` = „Eigene“) | `done`, `skipped`, `busy`, `cancelled`, `stage-locked` (anders als bei `stage`) | `no-entry`, `error`, `stage-unavailable` |
 | `retry` | `done`, `busy` | `nothing`, `error` |
 | `reinsert`, `recent-insert` | `copied`; Windows mit laufendem Tastatur-Hook stattdessen `busy` oder das Ergebnis des Einfügens (`InsertOutcome`, z. B. `Pasted`, `ClipboardOnly`), auch wenn nichts im Ziel ankam (`TargetGone`, `PasswordField`). Der Hook läuft auch bei ausgeschalteten Tastenkürzeln (`desktop.hotkeysEnabled`); wurde die App mit `--test-audio` gestartet, nur bei `--hotkeys`, mit `--output-file` nie | `no-entry`, `error` |
 | `history-copy` | `copied` | `no-entry`, `error` |
