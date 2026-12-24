@@ -255,13 +255,16 @@ public sealed class SetupReloadInputTest
         var stored = ModesUiKit.Settings(customs: 2);
         stored.Refine.CustomActive = "m2";
         using var rig = new SetupReloadRig(stored);
+        var window = Show(rig.Vm);
         rig.GoTo(SetupStep.Stage);
-        Assert.Null(rig.Vm.StageChoice);
-        rig.Vm.StageChoice = Pick(rig.Vm.Settings.Stages, "off");
+        Dispatcher.UIThread.RunJobs();
+        var box = Named<OptionGroup>(window, "StageBox");
+        Assert.Null(box.SelectedItem);
+        box.Buttons.Single(b => ((Choice)box.ItemFromContainer(b)!).Value == "off").IsChecked = true;
 
         await rig.ProvisionAsync(Unrelated);
 
-        Assert.Equal(("off", ""), (rig.Vm.StageChoice?.Value, rig.Vm.StageDefaultNote));
+        Assert.Equal(("off", ""), ((box.SelectedItem as Choice)?.Value, rig.Vm.StageDefaultNote));
         var saved = await rig.FinishAsync();
         Assert.Equal(("off", "", 250), (saved.Refine.Stage, saved.Refine.CustomActive, saved.History.Size));
     }
@@ -273,11 +276,12 @@ public sealed class SetupReloadInputTest
         var stored = ModesUiKit.Settings(customs: 2);
         stored.Refine.CustomActive = "m2";
         using var rig = new SetupReloadRig(stored);
+        var window = Show(rig.Vm);
         rig.GoTo(SetupStep.Stage);
 
         await rig.ProvisionAsync(Unrelated);
 
-        Assert.Null(rig.Vm.StageChoice);
+        Assert.Null(Named<OptionGroup>(window, "StageBox").SelectedItem);
         Assert.Contains("„Modus 2“", rig.Vm.StageDefaultNote, StringComparison.Ordinal);
         Assert.Equal(("off", "m2"), ((await rig.FinishAsync()).Refine.Stage, rig.Live.Refine.CustomActive));
     }
