@@ -145,7 +145,8 @@ Docker, Docker Desktop oder Podman kann die Gegenstelle eine andere sein. Prüfe
 dann von einem anderen Anschluss mit richtigem. Klappt das nicht, stimmt die Adresse nicht. Die Achtung oben zu
 gefälschten Adressen gilt hier genauso. Ohne beide Variablen sieht der Server alle Besucher unter einer Adresse:
 Rate-Limits gelten für alle gemeinsam, und fünf Fehlversuche eines Fremden für einen Admin-Namen sperren diesen Admin für
-alle aus. `serve` warnt deshalb beim Start an einer Adresse außer Loopback, wenn beide fehlen.
+alle aus. `serve` warnt deshalb beim Start, wenn beide fehlen und der Server an einer Adresse
+außer Loopback lauscht oder `WL_BASE_URL` nicht lokal ist (Proxy auf demselben Rechner).
 
 ### Anmeldearten
 
@@ -422,8 +423,9 @@ would then choose their own address for the limits. The gateway route holds for 
 rootless Docker, Docker Desktop or Podman the peer may differ. To check, sign in five times with a wrong password, then
 from another connection with the right one; if that fails, the address is wrong. The note above on forged addresses
 applies here as well. Without both variables the server sees all visitors as one address: rate limits apply to everyone
-together, and five failed attempts by a stranger lock that admin out for everyone. `serve` therefore warns at startup on
-a non-loopback address when both are missing.
+together, and five failed attempts by a stranger lock that admin out for everyone. `serve` therefore warns at startup when
+both are missing and the server listens on a non-loopback address or `WL_BASE_URL` is not local (proxy on the same
+machine).
 
 ### Sign-in methods
 
