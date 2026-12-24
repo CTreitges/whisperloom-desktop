@@ -34,6 +34,9 @@ public sealed record ImportPreview(
     /// <summary>Neue Ziele (Origin) für Diktattext — Erkennung, Textverbesserung, eingeschaltete Fallbacks —, auch ohne Key.</summary>
     public IReadOnlyList<string> DictationTargets { get; init; } = [];
 
+    /// <summary>Zugänge, die trotz neuem Anbieter an die gespeicherte Adresse gehen (<see cref="KeyRoutes.KeptAddresses"/>).</summary>
+    public IReadOnlyList<KeptAddress> KeptAddresses { get; init; } = [];
+
     /// <summary>
     /// Eigene Modi, die die Datei neu anlegt oder ändert, mit Name und erster Zeile der Anweisung (Vertrag Nachtrag V2):
     /// die Vorschau nennt sie, damit eine fremde Datei keine Anweisung still austauscht. Sichtbare Texte baut die Oberfläche.
@@ -46,6 +49,12 @@ public sealed record ImportPreview(
     /// <summary>Übrige Warnungen des Imports als Daten (Art); ihre Texte stehen auch in <see cref="Warnings"/>.</summary>
     public IReadOnlyList<ImportWarning> ImportWarnings { get; init; } = [];
 }
+
+/// <summary>Ein Zugang, der an eine schon gespeicherte Adresse geht statt zum Server seines Anbieters.</summary>
+/// <param name="Section">Abschnitt der Einstellungen: <c>stt</c>, <c>sttFallback</c>, <c>llm</c>, <c>llmFallback</c>.</param>
+/// <param name="ProviderId">Anbieter, den der Zugang danach nennt.</param>
+/// <param name="Host">Nur der Host des wirklichen Ziels.</param>
+public sealed record KeptAddress(string Section, string ProviderId, string Host);
 
 /// <summary>Ein gespeicherter Key (<see cref="Contracts.SecretNames"/>), den ein Import an <paramref name="Target"/> lenken würde.</summary>
 /// <param name="Target">Neues Ziel als Origin (<c>https://host</c>) bzw. <c>Proxy http://host:port</c>.</param>
@@ -146,7 +155,11 @@ public static class SyncImport
             .Select(d => $"secrets.{d.Name}: von IT festgelegter Key ginge an {d.Target}").ToList();
         return locked.Count > 0
             ? preview with { Settings = null, Errors = [.. preview.Errors, .. locked] }
-            : preview with { DroppedKeys = drops, DictationTargets = KeyRoutes.NewDictationTargets(current, preview.Settings) };
+            : preview with
+            {
+                DroppedKeys = drops, DictationTargets = KeyRoutes.NewDictationTargets(current, preview.Settings),
+                KeptAddresses = KeyRoutes.KeptAddresses(current, preview.Settings),
+            };
     }
 
     /// <summary>

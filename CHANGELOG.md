@@ -44,11 +44,33 @@ versions follow [Semantic Versioning](https://semver.org/).
   help window. `build/pack.py` now runs `WhisperLoom --version` on the published binary before packing and stops if it fails.
 
 ### Fixed
+- **Switching the provider** (setup and settings, all four accesses): address and API key now belong to the provider they
+  were entered for. Before, switching from an own server to OpenAI kept the hidden server address, so dictations and the
+  new key went to the old server, and a key entered during setup was sent to another provider if the server was dropped
+  or setup was skipped. Switching back brings both back until the window closes or reloads. An own address you enter for
+  a fixed provider (company proxy) still works; the pages now show where an access goes, also when it uses the address of
+  another access. Deleting a key beside an unsaved address removes the saved one at once in the
+  settings window (a newly entered key that still waits goes first, the stored one stays); setup says that it only goes when
+  you finish. A key marked for deletion never goes to the new address, even if the key storage fails while saving. Saved
+  settings are not rewritten. “Reset to company default” deletes a key that does not fit the default only once the reset is
+  saved; if saving fails or the policy refuses it, the key is still there and the message says so. In setup, the reset also
+  drops the model of the own server. Text improvement on a second own server (other host or port) without a key no longer gets
+  the key of the recognition server: enter it there if both servers share one.
 - **Import preview**: “Apply changes” writes only what the preview has shown; if the result differs by then (mode activated,
   key stored, setting or policy changed), the new preview appears first, and holding Enter does not apply it. If the
   app reloads its settings from outside, the preview expires and the file has to be chosen again. Names from
   the file can no longer add lines to the preview and are shortened there; they are stored unchanged. Differences in spaces
   only are visible in the list of changes.
+- **Import and `provision` name the real target**: a file that only changes the provider leaves the saved server address in
+  place, so dictations keep going to that server. Preview, `import` and `provision` now say so and name the host (never user
+  name, path or key). How the file is read has not changed.
+- **First setup keeps an active custom mode**: the preselected “Polish” no longer ends a custom mode that is already active. The
+  step says which custom mode applies; picking any mode there, also “Off”, ends it.
+- **Custom modes in the selection picker by keyboard** (Windows): the menu key or Shift+F10 on “Custom” opens the list, ↑/↓ move
+  inside it, Enter picks the highlighted row of the list (before, it picked the row above it), Esc closes the list only.
+- **Custom modes, loose ends**: the stage shows the “… · AI” label for a custom mode too, also when the default mode is Off.
+  `reprocess` accepts custom modes (`custom:<id>`) and “By instruction”; without an argument it uses the mode that applies now.
+  If IT has set the mode, the Modes page no longer lets you pick an active custom mode that would silently apply later.
 - **Broken import files**: an empty list entry (`null`) in own modes, providers or other lists and half a character pair
   (`"\ud800"`), also in a field name, no longer crash the preview, `import` or `provision`; a message says what is wrong
   and nothing is imported. An answer of the company server with an empty entry in a known list is rejected as a whole.
@@ -72,6 +94,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Settings window after an import by command** (#94): when `import`, `provision` or `join` changes the settings while
   the settings window is open, the window reloads. Imported own modes, slots, app profiles and own providers are no
   longer lost with the next change, and a new policy applies at once.
+- **Setup after an import by command**: when `provision`, `import`, `join` or a company sync changes settings or locks
+  while setup is open, setup rebuilds itself. “Finish” and “Continue later” no longer write locked values or an old list;
+  what you already entered stays unless it is locked or no longer fits, and a hint says so. A key saved for a server
+  that is dropped no longer reaches another provider, a key that came with a new server does not go to an address you
+  typed, and a key locked by IT is not replaced, and its access keeps its provider and address (also in the settings
+  window). Another access with the same provider and no key of its own still uses that key, as before, even at an address
+  you typed; for providers with a fixed address, `allowedProviders` only rules out the other server, not the shared key.
 - **Company sync after a write error** (#98): if saving the company's settings fails, the next sync fetches them again
   instead of treating them as received. On a connected device the sync keeps running after an error instead of stopping
   until the restart, and the Company page shows the error.

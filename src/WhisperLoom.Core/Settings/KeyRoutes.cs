@@ -125,6 +125,54 @@ public static class KeyRoutes
         return [.. accesses.Where(a => a is not null && a.BaseUrl.Trim().Length > 0).Select(a => Origin(a!.BaseUrl))];
     }
 
+    /// <summary>
+    /// Zugänge, deren Ziel <paramref name="after"/> ändert oder deren Anbieter es wechselt, die aber eine schon gespeicherte
+    /// Adresse behalten: Eine Datei mit nur <c>providerId</c> lässt <c>baseUrl</c> stehen (so ist das Format, auch auf Android),
+    /// die Diktate gehen also nicht zum genannten Anbieter. Abgeschaltete Fallbacks und Einträge mit fester Adresse zählen nicht.
+    /// </summary>
+    public static IReadOnlyList<KeptAddress> KeptAddresses(WhisperLoomSettings before, WhisperLoomSettings after)
+    {
+        var (old, now) = (Accesses(before), Accesses(after));
+        var saved = old.Select(a => a.BaseUrl).Where(u => u.Length > 0).ToHashSet(StringComparer.Ordinal);
+        var kept = new List<KeptAddress>();
+        foreach (var (was, a) in old.Zip(now))
+        {
+            // „wie Erkennung“ nennt schon die Zeile der Erkennung.
+            if (a.Access is not { Provider.IsEntry: false } access || a.ProviderId.Length == 0 || a.ProviderId == LlmSettings.Same)
+            {
+                continue;
+            }
+            // Ohne eigene Adresse erbt ein Zugang die eines anderen mit demselben Anbieter.
+            var stays = a.BaseUrl.Length > 0 ? a.BaseUrl == was.BaseUrl : saved.Contains(access.BaseUrl.Trim());
+            var origin = Origin(access.BaseUrl);
+            // Erst jetzt eingeschaltet: neu ist nur eine geerbte Adresse, die eigene stand schon da.
+            var changed = a.ProviderId != was.ProviderId || (was.Access is { } earlier ? Origin(earlier.BaseUrl) != origin : a.BaseUrl.Length == 0);
+            if (stays && changed && origin != Origin(access.Provider.BaseUrl) && Host(access.BaseUrl) is { Length: > 0 } host)
+            {
+                kept.Add(new KeptAddress(a.Section, access.Provider.Id, host));
+            }
+        }
+        return kept;
+    }
+
+    private static List<(string Section, string ProviderId, string BaseUrl, ApiAccess? Access)> Accesses(WhisperLoomSettings s)
+    {
+        var none = new AccessKeys();
+        return
+        [
+            ("stt", s.Stt.ProviderId.Trim(), s.Stt.BaseUrl.Trim(), SettingsAccess.Stt(s, none)),
+            ("sttFallback", s.SttFallback.ProviderId.Trim(), s.SttFallback.BaseUrl.Trim(), SettingsAccess.SttFallback(s, none)),
+            ("llm", s.Llm.ProviderId.Trim(), s.Llm.BaseUrl.Trim(), SettingsAccess.Llm(s, none)),
+            ("llmFallback", s.LlmFallback.ProviderId.Trim(), s.LlmFallback.BaseUrl.Trim(), SettingsAccess.LlmFallback(s, none)),
+        ];
+    }
+
+    /// <summary>Nur der Host, in ASCII-Schreibweise (fremde Schriftzeichen als <c>xn--…</c>): nie Nutzerteil, Pfad oder Abfrage.</summary>
+    private static string Host(string url) =>
+        !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) ? ""
+        : u.HostNameType == UriHostNameType.IPv6 ? u.IdnHost.Split('%')[0] // die Zonen-Kennung ist freier Text
+        : u.IdnHost;
+
     /// <summary>Schema, Host und Port in Kleinbuchstaben; keine gültige URL bleibt, wie sie ist.</summary>
     internal static string Origin(string url) => Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) ? Origin(u) : url.Trim();
 

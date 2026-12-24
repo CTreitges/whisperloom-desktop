@@ -51,6 +51,10 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
   Felder in `desktop` und `local` zählen in jeder Groß-/Kleinschreibung, wie die App sie liest.
 - **Neue Ziele für Diktattext** nennt die Vorschau auch ohne Key („Diktate gehen künftig auch an …“): Erkennung,
   Textverbesserung und eingeschaltete Fallbacks. Die Antwort eines Textmodells wird eingefügt bzw. getippt.
+- **Nur `*.providerId` in der Datei:** Fehlende Felder bleiben, also auch eine gespeicherte `*.baseUrl`. Der Zugang geht dann
+  weiter an diesen Server und nicht zum genannten Anbieter. Vorschau, `import` und `provision` nennen dafür den Host. Soll
+  das Ziel wechseln, `*.baseUrl` mitgeben (`""` = Server des Anbieters; `llm` und die Fallbacks
+  übernehmen bei `""` aber die eigene Adresse eines anderen Zugangs mit demselben Anbieter).
 - **Gerätebezogene Ziele** übernimmt ein Import nie: `stt.vocabularyFile` und `local.ollamaUrl` (Adresse der lokalen
   Textverbesserung), dazu `local.ollamaMaxContext` (hängt vom Grafikspeicher des Rechners ab). Ein Export enthält `stt.vocabularyFile` nicht.
 - **W2, gerätebezogen:** `offline.customModels` (Dateipfade), `local.servers` (Ziele für Diktattext) und `local.textServer` übernimmt kein
@@ -276,7 +280,11 @@ liefern dasselbe Modell (`settings` + `policy`) und laufen durch `Provisioning.P
   `selection.hotkeyCombo`): gewünscht Fest → Vorgabe mit Warnung; unter einem festen Abschnitt (`"desktop"`) ebenso
   Vorgabe. Auch eine ältere `policy.json` mit gesperrtem Tastenkürzel sperrt es nicht mehr.
 - **`management.*` ist nie Fest und nie Vorgabe** (Warnung, ignoriert), außer `management.allowLeave`, das Fest sein darf.
-  `secrets.<zugang>` kann Fest, aber keine Vorgabe sein.
+  `secrets.<zugang>` kann Fest, aber keine Vorgabe sein. Ein per Provisioning gesperrter Key bleibt bei seinem Server: Solange
+  einer gespeichert ist, lehnt die App einen anderen Anbieter oder eine andere Adresse für diesen Zugang ab. Ein anderer
+  Zugang mit demselben Anbieter ohne eigenen Key nutzt ihn weiter mit, bei einem Anbieter mit fester Adresse auch an eine
+  selbst eingetragene. `allowedProviders` verhindert bei diesen Anbietern nur den fremden Server, nicht das Mitnutzen des Keys
+  beim freigegebenen Anbieter.
 - **User-Override:** Ein Vorgabe-Pfad, dessen Wert von der Vorgabe abweicht, steht in `management.overrides`
   (`ManagedDefaults.TrackOverrides`, nach eigener Änderung und Import). Eine neue Vorgabe setzt nur Pfade ohne Override.
   „Auf Firmenvorgabe zurücksetzen“ (`ManagedDefaults.Reset`, ein Pfad oder alle) setzt den Firmenwert und entfernt den

@@ -22,8 +22,8 @@ public sealed class RecognitionPageViewModel : SettingsPageViewModel
             ct => session.LoadServerModelsAsync("stt", ModelKind.Stt, ct));
         SttFallbackModelPicker = new ModelPickerViewModel(() => SttOptions("sttFallback", session.SttFallbackProvider.Value), () => session.SttFallbackModel,
             v => session.SttFallbackModel = v, ct => session.LoadServerModelsAsync("sttFallback", ModelKind.Stt, ct));
-        AdvancedOpen = NeedsUrl(session.SttProvider.Value);
-        FallbackAdvancedOpen = NeedsUrl(session.SttFallbackProvider.Value);
+        AdvancedOpen = NeedsUrl(session.SttProvider.Value) || session.SttBaseUrl.Length > 0;
+        FallbackAdvancedOpen = NeedsUrl(session.SttFallbackProvider.Value) || session.SttFallbackBaseUrl.Length > 0;
         session.PropertyChanged += OnSessionChanged;
         Local.PropertyChanged += OnLocalChanged;
     }
@@ -53,7 +53,7 @@ public sealed class RecognitionPageViewModel : SettingsPageViewModel
 
     public CustomChoiceViewModel SttFallbackModel => SttFallbackModelPicker.Choice;
 
-    /// <summary>„Erweitert“ offen, wenn der Anbieter eine eigene Adresse braucht (Eigener Server, Ollama).</summary>
+    /// <summary>„Erweitert“ offen, wenn der Anbieter eine eigene Adresse braucht (Eigener Server, Ollama) oder eine gesetzt ist: Das Ziel bleibt sichtbar.</summary>
     public bool AdvancedOpen { get; set; }
 
     public bool FallbackAdvancedOpen { get; set; }

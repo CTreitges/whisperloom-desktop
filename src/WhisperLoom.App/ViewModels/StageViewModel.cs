@@ -43,8 +43,11 @@ public sealed partial class StageViewModel : ObservableObject, IDisposable
     /// <summary>Etikett im Kopf: „Sprache: DE“.</summary>
     public string LanguageChipText => Loc.Instance.Format("Language_Current", LanguageText);
 
-    /// <summary>Etikett am Ergebnis: „Glätten · KI“; leer bei Stufe Aus (dann ist das Ergebnis der bereinigte Rohtext).</summary>
-    public string ResultBadge => Controller.Stage == RefineMode.Off ? "" : Loc.Instance.Format("Stage_ResultBadge", StageText);
+    /// <summary>
+    /// Etikett am Ergebnis: „Glätten · KI“ bzw. „Mein Modus · KI“; leer, wenn „Aus“ gilt (dann ist das Ergebnis der bereinigte
+    /// Rohtext). Ein aktiver eigener Modus gilt vor der Stufe, eine von IT festgelegte Stufe vor ihm.
+    /// </summary>
+    public string ResultBadge => Controller.ActiveModeKey == RefineMode.Off.Key() ? "" : Loc.Instance.Format("Stage_ResultBadge", StageText);
 
     public bool HasResultBadge => ResultBadge.Length > 0;
 
