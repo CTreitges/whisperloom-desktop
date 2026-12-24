@@ -102,10 +102,10 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
         if (IsSaved(target) || (atOnce && waiting is null))
         {
             var kept = await Own.GetAsync(name, CancellationToken.None);
-            if (home is not null && !saved!().Matches(home) && !IsSaved(target))
+            if (home is not null && !saved!().Matches(home) && !IsSaved(target) && IsOutdated)
             {
                 _held.Remove(target.Choice);
-                return (waiting, KeyDeletion.Done); // inzwischen kam ein anderes Ziel samt Key: Dem galt der Klick nicht
+                return (waiting, KeyDeletion.Done); // inzwischen kam von außen ein anderes Ziel samt Key: Dem galt der Klick nicht
             }
             if (waiting is not null && kept is not null && kept != waiting && _held.Remove(target.Choice, out var dropped))
             {
@@ -340,7 +340,7 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
 
     /// <summary>
     /// Was die Ablage liefert, gilt nur, wenn sich währenddessen nichts geändert hat: Kam von außen ein anderes Ziel, gehört der Key
-    /// dorthin; hat der Nutzer hier gespeichert oder gelöscht, geht das vor. Dann noch einmal entscheiden.
+    /// dorthin; ein Key, der inzwischen hier wartet, und eine vorgemerkte Löschung gehen vor. Dann noch einmal entscheiden.
     /// </summary>
     private async Task<string?> ReadAsync(AccessTarget target)
     {

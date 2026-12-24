@@ -58,8 +58,10 @@ public sealed class KeyTargetRaceTest
     }
 
     /// <summary>Gegenstück: Die neue Adresse hat der Nutzer selbst eingetragen, sie wird vor dem Löschen noch gespeichert.</summary>
-    [AvaloniaFact]
-    public async Task A_deletion_still_counts_when_the_users_own_address_is_saved_first()
+    [AvaloniaTheory]
+    [InlineData(ServerB)]
+    [InlineData(ServerC)] // nach dem Klick noch eine andere: Das wartende Speichern nimmt gleich diese
+    public async Task A_deletion_still_counts_when_the_users_own_address_is_saved_first(string last)
     {
         using var f = new ControllerFixture(With(ServerA));
         var store = new SlowStore { Values = { [SecretNames.Stt] = KeyA } };
@@ -68,12 +70,14 @@ public sealed class KeyTargetRaceTest
         var checking = vm.SttKey.CheckCommand.ExecuteAsync(null); // hält die Reihe auf
         vm.SttBaseUrl = ServerB;
         var deleting = vm.SttKey.DeleteCommand.ExecuteAsync(null);
+        vm.SttBaseUrl = last;
         Assert.Equal(ServerA, f.Controller.Settings.Stt.BaseUrl);
 
         gate.SetResult();
         await Task.WhenAll(checking, deleting);
+        await vm.Pending;
 
-        Assert.Equal(ServerB, f.Controller.Settings.Stt.BaseUrl);
+        Assert.Equal(last, f.Controller.Settings.Stt.BaseUrl);
         Assert.Empty(store.Values);
     }
 
