@@ -335,27 +335,44 @@ public sealed class OverlayFamilyTest
 
     // --- Markierungs-Knopf: Kürzel als Tastenkappe ------------------------------------------------------------------
 
-    [AvaloniaFact]
-    public void Knopf_zeigt_das_Kuerzel_nur_wenn_es_wirkt()
+    [AvaloniaTheory]
+    [InlineData("de", "Strg+Alt+Umschalt+S", "Strg+Alt+P")]
+    [InlineData("en", "Ctrl+Alt+Shift+S", "Ctrl+Alt+P")]
+    public void Knopf_zeigt_das_Kuerzel_nur_wenn_es_wirkt(string language, string defaultKeys, string ownKeys)
     {
-        var (f, _, flow, _) = Flow(Polish());
-        using var _ = f;
-        Assert.Equal(SelectionSettings.DefaultHotkey, flow.SelectionShortcut());
+        // Tastennamen folgen der Oberflächensprache (#76, KeyNames): Erwartung aus derselben Quelle, nicht fest „Ctrl+Alt+P“.
+        var before = Loc.Instance.Language;
+        Loc.Instance.SetLanguage(language);
+        try
+        {
+            var (f, _, flow, _) = Flow(Polish());
+            using var _ = f;
+            Assert.Equal(defaultKeys, KeyNames.Display(SelectionSettings.DefaultHotkey));
+            Assert.Equal(KeyNames.Display(SelectionSettings.DefaultHotkey), flow.SelectionShortcut());
 
-        f.Controller.Settings.Selection.HotkeyCombo = "";
-        Assert.Null(flow.SelectionShortcut());
+            f.Controller.Settings.Selection.HotkeyCombo = "";
+            Assert.Null(flow.SelectionShortcut());
+            f.Controller.Settings.Selection.HotkeyCombo = " "; // Datei von Hand geändert: keine leere Kappe
+            Assert.Null(flow.SelectionShortcut());
 
-        f.Controller.Settings.Selection.HotkeyCombo = "Ctrl+Alt+P";
-        var desktop = SettingsStore.Desktop(f.Controller.Settings);
-        desktop.HotkeysEnabled = false;
-        SettingsStore.SetDesktop(f.Controller.Settings, desktop);
-        Assert.Null(flow.SelectionShortcut());
+            // Der Knopf bekommt das Kürzel aus dem Ablauf, wie in ShowButton.
+            f.Controller.Settings.Selection.HotkeyCombo = "Ctrl+Alt+P";
+            Assert.Equal(ownKeys, KeyNames.Display("Ctrl+Alt+P"));
+            var window = new WhisperLoom.App.Features.Selection.SelectionButtonWindow();
+            window.SetShortcut(flow.SelectionShortcut());
+            Assert.Equal(KeyNames.Display("Ctrl+Alt+P"), window.Shortcut);
+            window.SetShortcut(null);
+            Assert.Null(window.Shortcut);
 
-        var window = new WhisperLoom.App.Features.Selection.SelectionButtonWindow();
-        window.SetShortcut("Ctrl+Alt+P");
-        Assert.Equal("Ctrl+Alt+P", window.Shortcut);
-        window.SetShortcut(null);
-        Assert.Null(window.Shortcut);
+            var desktop = SettingsStore.Desktop(f.Controller.Settings);
+            desktop.HotkeysEnabled = false;
+            SettingsStore.SetDesktop(f.Controller.Settings, desktop);
+            Assert.Null(flow.SelectionShortcut());
+        }
+        finally
+        {
+            Loc.Instance.SetLanguage(before); // andere Tests erwarten ihre Sprache
+        }
     }
 
     // --- Helfer --------------------------------------------------------------------------------------------------------

@@ -88,15 +88,26 @@ public sealed class TourWindowTest : IDisposable
     [AvaloniaFact]
     public void Tour_every_step_shows_its_image_text_and_legend_in_german_and_english()
     {
+        // Tastennamen folgen der Oberflächensprache (#76, KeyNames): Erwartung aus derselben Quelle, nicht fest „Ctrl+Win“.
+        // PageThrough lässt seine Sprache stehen, die Namen entstehen deshalb direkt nach dem jeweiligen Durchlauf.
+        var keys = HelpShortcuts.Defaults;
         var de = PageThrough("de", ThemeVariant.Light, "light", snap: true);
+        var (deHold, deSelection) = (KeyNames.Display(keys.Hold), KeyNames.Display(keys.Selection));
         var en = PageThrough("en", ThemeVariant.Dark, "dark", snap: false);
+        var (enHold, enSelection) = (KeyNames.Display(keys.Hold), KeyNames.Display(keys.Selection));
         Assert.Equal(de.Count, en.Count);
         for (var i = 0; i < de.Count; i++)
         {
             Assert.NotEqual(de[i], en[i]);
         }
         // Die Pflichtinhalte stehen in der Tour: Tasten, Hilfe-Knopf, „Prompt“ einschalten, Plätze, eigene Modi.
-        Assert.Contains(de, t => t.Contains("Ctrl+Win"));
+        Assert.Equal(("Strg+Win", "Strg+Alt+Umschalt+S"), (deHold, deSelection));
+        Assert.Equal(("Ctrl+Win", "Ctrl+Alt+Shift+S"), (enHold, enSelection));
+        Assert.Contains(de, t => t.Contains(deHold));
+        Assert.Contains(de, t => t.Contains(deSelection));
+        Assert.DoesNotContain(de, t => t.Contains("Ctrl+")); // auch Umschalten und Nächster Modus
+        Assert.Contains(en, t => t.Contains(enHold));
+        Assert.Contains(en, t => t.Contains(enSelection));
         Assert.Contains(de, t => t.Contains("„Prompt“ einschalten"));
         Assert.Contains(de, t => t.Contains("Sichtbare Plätze"));
         Assert.Contains(de, t => t.Contains("Eigene Modi"));
