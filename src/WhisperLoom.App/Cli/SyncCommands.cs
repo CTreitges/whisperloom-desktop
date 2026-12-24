@@ -100,6 +100,7 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
             // Adresse bringt: gleicher Hinweis wie im Beitreten-Dialog, kein Abbruch.
             Report([Localization.Loc.Instance["Folge_Company_HttpWarning"]], []);
         }
+        new Management.OwnKeyTargets(dataDir).Upgrade(current);
         // Erst die Keys: scheitert die Ablage, bleiben Einstellungen und Richtlinie wie vorher. Zuerst löschen (K1: Keys mit
         // neuem Ziel, W2-LOCAL R-K1-1, W2-FIX K-1/M-2), dann schreiben, sonst löschte ein Drop den Key der Datei.
         foreach (var drop in drops)
@@ -153,6 +154,7 @@ internal sealed class SyncCommands(string dataDir, ISecretStore secrets, TextWri
         }
         if (!dryRun)
         {
+            new Management.OwnKeyTargets(dataDir).Upgrade(current);
             // Erst die Keys: scheitert das Löschen, bleiben die Einstellungen wie vorher (kein Key an ein neues Ziel).
             await DropKeysAsync(secrets, preview, ct);
             _settings.Save(preview.Settings!);

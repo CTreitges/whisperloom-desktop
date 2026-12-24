@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using WhisperLoom.App.Services;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
 using WhisperLoom.Core.Settings;
@@ -35,7 +36,8 @@ public sealed class OwnKeyTargets(string dataDir)
                 }
             }
         }
-        catch (Exception e) when (e is JsonException or IOException or InvalidOperationException)
+        // ArgumentException: doppelte Namen, erst beim Aufzählen.
+        catch (Exception e) when (e is JsonException or IOException or InvalidOperationException or ArgumentException)
         {
             result.Clear();
         }
@@ -46,7 +48,49 @@ public sealed class OwnKeyTargets(string dataDir)
     public bool Allows(WhisperLoomSettings settings, string name)
     {
         var origins = KeyRoutes.OriginsOf(settings, name);
-        return origins.Count == 0 || (Load().TryGetValue(name, out var recorded) && origins.All(recorded.Contains));
+        return origins.Count == 0 || (Renamed(Load(), settings).TryGetValue(name, out var recorded) && origins.All(recorded.Contains));
+    }
+
+    /// <summary>
+    /// Ziele aus früheren Versionen auf die heutige Schreibweise bringen (FIX-PROXY, <see cref="KeyRoutes.RenamedProxy"/>). Den Port
+    /// kennt nur die noch eingestellte Adresse, die alte Schreibweise nannte ihn nicht. Deshalb vor jeder Änderung der
+    /// Einstellungen aufrufen, mit dem bisherigen Stand <paramref name="settings"/>: Danach gilt der Key für genau diesen Proxy.
+    /// </summary>
+    public void Upgrade(WhisperLoomSettings settings)
+    {
+        var stored = Load();
+        var renamed = Renamed(stored, settings);
+        if (!ReferenceEquals(stored, renamed))
+        {
+            Write(renamed);
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Upgrade"/> für Start und Abgleich: Ein Schreibfehler hält beide nicht auf. Der alte Stand gilt weiter, solange die
+    /// Adresse gleich bleibt; danach wird der Key zurückgehalten.
+    /// </summary>
+    public void TryUpgrade(WhisperLoomSettings settings, AppLog? log)
+    {
+        try
+        {
+            Upgrade(settings);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            log?.Event("own_key_targets", ("status", "upgrade_failed"), ("errorClass", e.GetType().Name));
+        }
+    }
+
+    private static IReadOnlyDictionary<string, IReadOnlySet<string>> Renamed(
+        IReadOnlyDictionary<string, IReadOnlySet<string>> stored, WhisperLoomSettings settings)
+    {
+        if (KeyRoutes.RenamedProxy(settings) is not { } proxy || !stored.Values.Any(targets => targets.Contains(proxy.Old)))
+        {
+            return stored;
+        }
+        return stored.ToDictionary(e => e.Key,
+            e => (IReadOnlySet<string>)e.Value.Select(t => t == proxy.Old ? proxy.New : t).ToHashSet(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     /// <summary>
