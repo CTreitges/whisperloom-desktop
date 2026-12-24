@@ -134,6 +134,10 @@ internal static class Program
         if (request.Json)
         {
             output.WriteLine(response.Status?.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) ?? "{}");
+            if (response.Status is null)
+            {
+                error.WriteLine(response.Message); // gescheitert: Ohne Status stünde der Grund nirgends.
+            }
         }
         else if (request.Verb == "status" && response.Status is { } s)
         {
