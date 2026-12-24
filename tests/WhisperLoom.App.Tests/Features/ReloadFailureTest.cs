@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia.Headless.XUnit;
 using WhisperLoom.App.Cli;
 using WhisperLoom.App.Services;
@@ -71,6 +72,32 @@ public sealed class ReloadFailureTest : IDisposable
         }
 
         Same(host, "neu", "refine.stage", "stt.model");
+    }
+
+    /// <summary>Während das Leeren wartet, speichert ein anderer Weg (Einstellungsfenster, Abgleich): Die neuen Sperren bleiben trotzdem.</summary>
+    [AvaloniaFact]
+    public async Task A_save_while_clearing_the_history_waits_does_not_bring_the_old_policy_back()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Linux löscht auch eine geöffnete Datei.");
+        Write("alt", Lock("stt.model"));
+        var host = Host();
+        var folder = Directory.CreateDirectory(Path.Combine(_dir, "history")).FullName;
+        Write("neu", Lock("refine.stage"), history: false);
+        var gate = (SemaphoreSlim)host.History.GetType().GetField("gate", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(host.History)!;
+        await gate.WaitAsync(TestContext.Current.CancellationToken); // wie eine laufende Abfrage des Verlaufs
+
+        using (new FileStream(Path.Combine(folder, "offen.txt"), FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            var reload = host.ExecuteAsync("reload", []);
+            Assert.False(reload.IsCompleted);
+            var other = SettingsJson.Deserialize(SettingsJson.Serialize(host.Controller.Settings));
+            other.Stt.Vocabulary = "danach";
+            await host.Controller.ApplySettingsAsync(other);
+            gate.Release();
+            Assert.Equal("error", (await reload).Message);
+        }
+
+        Same(host, "danach", "refine.stage", "stt.model");
     }
 
     [AvaloniaTheory]

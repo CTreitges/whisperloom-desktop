@@ -156,13 +156,11 @@ public sealed partial class AppHost
     /// </summary>
     private async Task<string> ReloadAsync()
     {
-        var before = Controller.Policy;
-        PolicySettings? policy = null;
-        WhisperLoomSettings? settings = null;
+        var (oldSettings, oldPolicy) = (Controller.Settings, Controller.Policy);
         try
         {
-            settings = Store.Load();
-            policy = Policies.Load();
+            var settings = Store.Load();
+            var policy = Policies.Load();
             settings = EnforceFixed(settings, policy);
             policy = RetireDefaults(policy, settings);
             policy.Enforce(settings);
@@ -180,11 +178,11 @@ public sealed partial class AppHost
         }
         catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException or IOException or UnauthorizedAccessException)
         {
-            // Nur, wenn schon das Speichern scheiterte: Nach einem Fehler beim Leeren des Verlaufs gilt der neue Stand. Eine Richtlinie,
-            // die inzwischen der Firmen-Abgleich gesetzt hat, bleibt.
-            if (!ReferenceEquals(Controller.Settings, settings) && ReferenceEquals(Controller.Policy, policy))
+            // Gelten noch die alten Einstellungen, scheiterte schon das Lesen oder Speichern; bis dahin wartet nichts, niemand anderes
+            // konnte etwas ändern. Scheitert erst das Leeren des Verlaufs, gilt der neue Stand oder einer, der danach gespeichert wurde.
+            if (ReferenceEquals(Controller.Settings, oldSettings))
             {
-                Controller.Policy = before;
+                Controller.Policy = oldPolicy;
             }
             Log.Event("settings.reload", ("status", "failed"), ("errorClass", e.GetType().Name));
             return "error";

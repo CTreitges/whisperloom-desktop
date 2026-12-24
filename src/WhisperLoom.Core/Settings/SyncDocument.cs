@@ -148,7 +148,8 @@ public sealed record SyncDocument(
                 "Die Datei enthält eine Liste mit einem leeren Eintrag (null). Nichts übernommen; eine mit „Exportieren“ erzeugte Datei wählen.",
                 EmptyEntry);
         }
-        if (checkFieldNames && root.Any(p => p.Key != AndroidSection && HasHugeExponent(p.Value)))
+        // Auch unter „android“: Dort gespeichert, scheiterten daran später das Einstellungsfenster und der Start der App.
+        if (checkFieldNames && HasHugeExponent(root))
         {
             throw new SyncFormatException(
                 "Die Datei enthält eine Zahl mit einer viel zu großen Hochzahl. Nichts übernommen; eine mit „Exportieren“ erzeugte Datei wählen.",
