@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.Tests.Help;
 using WhisperLoom.App.Views.Help;
@@ -31,6 +32,51 @@ public sealed class TourScreensTest
     }
 
     private static bool Near(Color a, Color b) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) <= 60;
+
+    /// <summary>
+    /// Der Schritt „tray“ läuft auch unter Linux. Vorher zeigte sein Bild die Windows-Taskleiste mit Pfeil und Uhr, dazu
+    /// Tastenkürzel, die es unter Linux nicht gibt.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("de")]
+    [InlineData("en")]
+    public async Task The_tray_step_shows_icon_and_menu_without_anything_of_one_system(string language)
+    {
+        var before = Loc.Instance.Language;
+        try
+        {
+            Loc.Instance.SetLanguage(language);
+            var shot = HelpShots.LoadTour().Single(s => s.Name == "tour-tray");
+            var scene = await HelpShotScenes.BuildAsync(shot, language, ThemeVariant.Light);
+            try
+            {
+                HelpShotRenderer.Settle(scene.Window);
+                var texts = scene.Target.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
+
+                Assert.Contains(texts, t => t.StartsWith(Loc.Instance["Menu_Mode"] + ":", StringComparison.Ordinal));
+                foreach (var key in new[] { "Tray_Stage", "Tray_History", "Tray_Settings", "Tray_Help" })
+                {
+                    Assert.Contains(Loc.Instance[key], texts);
+                }
+                foreach (var word in new[] { "Windows", "Taskleiste", "taskbar", "Strg", "Ctrl", "12:30", "^" })
+                {
+                    Assert.DoesNotContain(texts, t => t.Contains(word, StringComparison.OrdinalIgnoreCase));
+                }
+                // Zu jeder Ziffer im Bild gehört eine Legende (Tour_tray_1, Tour_tray_2).
+                Assert.Equal(2, shot.Markers.Count);
+                Assert.All(shot.Markers, m => HelpShotRenderer.Find(scene.Target, m));
+            }
+            finally
+            {
+                scene.Window.Close();
+                scene.Cleanup?.Dispose();
+            }
+        }
+        finally
+        {
+            Loc.Instance.SetLanguage(before);
+        }
+    }
 
     [AvaloniaFact]
     public async Task Tour_scenes_build_and_every_marker_frames_its_control_in_the_image()

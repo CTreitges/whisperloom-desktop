@@ -4,7 +4,8 @@ using WhisperLoom.App.Instance;
 namespace WhisperLoom.App.Tests.Instance;
 
 /// <summary>
-/// TS-WLINUX (WLD-P2-24 Detail 4): Socket-Ordner unter Linux ohne <c>XDG_RUNTIME_DIR</c>. Gehört
+/// TS-WLINUX (WLD-P2-24 Detail 4): Socket-Ordner unter Linux. <c>XDG_RUNTIME_DIR</c> gilt nur, wenn er schon privat ist (eigener
+/// Ordner, 700); seine Rechte ändert die App nie. Sonst und ohne ihn der Ausweichordner: Gehört
 /// <c>/tmp/whisperloom-&lt;user&gt;</c> jemand anderem oder ist er ein Symlink, nimmt die App einen eigenen Ausweichordner
 /// mit 700 statt abzustürzen oder einen fremden Ordner zu benutzen.
 /// </summary>
@@ -36,10 +37,86 @@ public sealed class InstanceRuntimeDirTest : IDisposable
         Assert.SkipWhen(Environment.UserName == "root", "als root gelingt chmod auf fremde Ordner; der Test braucht einen normalen Benutzer");
     }
 
-    [Fact]
-    public void Uses_xdg_runtime_dir_when_it_exists()
+    private string Xdg => Path.Combine(_root, "xdg");
+
+    private void CreateXdg(UnixFileMode mode)
     {
-        Assert.Equal(_root, InstanceEndpoint.RuntimeDir(_root, Candidate, Fallback, isRoot: false));
+        Directory.CreateDirectory(Xdg);
+        File.SetUnixFileMode(Xdg, mode);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("/")]
+    [InlineData("/.")]
+    public void Uses_a_private_xdg_runtime_dir(string suffix)
+    {
+        LinuxOnly();
+        CreateXdg(OwnerOnly);
+
+        Assert.Equal(Xdg, InstanceEndpoint.RuntimeDir(Xdg + suffix, Candidate, Fallback, isRoot: false));
+        Assert.False(Directory.Exists(Candidate));
+    }
+
+    // Nur prüfen: Ein selbst gesetzter Ordner behält seine Rechte, die App weicht aus. Oktal 755, 750, 701, 777, 1777, 500.
+    [Theory]
+    [InlineData(OwnerOnly | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute)]
+    [InlineData(OwnerOnly | UnixFileMode.GroupRead | UnixFileMode.GroupExecute)]
+    [InlineData(OwnerOnly | UnixFileMode.OtherExecute)]
+    [InlineData((UnixFileMode)0x1FF)]
+    [InlineData((UnixFileMode)0x3FF)]
+    [InlineData(UnixFileMode.UserRead | UnixFileMode.UserExecute)]
+    public void Xdg_runtime_dir_with_other_rights_is_neither_used_nor_changed(UnixFileMode mode)
+    {
+        LinuxOnly();
+        CreateXdg(mode);
+
+        Assert.Equal(Candidate, InstanceEndpoint.RuntimeDir(Xdg, Candidate, Fallback, isRoot: false));
+        Assert.Equal(mode, File.GetUnixFileMode(Xdg));
+        Assert.Equal(OwnerOnly, File.GetUnixFileMode(Candidate));
+    }
+
+    // Fremder Besitzer: /root (700) lässt sich nicht öffnen, /usr (755) schon.
+    [Theory]
+    [InlineData("/root")]
+    [InlineData("/usr")]
+    [InlineData("/gibt-es-nicht")]
+    [InlineData("")]
+    public void Foreign_or_missing_xdg_runtime_dir_is_not_used(string dir)
+    {
+        LinuxOnly();
+        Assert.Equal(Candidate, InstanceEndpoint.RuntimeDir(dir, Candidate, Fallback, isRoot: false));
+        Assert.False(Directory.Exists("/gibt-es-nicht"));
+    }
+
+    // Mit Schrägstrich am Ende folgte open trotz O_NOFOLLOW dem Link.
+    [Theory]
+    [InlineData("")]
+    [InlineData("/")]
+    [InlineData("/.")]
+    public void Symlinked_xdg_runtime_dir_is_not_followed(string suffix)
+    {
+        LinuxOnly();
+        var target = Path.Combine(_root, "elsewhere");
+        Directory.CreateDirectory(target);
+        File.SetUnixFileMode(target, OwnerOnly);
+        Directory.CreateSymbolicLink(Xdg, target);
+
+        Assert.Equal(Candidate, InstanceEndpoint.RuntimeDir(Xdg + suffix, Candidate, Fallback, isRoot: false));
+    }
+
+    // In einem Elternordner, den jeder ohne Sticky-Bit beschreiben darf, könnte ein anderer Benutzer den Eintrag austauschen.
+    [Fact]
+    public void Xdg_runtime_dir_in_a_world_writable_parent_is_not_used()
+    {
+        LinuxOnly();
+        var parent = Path.Combine(_root, "open");
+        var dir = Path.Combine(parent, "xdg");
+        Directory.CreateDirectory(dir);
+        File.SetUnixFileMode(dir, OwnerOnly);
+        File.SetUnixFileMode(parent, (UnixFileMode)0x1FF);
+
+        Assert.Equal(Candidate, InstanceEndpoint.RuntimeDir(dir, Candidate, Fallback, isRoot: false));
     }
 
     [Fact]

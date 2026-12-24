@@ -74,8 +74,18 @@ public partial class App : Application
         // Die Windows-Bedienung steht erst jetzt: „Letzte Diktate“ heißen dann „Einfügen – …“ statt „Kopieren – …“.
         _trayMenu?.Refresh();
         StartLengthWatch(_host);
-        // Kaputte Proxy-Adresse (WL-PROXY): erst jetzt, wenn die Hinweise ihr Fenster haben.
+        // Kaputte Datei oder Proxy-Adresse (WL-PROXY): erst jetzt, wenn die Hinweise ihr Fenster haben. Unter Windows ersetzt der
+        // zweite den ersten; zuletzt kommt der, der zum Handeln auffordert: ohne Kopie die Datei sichern, sonst der zum Proxy.
+        var notice = _host.StartNotice;
+        if (notice is not null and not Services.SettingsRecovery.NoCopyKey)
+        {
+            ShowNotice(notice);
+        }
         _host.WatchProxy(ShowNotice);
+        if (notice is Services.SettingsRecovery.NoCopyKey)
+        {
+            ShowNotice(notice);
+        }
         StartUpdates(_host);
         StartManagement(_host);
         if (verb is not null)
