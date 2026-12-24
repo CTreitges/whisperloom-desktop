@@ -75,12 +75,17 @@ public partial class App : Application
         _trayMenu?.Refresh();
         StartLengthWatch(_host);
         // Kaputte Datei oder Proxy-Adresse (WL-PROXY): erst jetzt, wenn die Hinweise ihr Fenster haben. Unter Windows ersetzt der
-        // zweite den ersten; der zum Proxy sagt, was zu tun ist, und kommt deshalb zuletzt.
-        if (_host.StartNotice is { } notice)
+        // zweite den ersten; zuletzt kommt der, der zum Handeln auffordert: ohne Kopie die Datei sichern, sonst der zum Proxy.
+        var notice = _host.StartNotice;
+        if (notice is not null and not Services.SettingsRecovery.NoCopyKey)
         {
             ShowNotice(notice);
         }
         _host.WatchProxy(ShowNotice);
+        if (notice is Services.SettingsRecovery.NoCopyKey)
+        {
+            ShowNotice(notice);
+        }
         StartUpdates(_host);
         StartManagement(_host);
         if (verb is not null)
