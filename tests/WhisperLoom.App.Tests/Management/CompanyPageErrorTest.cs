@@ -71,6 +71,13 @@ public sealed class CompanyPageErrorTest
             Assert.Equal("", page.Notice); // die Meldung steht schon im Formular
         }
 
+        // Tippfehler im Code: Die Meldung steht am Feld, das Formular bleibt offen.
+        page.Join.Code = "ABCD";
+        await page.Join.JoinCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((true, Loc.Instance["Company_CodeInvalid"]), (page.ShowJoin, page.Join.CodeError));
+        page.Join.Code = FakeManagementServer.Code;
+
         r.Server.Tamper.Clear();
         await page.Join.JoinCommand.ExecuteAsync(null);
         Dispatcher.UIThread.RunJobs();
@@ -151,6 +158,37 @@ public sealed class CompanyPageErrorTest
         target.Error = null;
         await join.JoinCommand.ExecuteAsync(null);
         Assert.Equal(JoinPhase.Approved, join.Phase);
+    }
+
+    /// <summary>Das Schreibrecht fehlt erst, wenn die Firma das wartende Gerät freigibt.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Schreibfehler_bei_der_Freigabe_beendet_das_Warten_mit_Meldung(bool access)
+    {
+        Loc.Instance.SetLanguage("de");
+        using var r = new ManagementRig(uiThread: true);
+        var target = new HeldTarget(r.Target);
+        target.Release.SetResult();
+        var service = new ManagementService(target, r.User, r.Company, r.Server.Api(), r.Cache, r.F.Log, () => r.F.Now);
+        using var poll = new SemaphoreSlim(0);
+        var join = new CompanyJoinViewModel(service, async (_, ct) => await poll.WaitAsync(ct))
+        {
+            Server = FakeManagementServer.Url, Code = FakeManagementServer.Code,
+        };
+        await join.JoinCommand.ExecuteAsync(null);
+        Assert.Equal(JoinPhase.Pending, join.Phase);
+
+        r.Server.Set("approved");
+        target.Error = access ? new UnauthorizedAccessException("geheim") : new IOException("geheim");
+        poll.Release();
+        await join.Polling;
+        Assert.Equal((JoinPhase.Input, true, Loc.Instance["Company_Err_apply_failed"]), (join.Phase, join.StatusIsError, join.Status));
+
+        target.Error = null;
+        await join.JoinCommand.ExecuteAsync(null);
+        Assert.Equal((JoinPhase.Approved, ""), (join.Phase, join.Status));
+        Assert.Single(r.Server.Devices);
     }
 
     /// <summary>Speichern erst nach <see cref="Release"/>, auf Wunsch mit Fehler.</summary>

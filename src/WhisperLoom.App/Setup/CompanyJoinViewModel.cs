@@ -271,6 +271,13 @@ public sealed partial class CompanyJoinViewModel : ObservableObject
         {
             // Schritt verlassen
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Die Freigabe ließ sich nicht speichern: Ohne Meldung stünde hier weiter „Wartet auf Freigabe“, und niemand fragte mehr nach.
+            _poll = null;
+            Phase = JoinPhase.Input;
+            ShowError(ManagementTexts.Error(ManagementTexts.ApplyFailed));
+        }
     }
 
     private void ShowError(string text)
