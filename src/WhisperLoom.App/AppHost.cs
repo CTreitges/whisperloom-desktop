@@ -38,7 +38,7 @@ public sealed partial class AppHost
         var settings = LoadSettings();
         Policies = new PolicyStore(options.DataDir);
         var policy = LoadPolicy();
-        settings = EnforceFixed(settings, policy).Settings; // ohne die festen Werte gilt hier die Datei: Es gibt keinen vorigen Stand
+        settings = EnforceFixed(settings, policy).Settings; // wo ein fester Wert fehlt, gilt hier die Datei: Es gibt keinen vorigen Stand
         policy = RetireDefaults(policy, settings);
         policy.Enforce(settings);
         History = new FileHistoryStore(Path.Combine(options.DataDir, "history"), () => Controller!.Settings.History);
@@ -86,8 +86,8 @@ public sealed partial class AppHost
 
     /// <summary>Werte fester Pfade aus policy-fixed.json wieder einsetzen (lokal geänderte settings.json, auch offline).</summary>
     /// <returns>
-    /// Lost = Es gibt feste Pfade, aber ihre Datei fehlt oder ist nicht lesbar. Ein einzelner unlesbarer Wert in „desktop“ zählt nicht: Ohne
-    /// Firmen-Server scheiterte sonst jedes weitere Neuladen daran.
+    /// Lost = Es gibt feste Pfade, aber ihre Datei fehlt oder ist nicht lesbar, auch wegen eines Werts mit falschem Typ. Ein fehlender Wert
+    /// oder ein unlesbarer in „desktop“ zählt nicht: Ohne Firmen-Server scheiterte sonst jedes weitere Neuladen daran.
     /// </returns>
     private (WhisperLoomSettings Settings, bool Lost) EnforceFixed(WhisperLoomSettings settings, PolicySettings policy)
     {
@@ -183,10 +183,7 @@ public sealed partial class AppHost
             Loc.Instance.SetLanguage(SettingsStore.Desktop(settings).UiLanguage);
             Log.Event("settings.reload", ("policy", policy.IsActive));
             // Nach join bzw. provision mit Firmencode aus einem zweiten Prozess: gleich abgleichen bzw. verbinden.
-            if (Manager is { } management && settings.Management.ServerUrl.Length > 0)
-            {
-                _ = management.SyncAsync(CancellationToken.None);
-            }
+            SyncNow();
             return "reloaded";
         }
         catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException or IOException or UnauthorizedAccessException)
@@ -197,8 +194,21 @@ public sealed partial class AppHost
             {
                 Controller.Policy = oldPolicy;
             }
+            else
+            {
+                SyncNow(); // sonst bliebe ein join aus einem zweiten Prozess bis zum Neustart ohne Abgleich, also auch ohne Sperre
+            }
             Log.Event("settings.reload", ("status", "failed"), ("errorClass", e.GetType().Name));
             return "error";
+        }
+    }
+
+    /// <summary>Unter Firmen-Anbindung gleich abgleichen, ohne darauf zu warten.</summary>
+    private void SyncNow()
+    {
+        if (Manager is { } management && Controller.Settings.Management.ServerUrl.Length > 0)
+        {
+            _ = management.SyncAsync(CancellationToken.None);
         }
     }
 

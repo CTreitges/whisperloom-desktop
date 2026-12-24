@@ -20,11 +20,20 @@ public sealed class PolicyStore(string dataDir)
     /// <summary>Werte der festen Pfade: Blatt-Pfad → Wert.</summary>
     public string FixedPath { get; } = Path.Combine(dataDir, "policy-fixed.json");
 
-    /// <summary>Ergebnis von <see cref="EnforceFixed"/>: Es gibt feste Pfade, aber ihre Datei fehlt oder ist unlesbar.</summary>
+    /// <summary>
+    /// Ergebnis von <see cref="EnforceFixed"/>: Es gibt feste Pfade, aber ihre Datei fehlt, ist unlesbar oder enthält einen Wert, mit dem
+    /// sich die Einstellungen nicht lesen lassen. Dann stehen die übrigen Werte trotzdem in den Einstellungen, für den Start.
+    /// </summary>
     public const int FileUnreadable = -1;
 
-    /// <summary>Ergebnis von <see cref="EnforceFixed"/>: Mindestens ein Wert darin ist unlesbar, die übrigen gelten.</summary>
+    /// <summary>
+    /// Ergebnis von <see cref="EnforceFixed"/>: Zu mindestens einem festen Pfad fehlt der Wert, oder einer in <c>desktop</c> ist unlesbar.
+    /// Die übrigen gelten.
+    /// </summary>
     public const int ValueUnreadable = -2;
+
+    /// <summary>Ein Pfad doppelt: Welcher Wert gemeint war, ist offen. <see cref="JsonObject"/> würfe erst beim ersten Zugriff.</summary>
+    private static readonly JsonDocumentOptions Strict = new() { AllowDuplicateProperties = false };
 
     /// <summary>So lange wartet <see cref="WaitForFixedAsync"/> höchstens.</summary>
     private static readonly TimeSpan FixedWait = TimeSpan.FromSeconds(1);
@@ -82,9 +91,10 @@ public sealed class PolicyStore(string dataDir)
         JsonObject? stored;
         try
         {
-            stored = JsonNode.Parse(File.ReadAllText(FixedPath)) as JsonObject;
+            stored = JsonNode.Parse(File.ReadAllText(FixedPath), documentOptions: Strict) as JsonObject;
+            _ = stored?.ToJsonString(); // halbe Unicode-Zeichen fallen sonst erst beim Einsetzen auf
         }
-        catch (Exception e) when (e is JsonException or IOException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             stored = null;
         }
@@ -94,7 +104,7 @@ public sealed class PolicyStore(string dataDir)
         }
         var tree = SettingsMerge.ToJson(settings);
         var retired = RetireFixed(stored, tree, policy);
-        var changed = 0;
+        var changed = new List<KeyValuePair<string, JsonNode?>>();
         var broken = false;
         foreach (var (path, value) in stored)
         {
@@ -105,10 +115,52 @@ public sealed class PolicyStore(string dataDir)
             else if (policy.IsLocked(path) && !JsonNode.DeepEquals(ManagedPaths.Find(tree, path), value))
             {
                 ManagedPaths.Set(tree, path, value);
-                changed++;
+                changed.Add(new(path, value));
             }
         }
-        return (changed == 0 ? settings : SettingsMerge.FromJson(tree), broken ? ValueUnreadable : changed, retired);
+        broken |= MissesValue(tree, stored, policy);
+        try
+        {
+            return (changed.Count == 0 ? settings : SettingsMerge.FromJson(tree), broken ? ValueUnreadable : changed.Count, retired);
+        }
+        catch (Exception e) when (e is JsonException or NotSupportedException or InvalidOperationException)
+        {
+            return (SetReadable(settings, changed), FileUnreadable, retired); // z. B. eine Zahl bei stt.vocabulary
+        }
+    }
+
+    /// <summary>
+    /// Fehlt zu einem festen Pfad, den die Einstellungen kennen, der festgehaltene Wert? Dann gälte still, was in settings.json steht.
+    /// Auch nach einem Update, das in einem festen Abschnitt ein neues Feld bringt: Der nächste volle Abgleich hält es fest. Unlesbare
+    /// Werte in <c>desktop</c> lässt <see cref="Save(PolicySettings, WhisperLoomSettings)"/> weg, sie zählen deshalb nicht.
+    /// </summary>
+    private static bool MissesValue(JsonObject tree, JsonObject stored, PolicySettings policy)
+    {
+        var known = stored.Select(v => v.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (policy.HistoryEnabled is not null)
+        {
+            known.Add("history.enabled"); // steht in der Richtlinie selbst
+        }
+        return SettingsMerge.Leaves(tree).Any(leaf => !known.Contains(leaf.Key) && policy.IsLocked(leaf.Key) && !DesktopSection.IsBroken(leaf.Key, leaf.Value));
+    }
+
+    /// <summary>Setzt die Werte einzeln ein und lässt die weg, mit denen sich die Einstellungen nicht lesen lassen.</summary>
+    private static WhisperLoomSettings SetReadable(WhisperLoomSettings settings, IEnumerable<KeyValuePair<string, JsonNode?>> values)
+    {
+        foreach (var (path, value) in values)
+        {
+            var tree = SettingsMerge.ToJson(settings);
+            ManagedPaths.Set(tree, path, value);
+            try
+            {
+                settings = SettingsMerge.FromJson(tree);
+            }
+            catch (Exception e) when (e is JsonException or NotSupportedException or InvalidOperationException) // Letzteres: über 1000 Ebenen tief
+            {
+                // dieser eine nicht
+            }
+        }
+        return settings;
     }
 
     /// <summary>

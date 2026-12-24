@@ -193,6 +193,37 @@ public sealed class SetupReloadTest
         Assert.Null(Subscribers(rig.F.Controller, "SettingsReloaded"));
     }
 
+    /// <summary>Wie beim Neuaufbau (<c>reload</c>): Die ersetzte Arbeitskopie behält weder eine offene Eingabe noch einen gelöschten Key.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_approval_drops_the_key_of_the_replaced_copy(bool deleted)
+    {
+        using var rig = new ManagementRig(uiThread: true);
+        rig.Server.AutoApprove = true;
+        rig.User.Values[WhisperLoom.Core.Contracts.SecretNames.Stt] = "test-key-not-real-1";
+        var settings = new SettingsViewModel(rig.F.Controller, rig.Secrets, new FakeAccessChecker()) { Company = rig.Service };
+        using var vm = new SetupViewModel(settings, new SetupState(rig.F.DataDir), new FakeAutostart(), null, null, true, "whisperloom toggle", rig.Service);
+        var key = settings.SttKey;
+        await key.LoadAsync();
+        if (deleted)
+        {
+            await key.DeleteCommand.ExecuteAsync(null);
+            Assert.True(key.CanUndo);
+        }
+        else
+        {
+            key.ReplaceCommand.Execute(null);
+            key.NewValue = "test-key-not-real-2";
+        }
+
+        (vm.Join!.Server, vm.Join.Code) = (FakeManagementServer.Url, FakeManagementServer.Code);
+        await vm.Join.JoinCommand.ExecuteAsync(null);
+
+        Assert.NotSame(settings, vm.Settings);
+        Assert.Equal((false, ""), (key.CanUndo, key.NewValue));
+    }
+
     /// <summary>Abonnenten eines Ereignisses; null = keine. Ein geschlossener Assistent darf an langlebigen Objekten nicht hängen.</summary>
     private static object? Subscribers(object owner, string name) =>
         owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner);

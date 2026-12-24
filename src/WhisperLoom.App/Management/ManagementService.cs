@@ -17,6 +17,7 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Func<DateTimeOffset> _now = now ?? (() => DateTimeOffset.UtcNow);
     private readonly OwnKeyTargets _own = new(Path.GetDirectoryName(cache.FilePath)!);
+    private readonly DeviceServer _server = new(Path.GetDirectoryName(cache.FilePath)!);
     private volatile bool _forgetVersion;
 
     /// <summary>Darauf wartet <see cref="RunAsync"/>, wenn schon der erste Beitritt scheiterte; gesetzt, sobald das Gerät verbunden ist.</summary>
@@ -98,7 +99,7 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
                 return LeaveOutcome.NotAllowed;
             }
             var m = target.Settings.Management;
-            if (await user.GetAsync(SecretNames.Device, ct).ConfigureAwait(false) is { } token && m.ServerUrl.Length > 0)
+            if (await user.GetAsync(SecretNames.Device, ct).ConfigureAwait(false) is { } token && m.ServerUrl.Length > 0 && !IsForeignToken(m))
             {
                 try
                 {
@@ -124,7 +125,8 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
                     return LeaveOutcome.Offline;
                 }
             }
-            await user.DeleteAsync(SecretNames.Device, ct).ConfigureAwait(false);
+            await user.DeleteAsync(SecretNames.Device, ct).ConfigureAwait(false); // auch ein fremdes: Danach ist das Gerät nirgends verbunden
+            _server.Clear();
             await DeleteCompanyKeysAsync(ct).ConfigureAwait(false);
             var settings = Copy(target.Settings);
             ConfigApply.Detach(settings); // Zugänge auf den Firmen-Proxy wieder als eigener Server mit Proxy-Adresse
@@ -219,7 +221,8 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
         }
         var normalized = EnrollInput.NormalizeCode(code) ?? throw new ArgumentException("Company_CodeInvalid");
         var result = await api.EnrollAsync(url, normalized, deviceName, ct).ConfigureAwait(false);
-        // Erst das Token sichern: ohne es wäre das neue Gerät beim Server verwaist.
+        // Erst das Token sichern: ohne es wäre das neue Gerät beim Server verwaist. Davor nur, zu welchem Server es gehört.
+        _server.Save(url);
         await user.SetAsync(SecretNames.Device, result.DeviceToken, ct).ConfigureAwait(false);
         cache.Clear();
         if (!CompanySecretStore.IsManaged(target.Settings.Management))

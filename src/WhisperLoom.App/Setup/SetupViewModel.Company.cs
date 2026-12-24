@@ -71,7 +71,9 @@ public sealed partial class SetupViewModel
         {
             return; // Fenster inzwischen zu: nicht wieder an Controller und Firma anhängen
         }
-        Use(Settings.Reopen());
+        var old = Settings;
+        Use(old.Reopen());
+        old.SttKey.DropInput(); // wie beim Neuaufbau: weder die Eingabe noch einen gelöschten Key länger im Speicher halten
         var company = Steps.ToList().IndexOf(SetupStep.Company);
         Current = Steps[Math.Min(company + 1, Steps.Count - 1)];
         RaiseSettings();

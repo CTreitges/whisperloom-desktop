@@ -266,9 +266,24 @@ Gespeichert wird die Richtlinie getrennt in `<Datenordner>/policy.json` (Felder 
 zeigt sie unter `policy`. W2-ENR: Daneben `<Datenordner>/policy-fixed.json` (Blatt-Pfad → Wert der festen Pfade zum
 Zeitpunkt von Provisioning bzw. Abgleich); Start und Neuladen setzen diese Werte wieder ein, solange der Pfad Fest ist
 (lokal geänderte `settings.json`). Fehlt die Datei oder ist sie nicht lesbar, behält die laufende App beim Neuladen ihren bisherigen
-Stand; beim Start gilt dann `settings.json`, bis ein Abgleich oder `provision` die Datei neu schreibt. `management-cache.json` hält ETag, Proxy-Adresse und die letzte Server-Konfiguration
+Stand; beim Start gilt dann `settings.json`, bis ein Abgleich oder `provision` die Datei neu schreibt. Hat darin ein Wert den falschen
+Typ (z. B. eine Zahl bei `stt.vocabulary`), gilt beim Neuladen dasselbe, beim Start gelten die übrigen festen Werte. Fehlt nur der Wert
+eines festen Pfads, oder ist einer unter `desktop` unlesbar, gilt für ihn `settings.json`. In diesen Fällen steht `policy.fixed restored=-1`
+im Log, und der nächste Abgleich holt die ganze Konfiguration neu; ohne Firmen-Server hilft `provision`. Nur wenn ein Pfad unter
+`desktop` oder `llm.stageModels` auch in `settings.json` fehlt, bleibt das unbemerkt, und es gilt der Standard. `management-cache.json` hält ETag, Proxy-Adresse und die letzte Server-Konfiguration
 ohne `secrets`. Pfade der Sperre vergleichen ohne Rücksicht auf Groß-/Kleinschreibung (W2-C0: vorher umging
 `desktop.ProxyMode` die Sperre `desktop.proxyMode`).
+
+`<Datenordner>/device-server.txt` nennt den Firmen-Server, der das Geräte-Token ausgestellt hat: eine Zeile mit der Adresse, kein
+Token und kein Firmencode. Ein Beitritt schreibt sie, „Firma verlassen“ löscht sie. Besondere Rechte bekommt sie nicht, es gelten die
+des Datenordners wie bei `settings.json`. Gelesen wird sie nur, solange das Gerät nicht verbunden oder widerrufen ist:
+
+| `device-server.txt` | Wirkung |
+|---|---|
+| nennt den Server aus `management.serverUrl` | Das Token gehört dazu, der Abgleich nutzt es. |
+| fehlt oder ist leer | Ebenso, z. B. nach einem Beitritt mit einer älteren Version. |
+| nennt einen anderen Server, auch nach einer Änderung von Hand | Das Token geht nicht hinaus, und der Abgleich löscht es nicht. Ein neuer Beitritt schreibt Datei und Token neu. „Firma verlassen“ löscht beides auf dem Gerät, meldet es beim Server aber nicht ab. |
+| ist nicht lesbar | Wie ein anderer Server, bis sie wieder lesbar ist. |
 
 ## Richtlinie: drei Stufen
 
