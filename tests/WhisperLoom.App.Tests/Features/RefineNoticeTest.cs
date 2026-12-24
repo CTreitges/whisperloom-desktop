@@ -56,6 +56,7 @@ public sealed class RefineNoticeTest : IDisposable
         AppHost? host = null;
         var output = new HintingOutputSink(new CaptureSink(), () => new OutputSettings(), hint => host!.OnHint(hint));
         host = new AppHost(new AppOptions(_dir), new MemorySecretStore(), _ => pipeline, new FakeRecorder(), output);
+        Loc.Instance.SetLanguage("de"); // der Host stellt die Sprache des Systems ein
         var shown = new List<string>();
         host.HintPresenter = (hint, refine) => shown.Add(Loc.Instance[OutputHints.Key(hint, refine)]);
 
