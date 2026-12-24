@@ -92,7 +92,7 @@ public sealed partial class TourViewModel : ObservableObject, IDisposable
     public bool ShowNext => !IsLast;
 
     /// <summary>Tastenkappe in der Sprache der Oberfläche, wie im Bild daneben (<see cref="KeyNames"/>).</summary>
-    private static string Key(string combo) => combo.Length == 0 ? Loc.Instance["Tour_KeyOff"] : KeyNames.Display(combo);
+    private static string Key(string combo) => KeyNames.Display(combo) is { Length: > 0 } keys ? keys : Loc.Instance["Tour_KeyOff"];
 
     /// <summary>„Tour ansehen“ im Angebot: die Schritte zeigen.</summary>
     [RelayCommand]

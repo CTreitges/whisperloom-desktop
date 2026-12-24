@@ -52,6 +52,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Broken import files**: an empty list entry (`null`) in own modes, providers or other lists and half a character pair
   (`"\ud800"`), also in a field name, no longer crash the preview, `import` or `provision`; a message says what is wrong
   and nothing is imported. An answer of the company server with an empty entry in a known list is rejected as a whole.
+- **Provisioning file with a policy path in other upper/lower case** (a path without a dot in `policy.levels`, e.g.
+  `"Language"` instead of `"language"`): still rejected, but the message now names the policy path instead of a field in a second
+  spelling. If the app rejects an answer of the company server for such a reason, the log names it
+  (`import.rejected … verb=sync`).
 - **Command line without access to the data folder**: `key`, `update` and `join` print a message and end with exit code 1
   instead of crashing; `export` no longer writes a file with default values in that case. A running app that cannot read its
   settings on `reload` keeps the current ones. `provision` no longer lists values it left out as `setting …`.
@@ -60,6 +64,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Settings window** (W3-PERF): Tab right after ↑/↓ in the sidebar no longer leaves nothing focused (focus returns to
   the sidebar); pre-built pages are no longer exposed to screen readers (UIA/AT-SPI) and never inherit the window's
   data for a moment; the Providers page reads its keys once instead of on every visit.
+- **Command line in a console window** (Windows): commands such as `WhisperLoom --version` or `status` now show their output in
+  the window they were started from; before, only redirected output arrived. Redirected output and pipes stay as they were. The
+  prompt does not wait for the app, so the output can appear after it (`start /wait "" WhisperLoom …` waits).
 - **Command line** (W3-FUND): redirected output (scripts, pipes) is now UTF-8 on Windows too; umlauts in `warn`/`error`
   lines no longer arrive as replacement characters.
 - **Settings window after an import by command** (#94): when `import`, `provision` or `join` changes the settings while
@@ -69,7 +76,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   instead of treating them as received. On a connected device the sync keeps running after an error instead of stopping
   until the restart, and the Company page shows the error.
 - **Key names** (#91): the tour and the “Process” button show shortcuts in the language of the interface (German “Strg”
-  and “Umschalt”).
+  and “Umschalt”). The other named keys follow as well: Backspace, Insert, Home, End, Page Up/Down, the arrow keys, Caps Lock,
+  Scroll Lock, Print Screen and the menu key. A “Process selection” shortcut that consists only of spaces is switched off; the
+  settings, the tour and the help say so.
 - **Help, tour and Linux guide** (#99) match the new menus and modes; the tour explains switching on “Prompt” before
   “By instruction”.
 - **Company server** (#95): new variable `WL_CLIENT_IP_PROXIES` names a reverse proxy only for the client address (rate
@@ -128,7 +137,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   connected devices once. The server's sync interval counts up to one day.
 - **Control characters** (security audit F7, #92): control characters and bidirectional formatting characters are removed
   from the text before it is typed, pasted or copied; line breaks and tabs stay, unusual line separators become a line
-  break before the text rules and a space at the output.
+  break before the text rules and a space at the output. An AI answer of control characters only now counts as failed, so
+  the fallback provider or the local model takes over. “Process again” stores an old raw text without them, copying an entry
+  that consists only of them no longer reports “copied”, and the log counts them per dictation and insertion
+  (`controlChars=n`, never the text).
 - **Console protection** (security audit F6, #93): the protection for own modes in consoles (one line, no Enter) now also
   covers Git Bash, PuTTY, KiTTY, Alacritty, WezTerm, ConEmu, Tabby, Cursor and Windsurf/Devin. Two import warnings show
   the names of foreign modes without control characters.

@@ -108,7 +108,8 @@ löschen (`shred -u <datei>` bzw. `rm`).
 Statt `lockSettings` (alles Fest) geht je Pfad eine Stufe, wie beim Firmen-Server: `"policy": {"levels": {"stt":
 "fixed", "refine.stage": "default", "polish": "free"}}`. **Fest** ist in der App ausgeblendet, **Vorgabe** darf der
 Nutzer ändern (seine Änderung gewinnt bis „Auf Firmenvorgabe zurücksetzen“), **Frei** setzt nur einmal. Tastenkürzel
-sind nie Fest. Details: [settings-format.md](settings-format.md#richtlinie-drei-stufen). Die App merkt sich die Werte
+sind nie Fest. Schreib die Pfade genau wie die Feldnamen, auch in der Groß-/Kleinschreibung: Mit `"Language"` statt
+`"language"` lehnt die App die ganze Datei ab. Details: [settings-format.md](settings-format.md#richtlinie-drei-stufen). Die App merkt sich die Werte
 der festen Pfade (`policy-fixed.json`) und setzt sie beim Start wieder ein, falls `settings.json` von Hand geändert wurde.
 
 ### Firmen-Server und Software-Verteilung (W2-ENR)
@@ -238,7 +239,8 @@ On Linux the same command stores keys in the Secret Service (via `secret-tool`) 
 **Three levels in the file:** instead of `lockSettings` (everything fixed) set a level per path, as on the company
 server: `"policy": {"levels": {"stt": "fixed", "refine.stage": "default", "polish": "free"}}`. *Fixed* is hidden in the
 app, *default* may be changed by the user (their change wins until “Reset to company default”), *free* is set once.
-Shortcuts are never fixed. The app remembers the values of fixed paths (`policy-fixed.json`) and restores them at start
+Shortcuts are never fixed. Write the paths exactly like the field names, including upper/lower case: with
+`"Language"` instead of `"language"` the app rejects the whole file. The app remembers the values of fixed paths (`policy-fixed.json`) and restores them at start
 if `settings.json` was edited by hand.
 
 ### Company server and software distribution (W2-ENR)

@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using Avalonia;
 using Velopack;
@@ -32,7 +31,6 @@ internal static class Program
             velopack = velopack.OnBeforeUninstallFastCallback(_ => Setup.Autostart.RemoveOnUninstall(Setup.Autostart.ForCurrentOs()));
         }
         velopack.SetAutoApplyOnStartup(false).Run();
-        SafeConsole.Install();
 
         CliRequest request;
         try
@@ -41,7 +39,7 @@ internal static class Program
         }
         catch (UsageException e)
         {
-            AttachParentConsole();
+            ParentConsole.Open();
             Console.Error.WriteLine(e.Message);
             RunUsage(Console.Error);
             return 2;
@@ -49,7 +47,11 @@ internal static class Program
 
         if (request.Verb is not null)
         {
-            AttachParentConsole();
+            ParentConsole.Open();
+        }
+        else
+        {
+            SafeConsole.Install(); // Start der App: nie an die Konsole des Aufrufers hängen
         }
         InstanceEndpoint endpoint;
         try
@@ -59,7 +61,7 @@ internal static class Program
         catch (IOException e)
         {
             // Kein privater Socket-Ordner (Linux, siehe InstanceEndpoint.RuntimeDir): klare Meldung statt Absturz.
-            AttachParentConsole();
+            ParentConsole.Open();
             Console.Error.WriteLine(e.Message);
             return 1;
         }
@@ -98,6 +100,7 @@ internal static class Program
             return 1;
         }
 
+        ParentConsole.Release();
         Startup = (request, instanceLock);
         RepairAutostart(request.Options);
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
@@ -332,22 +335,4 @@ internal static class Program
         }
         return code;
     }
-
-    /// <summary>
-    /// WinExe hat keine Konsole: für CLI-Aufrufe aus einer Konsole an die des Aufrufers hängen. Mit umgeleiteten
-    /// Handles (Skripte, Smokes) ist das unnötig, die erbt der Prozess.
-    /// </summary>
-    // Doku: learn.microsoft.com/windows/console/attachconsole (abgerufen 2026-10-30).
-    private static void AttachParentConsole()
-    {
-        if (OperatingSystem.IsWindows() && !Console.IsOutputRedirected)
-        {
-            AttachConsole(-1);
-        }
-    }
-
-#pragma warning disable SYSLIB1054 // DllImport reicht hier; LibraryImport bräuchte AllowUnsafeBlocks.
-    [DllImport("kernel32.dll")]
-    private static extern bool AttachConsole(int processId);
-#pragma warning restore SYSLIB1054
 }

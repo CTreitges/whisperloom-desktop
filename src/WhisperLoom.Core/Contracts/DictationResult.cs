@@ -18,20 +18,25 @@ public sealed record TranscriptResult(string Text, string? DetectedLanguage = nu
 /// TS-WSTUFEN (additiv): Fehlerklasse zu <paramref name="Skipped"/>, fürs Log (z. B. <see cref="RefineTruncatedException"/>);
 /// null = nicht an einem Fehler gescheitert.
 /// </param>
+/// <param name="ControlChars">
+/// Audit F7 (additiv): wie viele Steuerzeichen aus den KI-Antworten entfernt oder ersetzt wurden, bei einem Diktat dazu die
+/// aus der Erkennung. Gezählt wird nach <c>TextCleanup</c>; was dort abgelehnt wird (zu lang, abgeschnitten), fehlt. Nur fürs Log.
+/// </param>
 public sealed record RefinedText(
     Refinement Refinement,
     string Text,
     string? Model = null,
     string? Skipped = null,
     string? Note = null,
-    string? SkippedClass = null)
+    string? SkippedClass = null,
+    int ControlChars = 0)
 {
     /// <summary>Mit KI bearbeitet.</summary>
     public bool Refined => Model is not null;
 
     /// <summary>Ohne Text: ein Log darf nie ein Diktat zeigen.</summary>
     public override string ToString() =>
-        $"RefinedText(refinement={Refinement}, text={Text.Length} Zeichen, model={Model}, skipped={Skipped}, note={Note}, skippedClass={SkippedClass})";
+        $"RefinedText(refinement={Refinement}, text={Text.Length} Zeichen, model={Model}, skipped={Skipped}, note={Note}, skippedClass={SkippedClass}, controlChars={ControlChars})";
 }
 
 /// <summary>Ein fertiges Diktat (Port von <c>Dictation</c>): Rohtext der Erkennung und was daraus wurde.</summary>

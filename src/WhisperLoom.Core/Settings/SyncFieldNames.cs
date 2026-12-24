@@ -20,6 +20,9 @@ public static class SyncFieldNames
     /// <summary>Grund der Ablehnung: Name mit Punkt (F2/F10), trifft in der Vorschau den Pfad eines echten Feldes.</summary>
     public const string DottedName = "field-dotted-name";
 
+    /// <summary>Grund der Ablehnung: einteiliger Pfad in <c>policy.levels</c> in anderer Schreibweise als das Feld (z. B. <c>Language</c>).</summary>
+    public const string PolicyPathCase = "policy-path-case";
+
     /// <summary>Abschnitte, deren Schlüssel Punkte tragen dürfen: Pfade der Richtlinie, Key-Namen, Android (nicht in der Vorschau).</summary>
     private static readonly string[] DotsAllowed = [SyncDocument.PolicySection, SyncDocument.SecretsSection, SyncDocument.AndroidSection];
 
@@ -70,6 +73,18 @@ public static class SyncFieldNames
             default:
                 return false;
         }
+    }
+
+    /// <summary>
+    /// Trifft <see cref="HasCaseVariant"/> nur Pfade in <c>policy.levels</c>? Nur für die Meldung: Abgelehnt wird die Datei so oder so,
+    /// aber „Feldname in zweiter Schreibweise“ führte hier in die Irre. Steckt anderswo noch ein Köder, geht dessen Meldung vor.
+    /// </summary>
+    /// <param name="root">Datei, für die <see cref="HasCaseVariant"/> schon gilt.</param>
+    public static bool OnlyPolicyPaths(JsonObject root)
+    {
+        var rest = root.DeepClone().AsObject();
+        return rest[SyncDocument.PolicySection] is JsonObject policy && policy[PolicyLevels.LevelsField] is JsonObject
+            && policy.Remove(PolicyLevels.LevelsField) && !HasCaseVariant(rest);
     }
 
     /// <summary>

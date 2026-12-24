@@ -34,6 +34,9 @@ public sealed class InsertOutputSink(IOutputSink inner, TextInserter inserter, F
     /// <summary>Fokus-Klasse der letzten Einfügung (UI Automation); null = nicht geprüft.</summary>
     public Core.Output.FocusKind? LastFocus => inserter.LastFocus;
 
+    /// <summary>Steuerzeichen, die die letzte Einfügung entfernt oder ersetzt hat (<see cref="TextInserter.LastControlChars"/>).</summary>
+    public int LastControlChars => inserter.LastControlChars;
+
     /// <summary>Ziel des letzten <see cref="Arm"/> (Tray-Verlauf fügt dorthin ein); 0 = noch keins.</summary>
     public IntPtr LastTarget { get; private set; }
 

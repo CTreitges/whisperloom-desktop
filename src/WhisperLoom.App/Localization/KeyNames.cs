@@ -6,6 +6,7 @@ namespace WhisperLoom.App.Localization;
 /// Tastenkappen in der Sprache der Oberfläche (R-22, EXTRA-DETAILS): gespeichert bleibt die Kombination englisch
 /// ("Ctrl+Alt+Space"), angezeigt wird sie deutsch „Strg+Alt+Leertaste“ bzw. englisch „Ctrl+Alt+Space“. Die einzige Stelle, an
 /// der Tastennamen für die Anzeige entstehen; Hilfetexte nutzen dieselben Namen (Strg, Umschalt, Leertaste, Win, Entf).
+/// Enter, Rücktaste und Esc kommen aus den Texten des Overlays (<c>Keycap_*</c>), alle anderen aus <c>Extra_Key_*</c>.
 /// </summary>
 public static class KeyNames
 {
@@ -27,6 +28,22 @@ public static class KeyNames
         "Space" => Loc.Instance["Extra_Key_Space"],
         "Win" => Loc.Instance["Extra_Key_Win"],
         "Delete" => Loc.Instance["Extra_Key_Delete"],
-        _ => part,
+        "Enter" => Loc.Instance["Keycap_Enter"],
+        "Backspace" => Loc.Instance["Keycap_Backspace"],
+        "Esc" => Loc.Instance["Keycap_Esc"],
+        "Insert" => Loc.Instance["Extra_Key_Insert"],
+        "Home" => Loc.Instance["Extra_Key_Home"],
+        "End" => Loc.Instance["Extra_Key_End"],
+        "PageUp" => Loc.Instance["Extra_Key_PageUp"],
+        "PageDown" => Loc.Instance["Extra_Key_PageDown"],
+        "Left" => Loc.Instance["Extra_Key_Left"],
+        "Up" => Loc.Instance["Extra_Key_Up"],
+        "Right" => Loc.Instance["Extra_Key_Right"],
+        "Down" => Loc.Instance["Extra_Key_Down"],
+        "CapsLock" => Loc.Instance["Extra_Key_CapsLock"],
+        "ScrollLock" => Loc.Instance["Extra_Key_ScrollLock"],
+        "PrintScreen" => Loc.Instance["Extra_Key_PrintScreen"],
+        "Apps" => Loc.Instance["Extra_Key_Apps"],
+        _ => part, // Alt, Tab, Pause, Buchstaben, Ziffern und F-Tasten heißen in beiden Sprachen gleich
     };
 }
