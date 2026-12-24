@@ -62,6 +62,18 @@ public class ServerUrlShownTest
         Assert.Equal((true, Json("https://***@stt.example/v1"), Json("https://***@neu.example/v1")), (row.Locked, row.Old, row.New));
     }
 
+    /// <summary>An diesem Text scheitert .NET selbst (<c>Uri.TryCreate</c> wirft). Die gesperrte Zeile steht trotzdem da.</summary>
+    [Fact]
+    public void A_locked_address_dotnet_cannot_parse_does_not_stop_the_preview()
+    {
+        var policy = new PolicySettings { Locked = ["stt.baseUrl"] };
+
+        var preview = Preview(With(Other), File("///\u202E"), policy);
+
+        Assert.Equal((true, Json(Other), Json("***")), (Row(preview).Locked, Row(preview).Old, Row(preview).New));
+        Assert.True(preview.CanApply);
+    }
+
     [Fact]
     public void A_locked_address_with_a_wrong_type_is_not_shown()
     {

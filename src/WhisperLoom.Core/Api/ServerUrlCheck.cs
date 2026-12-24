@@ -68,7 +68,16 @@ public static class ServerUrlCheck
         {
             return baseUrl;
         }
-        if (!(Uri.TryCreate(text, UriKind.Absolute, out var u) && u.Scheme is "http" or "https"))
+        Uri? u;
+        try
+        {
+            Uri.TryCreate(text, UriKind.Absolute, out u);
+        }
+        catch (IndexOutOfRangeException)
+        {
+            u = null; // Fehler in .NET an „///\u202E“, siehe ProxyAddress.Target
+        }
+        if (u is not { Scheme: "http" or "https" })
         {
             return "***";
         }
