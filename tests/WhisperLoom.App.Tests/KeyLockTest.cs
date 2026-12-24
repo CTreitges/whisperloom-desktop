@@ -187,6 +187,101 @@ public sealed class KeyLockTest : IDisposable
         await Stop(host);
     }
 
+    /// <summary>
+    /// Zwischen zwei gleichen kaputten Dateien (nach einem Absturz leer, unreparierte Kopie zurückgelegt) hat der Nutzer ein Ziel
+    /// eingestellt und den Key dafür eingegeben: Der zweite Verlust sperrt ihn wieder.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("", true)]
+    [InlineData(Broken, true)]
+    [InlineData(Broken, false)]
+    public async Task Dieselbe_kaputte_Datei_sperrt_nach_einem_heilen_Stand_wieder(string json, bool savedByApp)
+    {
+        File.WriteAllText(SettingsFile, json);
+        var host = await Start();
+        await host.Secrets.SetAsync(SecretNames.Stt, New, CancellationToken.None);
+        if (savedByApp)
+        {
+            await Save(host);
+        }
+        await Stop(host);
+        if (!savedByApp)
+        {
+            File.WriteAllText(SettingsFile, """{"stt":{"providerId":"custom","baseUrl":"https://mein.example/v1"}}"""); // von Hand repariert
+            host = await Start();
+            Assert.Equal(New, await Key(host));
+            await Stop(host);
+        }
+
+        File.WriteAllText(SettingsFile, json);
+        host = await Start();
+
+        Assert.Equal(("Settings_Reset", null, null), (host.StartNotice, await Key(host), host.Controller.Settings.Engine));
+        await Stop(host);
+    }
+
+    /// <summary>Platte beim Start voll, später wieder frei: Ohne geschriebene Sperre ersetzt die App settings.json nicht.</summary>
+    [AvaloniaFact]
+    public async Task Eine_nicht_schreibbare_Sperre_geht_beim_Speichern_nicht_verloren()
+    {
+        await RawStore().SetAsync(SecretNames.Stt, Old, CancellationToken.None);
+        File.WriteAllText(SettingsFile, Broken);
+        var obstacle = new KeyLock(_dir).FilePath;
+        Directory.CreateDirectory(obstacle);
+        var host = await Start();
+        Assert.Equal((null, null), (await Key(host), host.Controller.Settings.Engine));
+
+        var error = await Record.ExceptionAsync(() => Save(host));
+        Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString() ?? "gespeichert");
+        Assert.Equal(Broken, File.ReadAllText(SettingsFile));
+
+        Directory.Delete(obstacle);
+        await Save(host);
+        await Stop(host);
+        host = await Start();
+        Assert.Equal((null, null, null), (host.StartNotice, await Key(host), host.Controller.Settings.Engine));
+        await Stop(host);
+    }
+
+    /// <summary>Während der Sperre geht auch noch ein Feld in <c>desktop</c> kaputt: Die Erkennung bleibt ungewählt.</summary>
+    [AvaloniaFact]
+    public async Task Ein_kaputtes_Desktop_Feld_waehlt_keine_Erkennung()
+    {
+        Engage();
+        File.WriteAllText(SettingsFile, """{"desktop":{"stageFontSize":"x"}}""");
+
+        var host = await Start();
+
+        Assert.Equal(("Settings_Recovered", null), (host.StartNotice, host.Controller.Settings.Engine));
+        await Stop(host);
+    }
+
+    /// <summary>Neu bei der Firma angemeldet: Sie legt das Ziel fest, ein eigener Key lässt sich dort nicht eingeben.</summary>
+    [AvaloniaTheory]
+    [InlineData("approved", null)]
+    [InlineData("pending", "Error_NotConfigured")]
+    public async Task Ein_wieder_angemeldetes_Firmengeraet_diktiert(string state, string? error)
+    {
+        await using var server = new FakeServer();
+        server.Map("/v1/audio/transcriptions", _ => new FakeResponse(200, """{"text":"hallo"}"""));
+        var company = new WhisperLoomSettings();
+        (company.Stt.ProviderId, company.Stt.BaseUrl, company.Stt.Model) = ("custom", server.Url("/v1"), "whisper-1");
+        (company.Management.ServerUrl, company.Management.State, company.Management.DeviceId) = ("https://firma.example.test", state, "d_1");
+        new PolicyStore(_dir).Save(new PolicySettings { Locked = ["stt.providerId", "stt.baseUrl", "stt.model"] }, company);
+        await RawStore().SetAsync(SecretNames.Stt, Old, CancellationToken.None);
+        Engage();
+        File.WriteAllText(SettingsFile, SettingsJson.Serialize(company));
+        var audio = Path.Combine(_dir, "ton.wav");
+        File.WriteAllBytes(audio, Tone());
+
+        var host = await Start(audio);
+        await Dictate(host);
+
+        Assert.Equal(error, host.Controller.LastErrorKey);
+        Assert.Null(await Key(host));
+        await Stop(host);
+    }
+
     [AvaloniaTheory]
     [InlineData("{}")]
     [InlineData("""{"desktop":{"stageFontSize":"x"}}""")]

@@ -33,7 +33,7 @@ public sealed partial class AppHost
         Keys = keys ?? new KeyLock(options.DataDir);
         Secrets = secrets;
         Output = output;
-        Store = new SettingsStore(options.DataDir);
+        Store = new SettingsStore(options.DataDir, Keys);
         Log = new AppLog(options.DataDir);
         var settings = LoadSettings();
         Policies = new PolicyStore(options.DataDir);
@@ -43,7 +43,7 @@ public sealed partial class AppHost
         policy.Enforce(settings);
         History = new FileHistoryStore(Path.Combine(options.DataDir, "history"), () => Controller!.Settings.History);
         // Beim Aufbau der Pipeline gibt es den Controller noch nicht: Dann gilt der eben geladene Stand mit den festen Werten.
-        var dictation = pipeline(() => WithEngine(Controller?.Settings ?? settings));
+        var dictation = pipeline(() => WithEngine(Controller?.Settings ?? settings, Controller?.Policy ?? policy));
         Controller = new DictationController(recorder, dictation, output, History, Log, settings, Store.Save)
         {
             Policy = policy,

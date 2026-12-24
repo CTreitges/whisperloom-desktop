@@ -78,12 +78,27 @@ public sealed class SettingsStore
 {
     internal static readonly JsonSerializerOptions DesktopJson = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
+    private readonly Secrets.KeyLock _keys;
+
     public SettingsStore(string dataDir)
+        : this(dataDir, new Secrets.KeyLock(dataDir))
+    {
+    }
+
+    /// <param name="keys">Sperre der App: Ließ sie sich beim Start nicht schreiben, weiß nur dieses Objekt davon.</param>
+    internal SettingsStore(string dataDir, Secrets.KeyLock keys)
     {
         FilePath = Path.Combine(dataDir, "settings.json");
+        _keys = keys;
     }
 
     public string FilePath { get; }
+
+    /// <summary>Nach dem Verlust aller Einstellungen hat der Nutzer das Ziel der Erkennung noch nicht bestätigt (<see cref="Secrets.KeyLock"/>).</summary>
+    internal bool EngineLocked => _keys.Holds(Core.Contracts.SecretNames.Stt);
+
+    /// <summary>Holt vor dem nächsten Speichern die Kopie der kaputten Datei nach (<see cref="SettingsRecovery"/>); null = nichts offen.</summary>
+    internal Action? BeforeReplace { get; set; }
 
     /// <summary>
     /// Ohne gewählte Erkennung gilt „online“: der Desktop hat keinen Einrichtungs-Bildschirm wie Android, und die lokale
@@ -91,12 +106,11 @@ public sealed class SettingsStore
     /// </summary>
     /// <exception cref="JsonException">Datei ist kein gültiges JSON, oder ein Feld steht doppelt bzw. ein Text ist unvollständig.</exception>
     /// <exception cref="UnauthorizedAccessException">Kein Zugriff auf Datei oder Datenordner.</exception>
-    public WhisperLoomSettings Load() => Complete(DataFile.ReadOrNull(FilePath),
-        new Secrets.KeyLock(Path.GetDirectoryName(FilePath)!).Holds(Core.Contracts.SecretNames.Stt));
+    public WhisperLoomSettings Load() => Complete(DataFile.ReadOrNull(FilePath), EngineLocked);
 
     /// <summary>Einstellungen aus dem Dateiinhalt samt Umstellungen; null = keine Datei.</summary>
-    /// <param name="locked">Nach dem Verlust aller Einstellungen hat der Nutzer das Ziel der Erkennung noch nicht bestätigt: Sie bleibt ungewählt.</param>
-    internal static WhisperLoomSettings Complete(string? json, bool locked = false)
+    /// <param name="locked"><see cref="EngineLocked"/>: Die Erkennung bleibt ungewählt.</param>
+    internal static WhisperLoomSettings Complete(string? json, bool locked)
     {
         try
         {
@@ -125,9 +139,15 @@ public sealed class SettingsStore
         return SettingsJson.Deserialize(root.ToJsonString());
     }
 
+    /// <exception cref="IOException">Nicht geschrieben; auch, wenn sich die Kopie der kaputten Datei oder die Sperre der Keys nicht anlegen
+    /// lässt: Die alte Datei ist dann noch die einzige Spur.</exception>
+    /// <exception cref="UnauthorizedAccessException">Kein Schreibrecht.</exception>
     public void Save(WhisperLoomSettings settings)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        BeforeReplace?.Invoke();
+        BeforeReplace = null;
+        _keys.Settle();
         var tmp = FilePath + ".tmp";
         File.WriteAllText(tmp, SettingsJson.Serialize(settings));
         File.Move(tmp, FilePath, overwrite: true);

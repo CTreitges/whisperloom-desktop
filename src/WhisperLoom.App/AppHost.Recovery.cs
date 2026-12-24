@@ -3,6 +3,7 @@ using WhisperLoom.App.Secrets;
 using WhisperLoom.App.Services;
 using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
+using WhisperLoom.Core.Settings;
 
 namespace WhisperLoom.App;
 
@@ -24,6 +25,17 @@ public sealed partial class AppHost
             Keys.Engage(Store.FilePath); // bevor etwas speichert: Danach sähe die Datei gesund aus
             Log.Event("keys", ("status", "locked"));
         }
+        else
+        {
+            try
+            {
+                Keys.Settle();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Event("keys", ("status", "error"), ("errorClass", e.GetType().Name)); // vor dem nächsten Speichern noch einmal
+            }
+        }
         if (broken && settings.Management.ServerUrl.Length > 0)
         {
             // Mit den unlesbaren Feldern fehlen auch Vorgaben der Firma: Der nächste Abgleich holt alles neu statt 304.
@@ -34,11 +46,13 @@ public sealed partial class AppHost
 
     /// <summary>
     /// Nach dem Verlust aller Einstellungen ist keine Erkennung gewählt, und kein Diktat verlässt das Gerät. Gibt der Nutzer den Key der
-    /// Erkennung neu ein, hat er ihr Ziel bestätigt: Dann gilt „online“ wie beim ersten Start.
+    /// Erkennung neu ein, hat er ihr Ziel bestätigt: Dann gilt „online“ wie beim ersten Start. Ebenso, wenn das Gerät wieder bei der
+    /// Firma angemeldet ist und sie das Ziel festlegt: Einen eigenen Key kann der Nutzer dort nicht eingeben.
     /// </summary>
-    private WhisperLoomSettings WithEngine(WhisperLoomSettings settings)
+    private WhisperLoomSettings WithEngine(WhisperLoomSettings settings, PolicySettings policy)
     {
-        if (settings.Engine is null && !Keys.Holds(SecretNames.Stt))
+        var company = settings.Management is { ServerUrl.Length: > 0, State: "approved" } && CompanySecretStore.TargetFixed(policy, SecretNames.Stt);
+        if (settings.Engine is null && (company || !Keys.Holds(SecretNames.Stt)))
         {
             settings.Engine = "online";
         }

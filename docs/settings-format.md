@@ -36,15 +36,19 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
 - Ist `settings.json` beim Start der App zum Teil unlesbar, startet sie trotzdem. Im Abschnitt `desktop`
   fallen nur die unlesbaren Felder auf den Standard, der Rest der Datei gilt. Ist etwas anderes unlesbar oder die Datei aus einer
   neueren Version, gelten überall die Standardwerte. Vorher legt die App eine Kopie daneben, `settings.broken.json` bzw. mit Datum und
-  Uhrzeit im Namen, und zeigt einen Hinweis. Die Kopie enthält alles aus der alten Datei, auch Zugangsdaten in
+  Uhrzeit im Namen, und zeigt einen Hinweis. Lässt sich keine Kopie anlegen, startet sie auch, versucht es vor dem nächsten
+  Speichern noch einmal und speichert ohne Kopie nichts. Die Kopie enthält alles aus der alten Datei, auch Zugangsdaten in
   `desktop.proxyUrl`; die App löscht sie nicht. `import`, `provision`, `export` und `join` brechen bei einem doppelten Feld in
   `desktop` oder einem unvollständigen Zeichen mit einer Meldung ab und lassen die Datei, wie sie ist.
 - **Gelten nach einer unlesbaren Datei überall die Standardwerte** (auch bei einem doppelten Abschnitt), sperrt die App alle
   gespeicherten Keys samt Geräte-Token: Für welches Ziel sie eingegeben wurden, weiß sie dann nicht mehr. Jeder Key gilt erst wieder,
-  wenn er neu kommt (Key-Feld, `key set`, `provision` mit `secrets`); bis dahin zeigt die App „kein Key“, und ohne gewählte Erkennung
-  verlässt kein Diktat das Gerät. Die Sperre steht in `key-lock.json` im Datenordner, nur mit Namen, und gilt über Neustarts hinweg. Wer
-  `settings.json` aus der Kopie repariert zurücklegt und die Ziele geprüft hat, löscht `key-lock.json` bei beendeter App: Dann gelten die
-  alten Keys wieder. Einen von IT festgelegten Key bringt nur ein neues `provision` zurück.
+  wenn er neu kommt (Key-Feld, `key set`, `provision` mit `secrets`); bis dahin zeigt die App „kein Key“. Diktate gehen erst wieder
+  hinaus, wenn der Key der Erkennung neu eingegeben ist, die Firma das Ziel festlegt oder eine Änderung im Einstellungsfenster
+  gespeichert wurde (dann ohne die gesperrten Keys). Die Sperre steht in `key-lock.json` im Datenordner, nur mit Namen, und gilt über
+  Neustarts hinweg; lässt sie sich nicht schreiben, speichert die App auch keine Einstellungen. Geht die Datei danach erneut kaputt,
+  sind auch die neu eingegebenen Keys wieder gesperrt. Wer `settings.json` aus der Kopie repariert zurücklegt, löscht
+  `key-lock.json` bei beendeter App: Dann gelten die alten Keys wieder, und zwar für die Ziele, die jetzt eingestellt sind, auch die
+  aus einem Import seitdem. Diese Ziele vorher prüfen. Einen von IT festgelegten Key bringt nur ein neues `provision` zurück.
 - **„Übernehmen“ schreibt nur, was die Vorschau gezeigt hat.** Ergibt der Import inzwischen etwas anderes (Modus aktiviert,
   Key gespeichert, Einstellung oder Richtlinie geändert), erscheint zuerst die neue Vorschau; geschrieben wird erst beim
   nächsten Klick, frühestens nach einer Sekunde. Eine gehaltene Eingabetaste zählt nur einmal. Lädt die App ihre

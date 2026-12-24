@@ -150,11 +150,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   the field. Host names with special characters must be written as `xn--…`. Before, every device rejected the whole
   configuration, including new locks. If a device rejects a
   configuration, its log now names the fields (`management.invalid_field`), never their values.
-- **Company server, stored proxy addresses**: an address the app cannot use, saved by an older server or written in the
+- **Company server, stored proxy addresses**: an address the portal rejects, saved by an older server or written in the
   configuration file, no longer reaches the devices and does not keep the server from starting. The log names company, group and
   field, never the address, and the portal shows a note next to the field. Everything else in the configuration applies,
   including new locks. If no address is left, the fixed “manual” mode is dropped as well; connected devices keep their
-  last proxy, but it is no longer locked.
+  last proxy, but it is no longer locked. This also affects a few spellings that worked so far, such as `HTTP://`, short
+  IPv4 addresses and host names with special characters (write them as `xn--…`).
 - **Company page**: shows when a background sync received an unusable configuration. After a failed “Connect” the form stays
   open with its message, also on the second attempt. Missing write access is reported instead of leaving the form busy, and
   “Sync now” and leaving the company report that the settings could not be saved. A company code that did not register the device itself no longer
@@ -171,8 +172,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 ### Security
 - **Saved keys after unreadable settings**: if settings.json is damaged outside the `desktop` section, the defaults apply and the app
   no longer knows which server a saved key was entered for. It now locks all saved keys, also after saving and restarting, until
-  you enter each one again; until then no dictation leaves the device. Before, the key went to the default provider after the next
-  save and restart. A section that appears twice now counts as damaged too.
+  you enter each one again. Before, the key went to the default provider after the next
+  save and restart. A section that appears twice now counts as damaged too. If the app cannot copy the damaged file or store the
+  lock, it saves no settings until that works, instead of replacing the file.
 - **Command channel on Linux**: the app uses `XDG_RUNTIME_DIR` for its socket only if the folder is private (own folder, rights
   700, no symlink). It never changes the rights of that folder; otherwise it uses its own fallback folder.
 - **Command channel on Windows** (security audit F5, #90): the app creates its named pipe only if the name does not exist

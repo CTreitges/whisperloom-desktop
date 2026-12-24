@@ -19,7 +19,7 @@ internal sealed class KeyLock(string dataDir)
 
     public string FilePath { get; } = Path.Combine(dataDir, "key-lock.json");
 
-    /// <param name="Source">Prüfsumme der unlesbaren Datei.</param>
+    /// <param name="Source">Prüfsumme der unlesbaren Datei, solange sie noch die letzte ist; danach leer (<see cref="Settle"/>).</param>
     /// <param name="Lifted">Namen der seitdem neu eingegebenen Keys; alle anderen sind gesperrt. Aufzählen ließen sie sich nicht,
     /// denn die Namen eigener Anbieter standen in der unlesbaren Datei.</param>
     private sealed record State(string Source, IReadOnlySet<string> Lifted);
@@ -35,7 +35,8 @@ internal sealed class KeyLock(string dataDir)
 
     /// <summary>
     /// Alle Keys sperren. Liest die App noch immer dieselbe kaputte Datei <paramref name="broken"/> (seit dem letzten Start nichts
-    /// gespeichert), bleiben die seitdem eingegebenen frei. Lässt sich die Sperre nicht schreiben, gilt sie für diesen Lauf.
+    /// gespeichert), bleiben die seitdem eingegebenen frei. Lässt sich die Sperre nicht schreiben, gilt sie für diesen Lauf, und
+    /// <see cref="Settle"/> holt das Schreiben nach.
     /// </summary>
     public void Engage(string broken)
     {
@@ -54,7 +55,26 @@ internal sealed class KeyLock(string dataDir)
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // Dann ließe sich auch settings.json kaum ersetzen: Der nächste Start liest wieder die kaputte Datei.
+                // Bis zum Speichern (Settle) bleibt die kaputte Datei liegen: Der nächste Start sperrt wieder.
+            }
+        }
+    }
+
+    /// <summary>
+    /// Vor dem Ersetzen der settings.json und nach dem Laden einer lesbaren: Eine nur gemerkte Sperre muss jetzt in die Datei, sonst
+    /// wäre sie nach dem Neustart weg. Und was der Nutzer ab jetzt eingibt, gehört zum neuen Stand: Taucht dieselbe kaputte Datei
+    /// noch einmal auf, ist das ein neuer Verlust.
+    /// </summary>
+    /// <exception cref="IOException">Nicht schreibbar: Dann auch settings.json nicht ersetzen.</exception>
+    /// <exception cref="UnauthorizedAccessException">Wie <see cref="IOException"/>.</exception>
+    public void Settle()
+    {
+        lock (_gate)
+        {
+            if (Read() is { } state && (_memory is not null || state.Source.Length > 0))
+            {
+                Write(state with { Source = "" });
+                _memory = null;
             }
         }
     }
