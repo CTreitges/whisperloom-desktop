@@ -74,7 +74,8 @@ und versucht es beim nächsten Intervall erneut.
    (`management.serverUrl` + `management.code`) → `POST /api/v1/enroll`. Die App verwirft den Code danach.
 2. **Warten:** `state = pending` → `GET /api/v1/device` alle `pollAfterSec` Sekunden (nur solange das Fenster offen ist,
    sonst beim Start und im Sync-Intervall).
-3. **Abgleich:** ab `approved` → `GET /api/v1/config` mit `If-None-Match`, beim Start und alle `syncIntervalSec`.
+3. **Abgleich:** ab `approved` → `GET /api/v1/config` mit `If-None-Match`, beim Start und alle `syncIntervalSec`
+   (unter 60 gilt 900, über 86400 gilt ein Tag).
    Die Antwort läuft durch dieselbe Logik wie eine Provisioning-Datei (`Provisioning.Plan`): Werte, Richtlinie (drei
    Stufen) und – nur bei `distribute` – Keys. Danach `management.lastSync`.
 4. **Token erneuern:** wenn `GET /device` bzw. `GET /config` `rotateToken: true` meldet → `POST /api/v1/device/token`.
@@ -179,7 +180,10 @@ Antwort `304 Not Modified` ohne Body, wenn sich nichts geändert hat. Sonst `200
   (`stt.vocabularyFile`, `offline.customModels`, `local`), eigene Modi (`refine.customModes`, `refine.customActive`),
   App-Profile und den Update-Kanal; der Wert auf dem Gerät bleibt. Eine Stufe in `policy.levels` für ein verworfenes
   Feld verwirft sie mit, ebenso ein erlaubtes Feld in `desktop` mit falschem Typ. Das Log nennt die Anzahl
-  (`management.config … strippedFields=n`). Eine Provisioning-Datei ist davon nicht betroffen.
+  (`management.config … strippedFields=n`). Stufen und Sperren, die nur auf Verworfenes zeigen, entfallen mit
+  (Sperren deshalb als einzelne Pfade schicken, nicht als ganzen Abschnitt). Der ETag
+  gilt dann nur für diese App-Version: Nach einem App-Update holt der erste Abgleich die volle Konfiguration. Eine
+  Provisioning-Datei ist davon nicht betroffen.
 - **`keyMode: "proxy"`**: `secrets` fehlt. Erkennung und Textmodell zeigen auf `proxy.baseUrl`; die App
   authentifiziert Anfragen an diese Adresse mit dem Geräte-Token (§1.1), nicht mit einem Key. Gespeicherte Keys aus
   einem früheren `distribute` löscht die App.

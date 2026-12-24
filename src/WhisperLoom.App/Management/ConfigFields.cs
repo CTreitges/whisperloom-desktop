@@ -55,7 +55,9 @@ internal static class ConfigFields
     /// Entfernt aus <paramref name="settings"/> alles, was nicht auf der Liste steht, und nennt die entfernten Pfade: je
     /// entferntem Feld bzw. ganzem Abschnitt einer. Namen zählen exakt; zweite Schreibweisen und Namen mit Punkt hat
     /// <see cref="SyncDocument.Parse(string)"/> vorher abgewiesen. Ein erlaubter Abschnitt, der kein Objekt ist, geht ganz;
-    /// ein erlaubtes Feld in <c>desktop</c> mit falschem Typ geht ebenfalls (<see cref="WrongKind"/>).
+    /// ein erlaubtes Feld in <c>desktop</c> mit falschem Typ geht ebenfalls (<see cref="WrongKind"/>). Bleibt von einem
+    /// Abschnitt nichts übrig, geht er mit: Ein leeres Objekt zählte sonst als Wert für den ganzen Abschnitt und
+    /// <c>lockSettings: true</c> bzw. eine Stufe auf dem Abschnitt träfe alle seine Felder auf dem Gerät.
     /// Die Pfade stammen vom Server: nur zählen, nie ungekürzt anzeigen oder loggen.
     /// </summary>
     public static IReadOnlyList<string> Strip(JsonObject settings)
@@ -75,6 +77,10 @@ internal static class ConfigFields
                 {
                     section.Remove(field);
                     stripped.Add(name + "." + field);
+                    if (section.Count == 0)
+                    {
+                        settings.Remove(name);
+                    }
                 }
             }
             else

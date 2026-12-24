@@ -18,6 +18,12 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
     private readonly Func<DateTimeOffset> _now = now ?? (() => DateTimeOffset.UtcNow);
     private readonly OwnKeyTargets _own = new(Path.GetDirectoryName(cache.FilePath)!);
 
+    /// <summary>
+    /// Beim Server angemeldet, aber das Token ließ sich nicht speichern: Der nächste Versuch mit demselben Code nimmt diese
+    /// Anmeldung wieder. Sonst legte die weiterlaufende Schleife in jedem Intervall ein neues Gerät an. Nur im Speicher.
+    /// </summary>
+    private (string Url, string Code, EnrollResult Result)? _unsavedEnroll;
+
     /// <summary>Nach jeder Änderung des Zustands (für Seite „Firma“ und Assistent).</summary>
     public event Action? Changed;
 
@@ -158,7 +164,7 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
             catch (Exception e)
             {
                 // Todo 27: ein Schreibfehler darf den Abgleich nicht für die ganze Laufzeit beenden; nur die Fehlerklasse ins Log.
-                LastError = "apply_failed"; // unbekannter Code → allgemeiner Fehlertext auf der Seite „Firma“
+                LastError = ManagementTexts.ApplyFailed; // die Seite „Firma“ zeigt ihn als Hinweis
                 log?.Event("management.sync", ("outcome", "error"), ("error", e.GetType().Name));
                 Changed?.Invoke();
                 try
@@ -181,9 +187,13 @@ public sealed partial class ManagementService(IManagedTarget target, ISecretStor
             throw new ArgumentException(urlError);
         }
         var normalized = EnrollInput.NormalizeCode(code) ?? throw new ArgumentException("Company_CodeInvalid");
-        var result = await api.EnrollAsync(url, normalized, deviceName, ct).ConfigureAwait(false);
+        var result = _unsavedEnroll is { } kept && kept.Url == url && kept.Code == normalized
+            ? kept.Result
+            : await api.EnrollAsync(url, normalized, deviceName, ct).ConfigureAwait(false);
+        _unsavedEnroll = (url, normalized, result);
         // Erst das Token sichern: ohne es wäre das neue Gerät beim Server verwaist.
         await user.SetAsync(SecretNames.Device, result.DeviceToken, ct).ConfigureAwait(false);
+        _unsavedEnroll = null;
         cache.Clear();
         if (!CompanySecretStore.IsManaged(target.Settings.Management))
         {

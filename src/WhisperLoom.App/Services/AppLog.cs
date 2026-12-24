@@ -35,9 +35,9 @@ public sealed class AppLog
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
                 File.AppendAllText(FilePath, line.Append('\n').ToString());
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // Ein Log darf die App nie anhalten.
+                // Ein Log darf die App nie anhalten, auch nicht ohne Schreibrecht auf den Ordner.
             }
         }
     }

@@ -31,6 +31,7 @@
   "Company_ConnectDesc": "Für Firmen mit eigenem WhisperLoom-Server: Server-Adresse und Firmencode bekommst du von deiner IT.",
   "Company_ConnectFooter": "Ohne Firma verwaltest du alles selbst. Eigene Tastenkürzel bleiben auch mit Firma frei.",
   "Company_Device": "Geräte-ID",
+  "Company_Err_apply_failed": "Die Konfiguration der Firma ließ sich auf diesem Gerät nicht speichern. WhisperLoom versucht es beim nächsten Abgleich erneut.",
   "Company_Err_client_outdated": "WhisperLoom ist zu alt für diesen Server. WhisperLoom aktualisieren und erneut verbinden.",
   "Company_Err_code_invalid": "Firmencode unbekannt oder abgelaufen. Einen neuen Code bei der IT anfragen.",
   "Company_Err_config_invalid": "Die Konfiguration der Firma ließ sich nicht anwenden. Der IT Bescheid geben.",

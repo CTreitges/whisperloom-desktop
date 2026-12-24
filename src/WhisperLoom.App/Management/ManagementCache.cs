@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using WhisperLoom.App.Updates;
 
 namespace WhisperLoom.App.Management;
 
@@ -25,6 +26,12 @@ public sealed class ManagementCache(string dataDir)
 {
     public const int DefaultSyncIntervalSec = 900;
 
+    /// <summary>
+    /// Längstes Intervall: ein Tag. Ein größerer Wert vom Server hielte Sperre und Widerruf entsprechend lange auf, und ab rund
+    /// 49 Tagen wirft <see cref="Task.Delay(TimeSpan)"/>.
+    /// </summary>
+    public const int MaxSyncIntervalSec = 86_400;
+
     public string FilePath { get; } = Path.Combine(dataDir, "management-cache.json");
 
     public string? ETag { get; private set; }
@@ -45,8 +52,13 @@ public sealed class ManagementCache(string dataDir)
             {
                 ETag = o["etag"]?.GetValue<string>();
                 ProxyBaseUrl = o["proxyBaseUrl"]?.GetValue<string>();
-                SyncIntervalSec = o["syncIntervalSec"]?.GetValue<int>() is int n and >= 60 ? n : DefaultSyncIntervalSec;
+                SyncIntervalSec = o["syncIntervalSec"]?.GetValue<int>() is int n ? Interval(n) : DefaultSyncIntervalSec;
                 KeyTargets = ReadTargets(o["keyTargets"] as JsonObject);
+                // F3: Eine andere App-Version hat Felder verworfen, die diese vielleicht kennt. Mit dem ETag käme nur 304.
+                if (o["incompleteFor"]?.GetValue<string>() is { } version && version != AppVersion.Current)
+                {
+                    ETag = null;
+                }
             }
         }
         catch (Exception e) when (e is JsonException or IOException or InvalidOperationException or FormatException)
@@ -57,14 +69,19 @@ public sealed class ManagementCache(string dataDir)
         return this;
     }
 
+    /// <summary>Unter einer Minute gilt der Standard, über einem Tag der Tag.</summary>
+    private static int Interval(int seconds) => seconds < 60 ? DefaultSyncIntervalSec : Math.Min(seconds, MaxSyncIntervalSec);
+
     /// <summary>Speichert den Stand nach einem Abgleich mit 200.</summary>
-    public void Save(string? etag, JsonObject config, IReadOnlyDictionary<string, KeyTarget>? keyTargets = null)
+    /// <param name="incomplete">Felder der Antwort wurden verworfen (<see cref="ConfigFields"/>): Der ETag gilt dann nur für
+    /// diese App-Version, nach einem Update holt der erste Abgleich die volle Konfiguration.</param>
+    public void Save(string? etag, JsonObject config, IReadOnlyDictionary<string, KeyTarget>? keyTargets = null, bool incomplete = false)
     {
         var copy = (JsonObject)config.DeepClone();
         copy.Remove("secrets");
         ETag = etag;
         ProxyBaseUrl = copy["proxy"]?["baseUrl"] is JsonValue v && v.TryGetValue<string>(out var url) ? url : null;
-        SyncIntervalSec = copy["syncIntervalSec"] is JsonValue i && i.TryGetValue<int>(out var sec) && sec >= 60 ? sec : DefaultSyncIntervalSec;
+        SyncIntervalSec = copy["syncIntervalSec"] is JsonValue i && i.TryGetValue<int>(out var sec) ? Interval(sec) : DefaultSyncIntervalSec;
         KeyTargets = keyTargets ?? new Dictionary<string, KeyTarget>();
         var targets = new JsonObject();
         foreach (var (name, t) in KeyTargets)
@@ -77,6 +94,7 @@ public sealed class ManagementCache(string dataDir)
             ["proxyBaseUrl"] = ProxyBaseUrl,
             ["syncIntervalSec"] = SyncIntervalSec,
             ["keyTargets"] = targets,
+            ["incompleteFor"] = incomplete ? AppVersion.Current : null,
             ["config"] = copy,
         };
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
