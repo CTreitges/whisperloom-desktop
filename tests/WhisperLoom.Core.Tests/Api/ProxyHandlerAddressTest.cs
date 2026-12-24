@@ -42,7 +42,7 @@ public class ProxyHandlerAddressTest
     [InlineData("http://nutzer:geheim@[fe80::1%5]:3128", "fe80::1%5")]
     [InlineData("http://[fe80::1%5]:3128", "fe80::1%5")]
     [InlineData("nutzer:geheim@[fe80::1%5]:3128", "fe80::1%5")]
-    [InlineData("socks5://nutzer:geheim@[fe80::1%25eth0]:3128", "fe80::1%25eth0")]
+    [InlineData("socks5://nutzer:geheim@[fe80::1%25eth0]:3128", "fe80::1%eth0")]
     [InlineData("http://nutzer:geheim@[::1]:3128", "::1")]
     public void Die_Zone_einer_IPv6_Adresse_bleibt(string address, string host)
     {
@@ -111,7 +111,7 @@ public class ProxyHandlerAddressTest
 
     /// <summary>
     /// Alle Kombinationen aus Schema, Zugangsdaten, Host, Port und Rest: Was als nutzbar gilt, wirft nicht, der Handler kennt keine
-    /// Zugangsdaten, sein Host ist der, den <see cref="WebProxy"/> aus der ganzen Adresse liest, und die Anzeige nennt denselben Host
+    /// Zugangsdaten, sein Host ist der, den <see cref="WebProxy"/> aus der ganzen Adresse liest (die Zone ohne <c>%25</c>), und die Anzeige nennt denselben Host
     /// und Port, dahinter höchstens <c>/...</c>.
     /// </summary>
     [Fact]
@@ -141,7 +141,7 @@ public class ProxyHandlerAddressTest
                 var same = read is null ? (used.Host.StartsWith('.') || used.Host.Contains("..", StringComparison.Ordinal)) && shown.Contains(used.Authority, StringComparison.Ordinal)
                     : (read.Scheme, read.IdnHost, read.Port, read.PathAndQuery.Trim('/'), read.Fragment) == (used.Scheme, used.IdnHost, used.Port, "", "");
                 if (used.UserInfo.Length > 0 || used != target || used.IdnHost != target.IdnHost ||
-                    (whole.Scheme, whole.IdnHost, whole.Port) != (used.Scheme, used.IdnHost, used.Port) || !same)
+                    (whole.Scheme, whole.IdnHost.Replace("%25", "%", StringComparison.Ordinal), whole.Port) != (used.Scheme, used.IdnHost, used.Port) || !same)
                 {
                     wrong.Add($"{address} → {shown}, Handler {used}");
                 }

@@ -42,7 +42,11 @@ kodiert in die Adresse (`%40`, `%2F`, `%5C`, `%3F`, `%23`), das `@` vor dem Host
 Die Import-Vorschau zeigt den Host und den Port, die die App benutzt. Fehlt der Port in der Adresse, steht dort 80 (`http://`) bzw.
 443 (`https://`). Folgt dahinter noch etwas, zeigt sie dafür nur `/...`, denn dort kann ein Teil des Passworts gelandet sein:
 `http://nutzer:1234/geheim%40proxy:3128` erscheint als `http://nutzer:1234/...`. Von einer Adresse, die die App nicht nutzen kann,
-zeigt die Vorschau nur `***`, davor höchstens das Schema (`http://***`).
+zeigt die Vorschau nur `***`, davor höchstens das Schema (`http://***`). Die Meldung zu HTTP 407 kürzt genauso.
+
+Eine IPv6-Adresse mit Zone geht in beiden Schreibweisen, `[fe80::1%5]` und `[fe80::1%255]`. Die Zone zählt nur bei
+Link-Local-Adressen (`fe80::…`), sonst lässt die App sie weg. Erlaubt sind Nummern und Namen wie `eth0` oder `eth0.100`, kein
+zweiter Host.
 
 Per IT-Datei lassen sich beide Felder setzen und sperren (`docs/provisioning.md`, Pfade `desktop.proxyMode`,
 `desktop.proxyUrl`).
@@ -136,7 +140,9 @@ Auswahl in der App passend einschränken.
   An `@` is only allowed between the credentials and the host; encode `@`, `/`, `\`, `?` and `#` inside a password (`%40`, `%2F`,
   `%5C`, `%3F`, `%23`). Import previews show the host and port the app uses (80 or 443 if the address names no port), and only
   `/...` for anything behind them, because part of a password can end up there. An address the app cannot use appears as
-  `***` only, at most with its scheme (`http://***`).
+  `***` only, at most with its scheme (`http://***`). The message for HTTP 407 is shortened the same way.
+- An IPv6 address with a zone works in both spellings, `[fe80::1%5]` and `[fe80::1%255]`. The zone only counts for link-local
+  addresses (`fe80::…`) and is dropped otherwise. Numbers and names such as `eth0` or `eth0.100` are allowed, no second host.
 - **Windows, System mode**: environment variables first, otherwise the user's proxy settings, including PAC scripts and
   automatic detection (WPAD). Proxy authentication via **NTLM/Kerberos uses the signed-in Windows account** — no
   password is stored. Basic auth only through `HTTPS_PROXY=http://user:pass@host:port` (plain text, ask your IT). If the

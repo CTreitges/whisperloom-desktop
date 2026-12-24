@@ -17,7 +17,7 @@ public static partial class ProxyAddress
     /// <summary>Regel für neue Werte (Einstellungsfenster, Import, Provisioning, Abgleich): leer oder http(s)-Adresse mit Host.</summary>
     public static bool IsValid(string address) =>
         address.Length == 0 ||
-        (IsUsable(address) && Uri.TryCreate(address, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" && u.Host.Length > 0);
+        (IsUsable(address) && AbsoluteUri.TryCreate(address, out var u) && u.Scheme is "http" or "https" && u.Host.Length > 0);
 
     /// <summary>
     /// Kann der Handler die gespeicherte Adresse nutzen? Weiter als <see cref="IsValid"/>, damit schon laufende Formen
@@ -32,20 +32,20 @@ public static partial class ProxyAddress
     /// <c>http://nutzer:1234/geheim@proxy:3128</c> liest .NET <c>nutzer</c> als Host, in <c>http://fremd/@proxy.firma:3128</c>
     /// hält ein Leser den falschen Teil dafür (FIX-PROXYCRED B1, B7). Hat der Name keine DNS-Form
     /// (<c>fremd\uFF0Fproxy.firma</c>), wirft <see cref="Uri.IdnHost"/>; damit scheiterte sonst erst jeder Aufruf. Ebenso SOCKS
-    /// ohne Port (C3 b): Ein Standard-Port fehlt dort, der Port wäre -1.
+    /// ohne Port (C3 b): Ein Standard-Port fehlt dort, der Port wäre -1. Zur Zone einer IPv6-Adresse: <see cref="NormalizeZone"/>.
     /// </summary>
     public static Uri? Target(string? address)
     {
         try
         {
-            if (!Uri.TryCreate(address, UriKind.Absolute, out _) || IsPathOrTypo(address) || HasAtBehindCredentials(address, new WebProxy(address).Address!))
+            if (!AbsoluteUri.TryCreate(address, out _) || IsPathOrTypo(address) || HasAtBehindCredentials(address, new WebProxy(address).Address!)
+                || NormalizeZone(CutCredentials(address)) is not { } used)
             {
                 return null;
             }
-            return new WebProxy(CutCredentials(address)).Address is { IdnHost.Length: > 0, Port: >= 0 } uri && Schemes.Contains(uri.Scheme) ? uri : null;
+            return new WebProxy(used).Address is { IdnHost.Length: > 0, Port: >= 0 } uri && Schemes.Contains(uri.Scheme) ? uri : null;
         }
-        // Fehler in .NET (C4): An „///\u202E“ wirft schon Uri.TryCreate, und zwar IndexOutOfRangeException.
-        catch (Exception e) when (e is UriFormatException or IndexOutOfRangeException)
+        catch (UriFormatException)
         {
             return null;
         }
@@ -98,6 +98,35 @@ public static partial class ProxyAddress
     }
 
     /// <summary>
+    /// Die Zone einer IPv6-Adresse so, wie der Verbindungsaufbau sie versteht; null = keine Zone, sondern beliebiger Text. .NET reicht sie
+    /// ungeprüft durch: <c>%25eth0</c> (Schreibweise in Adressen) bleibt kodiert, und unter Windows scheitert damit jeder Aufruf.
+    /// Gebraucht wird sie nur bei Link-Local-Adressen (<c>fe80::…</c>); an <c>[::1%1]</c> scheitert Windows ebenfalls, dort fällt sie weg.
+    /// Erlaubt sind Namen wie <c>5</c>, <c>eth0</c>, <c>br-lan</c>, <c>eth0.100</c>: In <c>[fe80::1%25proxy.firma]</c> hielte ein Leser
+    /// die Zone für den Proxy. <c>%25</c> ohne etwas dahinter ist die Schnittstelle 25.
+    /// </summary>
+    // Doku: https://www.rfc-editor.org/rfc/rfc6874#section-2 (Zone in Adressen, nur bei Link-Local; „%“ als „%25“)
+    private static string? NormalizeZone(string address)
+    {
+        if (ZoneInHost().Match(address) is not { Success: true } match)
+        {
+            return address;
+        }
+        var zone = match.Groups["zone"].Value;
+        zone = zone.Length > 2 && zone.StartsWith("25", StringComparison.Ordinal) ? zone[2..] : zone;
+        if (!ZoneName().IsMatch(zone) || !IPAddress.TryParse(match.Groups["ip"].ValueSpan, out var ip))
+        {
+            return null;
+        }
+        return $"{match.Groups["before"].Value}{match.Groups["ip"].Value}{(ip.IsIPv6LinkLocal ? "%" + zone : "")}]{address[match.Length..]}";
+    }
+
+    [GeneratedRegex(@"^(?<before>\s*(?:[A-Za-z0-9]+://)?\[)(?<ip>[^\]%/]*)%(?<zone>[^\]]*)\]")]
+    private static partial Regex ZoneInHost();
+
+    [GeneratedRegex(@"^[A-Za-z0-9_-]+(?:\.[0-9]+)*\z")]
+    private static partial Regex ZoneName();
+
+    /// <summary>
     /// Adresse für Meldungen und Änderungslisten: Nutzer und Passwort werden zu <c>***</c>. Host und Port kommen aus
     /// <see cref="Target"/>, nicht aus dem Text. Dahinter steht höchstens <c>/...</c>, denn der Rest kann ein Passwort sein
     /// (<c>http://nutzer:1234/geheim%40proxy:3128</c>) oder wie der Proxy aussehen (<c>http://[2001:db8::1]proxy:3128</c>). In einer
@@ -126,18 +155,26 @@ public static partial class ProxyAddress
     /// </summary>
     private static string HostAndPort(Uri uri)
     {
-        var host = uri.HostNameType == UriHostNameType.IPv6 ? $"[{uri.IdnHost}]" : uri.Host;
+        // Eine Zone, die selbst mit 25 beginnt, stünde sonst da wie eine kodierte (NormalizeZone).
+        var host = uri.HostNameType == UriHostNameType.IPv6 ? $"[{uri.IdnHost.Replace("%25", "%2525", StringComparison.Ordinal)}]" : uri.Host;
         return $"{host}:{uri.Port}";
     }
 
     /// <summary>
     /// Fremder Meldungstext ohne Zugangsdaten: .NET nennt bei einem abgelehnten Tunnel (HTTP 407) die ganze Proxy-Adresse, auch die
     /// aus <c>HTTPS_PROXY</c>. Alles zwischen dem ersten <c>://</c> und dem letzten <c>@</c> fällt weg, denn das Passwort steht dort
-    /// zum Teil entschlüsselt.
+    /// zum Teil entschlüsselt. Hinter Host und Port bleibt <c>/...</c> wie in <see cref="WithoutCredentials"/>: Bei
+    /// <c>http://nutzer:1234/geheim%40proxy:3128</c> steht das Passwort dort. Es kann ein <c>'</c> enthalten, deshalb zählt das letzte
+    /// <c>' failed</c>.
     /// </summary>
     // Doku: github.com/dotnet/runtime v10.0.0, System.Net.Http/src/Resources/Strings.resx, net_http_proxy_tunnel_returned_failure_status_code (abgerufen 2026-12-23)
-    public static string HideCredentials(string message) => CredentialsInText().Replace(message, "://***@");
+    public static string HideCredentials(string message) =>
+        RestOfProxyInText().Replace(CredentialsInText().Replace(message, "://***@"), "$1/...", 1);
 
     [GeneratedRegex("://.*@", RegexOptions.Singleline)]
     private static partial Regex CredentialsInText();
+
+    /// <summary>Alles hinter Host und Port der Proxy-Adresse; ein einzelnes <c>/</c> bleibt stehen.</summary>
+    [GeneratedRegex(@"(://[^/?#\\]*)(?:/.+|[?#\\].*)(?=' failed)", RegexOptions.Singleline)]
+    private static partial Regex RestOfProxyInText();
 }
