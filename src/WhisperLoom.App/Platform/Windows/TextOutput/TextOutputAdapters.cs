@@ -35,7 +35,7 @@ public interface IKeySender
     /// <returns>false, wenn das System die Eingabe nicht angenommen hat.</returns>
     bool SendCtrlV();
 
-    /// <summary>Markierung des Vordergrundfensters kopieren (WLD-P5b): Strg+C, in Konsolen Strg+Einfg (dort ist Strg+C ein Abbruch).</summary>
+    /// <summary>Markierung des Vordergrundfensters kopieren (WLD-P5b): Strg+C, mit <paramref name="ctrlInsert"/> Strg+Einfg (Konsolen, in denen Strg+C ein Abbruch ist und Strg+Einfg kopiert).</summary>
     bool SendCopy(bool ctrlInsert);
 
     bool SendEnter();

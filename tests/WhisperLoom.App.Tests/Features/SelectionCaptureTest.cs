@@ -83,10 +83,10 @@ public sealed class SelectionCaptureTest
 
         Assert.Contains("ctrl-insert", _rig.Steps);
         Assert.DoesNotContain("ctrl-c", _rig.Steps);
-        Assert.True(SelectionCapture.IsConsole("WindowsTerminal"));
-        Assert.True(SelectionCapture.IsConsole("pwsh.exe"));
-        Assert.False(SelectionCapture.IsConsole("WINWORD"));
-        Assert.False(SelectionCapture.IsConsole("WhisperLoom.TestTarget"));
+        Assert.True(SelectionCapture.CopiesWithCtrlInsert("WindowsTerminal"));
+        Assert.True(SelectionCapture.CopiesWithCtrlInsert("pwsh.exe"));
+        Assert.False(SelectionCapture.CopiesWithCtrlInsert("WINWORD"));
+        Assert.False(SelectionCapture.CopiesWithCtrlInsert("WhisperLoom.TestTarget"));
     }
 
     [Fact]
