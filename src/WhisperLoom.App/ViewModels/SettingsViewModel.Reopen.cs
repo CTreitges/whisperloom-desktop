@@ -1,6 +1,7 @@
 using WhisperLoom.App.Localization;
 using WhisperLoom.App.Services;
 using WhisperLoom.Core.Api;
+using WhisperLoom.Core.Contracts;
 using WhisperLoom.Core.Contracts.Settings;
 using WhisperLoom.Core.Settings;
 
@@ -98,7 +99,8 @@ public sealed partial class SettingsViewModel
             // Der Nutzer hat einen anderen Server gewählt als jetzt die IT. Ein festes Modell gehört zum Server der IT, wenn sie
             // auch einen gesetzt hat; sonst gilt es für die getippte Adresse mit.
             var addressOfTheIt = live.BaseUrl != _baseline.Stt.BaseUrl;
-            var blocked = (otherProvider && ServerPaths.Any(LivePolicy.IsLocked))
+            // Einen gesperrten Key gibt es nur mit dem Server der IT (KeyPinned): Das Speichern lehnte einen anderen ab.
+            var blocked = KeyPinned(SecretNames.Stt) || (otherProvider && ServerPaths.Any(LivePolicy.IsLocked))
                 || (otherAddress && (LivePolicy.IsLocked(AddressPath) || (addressOfTheIt && LivePolicy.IsLocked(ModelPath))));
             if (blocked)
             {

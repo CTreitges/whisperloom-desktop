@@ -71,7 +71,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   while setup is open, setup rebuilds itself. “Finish” and “Continue later” no longer write locked values or an old list;
   what you already entered stays unless it is locked, and a hint says that something was dropped. A key saved for a server
   that is dropped no longer reaches another provider, a key that came with the new settings does not go to an address you
-  typed, and a key locked by IT is not replaced.
+  typed, and a key locked by IT is neither replaced nor used for another provider or address (also in the settings window).
 - **Company sync after a write error** (#98): if saving the company's settings fails, the next sync fetches them again
   instead of treating them as received. On a connected device the sync keeps running after an error instead of stopping
   until the restart, and the Company page shows the error.

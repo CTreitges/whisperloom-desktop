@@ -352,7 +352,7 @@ public sealed class SetupReloadKeyTest
     }
 
     [AvaloniaFact]
-    public async Task An_unreachable_key_store_is_reported_and_finish_takes_the_key_back_later()
+    public async Task An_unreachable_key_store_is_reported_and_does_not_hold_up_finish_when_the_key_only_waited()
     {
         GatedStore? store = null;
         using var rig = new SetupReloadRig(store: s => store = new GatedStore(s));
@@ -362,10 +362,8 @@ public sealed class SetupReloadKeyTest
 
         await rig.ProvisionAsync(OnlyOpenAi);
         Assert.Equal(Loc.Instance["Key_StoreError"], rig.Vm.Settings.SttKey.Status);
-        await rig.Vm.FinishCommand.ExecuteAsync(null);
-        Assert.Equal((Loc.Instance["Key_StoreError"], 0), (rig.Vm.Status, rig.Closed));
 
-        store.Broken = false;
+        // Der Key für Groq lag nie in der Ablage: Es gibt nichts zurückzunehmen.
         Assert.Equal((OpenAi, ""), await DictationAsync(await rig.FinishAsync(), rig.Secrets));
     }
 

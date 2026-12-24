@@ -160,9 +160,15 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
     /// anderen Ziel kam, wenn das Fenster jetzt seine eigene Adresse darüber schreibt.
     /// </summary>
     /// <param name="fits">Der gespeicherte Key war schon für <paramref name="next"/> gedacht (Firmen-Verwaltung): Er bleibt.</param>
-    public async Task ReleaseAsync(AccessTarget next, bool fits)
+    /// <param name="pinned">Die IT hat den gespeicherten Key gesperrt: Er bleibt, und damit auch sein Ziel.</param>
+    /// <returns>false = ein gesperrter Key bekäme ein anderes Ziel: nicht speichern (wie <c>SyncImport.Preview</c>).</returns>
+    public async Task<bool> ReleaseAsync(AccessTarget next, bool fits, bool pinned)
     {
         var old = saved!();
+        if (pinned && !old.Matches(next) && await Own.GetAsync(name, CancellationToken.None) is not null)
+        {
+            return false;
+        }
         // Vor dem Speichern prüfen: Danach ist das gezeigte Ziel das gespeicherte, und der Key der IT ginge mit der Vormerkung.
         var dropped = _held.TryGetValue(next.Choice, out var held) && IsForeignDelete(held, old) && _held.Remove(next.Choice);
         var leaves = old.Choice != next.Choice || (IsOutdated && !old.Matches(next));
@@ -172,16 +178,28 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
             await store.DeleteAsync(name, CancellationToken.None);
             _released = (old, key);
         }
+        return true;
     }
 
-    /// <summary>Speichern gescheitert: Die alte Auswahl gilt weiter, ihr Key kommt zurück.</summary>
+    /// <summary>
+    /// Speichern gescheitert: Die alte Auswahl gilt weiter, ihr Key kommt zurück. Nicht, wenn von außen inzwischen ein anderes Ziel
+    /// oder ein anderer Key kam.
+    /// </summary>
     public async Task RestoreAsync()
     {
-        if (_released is { } released)
+        if (_released is not { } released)
+        {
+            return;
+        }
+        if (!saved!().Matches(released.From))
+        {
+            Remember(released.Key, released.From);
+        }
+        else if (await Own.GetAsync(name, CancellationToken.None) is null)
         {
             await Own.SetAsync(name, released.Key, CancellationToken.None);
-            _released = null;
         }
+        _released = null;
     }
 
     /// <summary>Nach dem Speichern: den wartenden Key der jetzt gespeicherten Auswahl ablegen, den der alten nur noch merken.</summary>

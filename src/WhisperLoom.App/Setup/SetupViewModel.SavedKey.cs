@@ -72,6 +72,10 @@ public sealed partial class SetupViewModel
         {
             return true;
         }
+        if (shown.SttKey.Slot.IsHeld || shown.LivePolicy.IsLocked("secrets." + SecretNames.Stt))
+        {
+            return true; // wartet noch und lag nie in der Ablage, oder die IT hat ihn gesperrt: Dort liegt dann ihrer, auch bei gleichem Wert
+        }
         key.ServerGone |= _addressDropped || !now.IsSubsetOf(KeyTargets(shown));
         if (!key.ServerGone)
         {

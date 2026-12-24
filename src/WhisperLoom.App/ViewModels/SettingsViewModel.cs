@@ -254,8 +254,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public Task Save() => Enqueue(async () =>
     {
         var result = BuildResult();
-        var merged = SettingsMerge.Apply(_controller.Settings, result, WithTargets(SettingsMerge.Changed(_baseline, result)));
-        if (await ApplyAsync(merged))
+        if (await ApplyAsync(() => SettingsMerge.Apply(_controller.Settings, result, WithTargets(SettingsMerge.Changed(_baseline, result)))))
         {
             _baseline = result;
             _seen.Clear();

@@ -206,23 +206,36 @@ public sealed partial class SettingsViewModel
         return after;
     }
 
-    /// <summary>Vor dem Speichern: Keys, deren Anbieter wechselt, aus der Ablage nehmen. false = Ablage nicht erreichbar, nicht speichern.</summary>
-    private async Task<bool> ReleaseKeysAsync(WhisperLoomSettings next)
+    /// <summary>Vor dem Speichern: Keys, deren Anbieter wechselt, aus der Ablage nehmen.</summary>
+    /// <returns>null = in Ordnung, sonst die Meldung, warum nicht gespeichert wird (Ablage nicht erreichbar, Key gesperrt).</returns>
+    private async Task<string?> ReleaseKeysAsync(WhisperLoomSettings next)
     {
         try
         {
             foreach (var field in AccessKeyFields)
             {
-                await field.Slot.ReleaseAsync(TargetOf(next, field.Name), (_secrets as CompanySecretStore)?.OwnKeyFits(next, field.Name) == true);
+                var fits = (_secrets as CompanySecretStore)?.OwnKeyFits(next, field.Name) == true;
+                if (!await field.Slot.ReleaseAsync(TargetOf(next, field.Name), fits, KeyPinned(field.Name)))
+                {
+                    await RestoreKeysAsync();
+                    return "Key_LockedTarget";
+                }
             }
-            return true;
+            return null;
         }
         catch (Exception e) when (KeyFieldViewModel.IsStoreError(e))
         {
             await RestoreKeysAsync();
-            return false;
+            return "Key_StoreError"; // sonst ginge der alte Key an den neuen Anbieter
         }
     }
+
+    /// <summary>
+    /// Key per Provisioning gesetzt und gesperrt. Unter Firmen-Verwaltung liegen die Keys der Firma getrennt
+    /// (<see cref="CompanySecretStore"/>); die Sperre betrifft dort nicht den Key in der eigenen Ablage.
+    /// </summary>
+    private bool KeyPinned(string name) =>
+        LivePolicy.IsLocked("secrets." + name) && !CompanySecretStore.IsManaged(_controller.Settings.Management);
 
     private async Task RestoreKeysAsync()
     {

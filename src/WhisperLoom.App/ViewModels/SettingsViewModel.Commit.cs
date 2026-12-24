@@ -109,8 +109,9 @@ public sealed partial class SettingsViewModel
     public async Task ResetToDefaultAsync(string path, Design.IManagedSource source)
     {
         await Pending;
+        WhisperLoomSettings Next() => ResetAddresses(_controller.Settings, source.Reset(_controller.Settings, path), source);
         var before = _controller.Settings;
-        var after = ResetAddresses(before, source.Reset(before, path), source);
+        var after = Next();
         // W2-FIX (Prüfer-Befund 1): Die Vorgabe kann ein anderes Ziel haben (Host, eigener Anbieter gleicher ID, Proxy). Eigene
         // Keys, die danach neu dorthin gingen, verwerfen wie beim Import (K1).
         var stored = await Cli.SyncCommands.StoredKeysAsync(_secrets, CancellationToken.None, before,
@@ -119,7 +120,7 @@ public sealed partial class SettingsViewModel
         {
             await _secrets.DeleteAsync(drop.Name, CancellationToken.None);
         }
-        await ApplyAsync(after);
+        await ApplyAsync(Next);
     }
 
     /// <summary>Gültige Änderung an der Kopie: im Fenster sofort speichern.</summary>
@@ -172,7 +173,7 @@ public sealed partial class SettingsViewModel
         {
             return;
         }
-        if (await ApplyAsync(SettingsMerge.Apply(_controller.Settings, candidate, WithTargets(changed))))
+        if (await ApplyAsync(() => SettingsMerge.Apply(_controller.Settings, candidate, WithTargets(changed))))
         {
             _baseline = candidate;
             _seen.Clear();
@@ -206,27 +207,41 @@ public sealed partial class SettingsViewModel
     /// Wie ein Import: gesperrte Felder bleiben, fester Verlauf gilt, nicht freigegebene Anbieter werden abgelehnt. Es gilt die
     /// Richtlinie der App jetzt, nicht die beim Öffnen: Die IT kann sie bei offenem Fenster ändern.
     /// </summary>
-    private async Task<bool> ApplyAsync(WhisperLoomSettings result)
+    /// <param name="build">Neuer Stand auf der Grundlage dessen, was die App gerade hat.</param>
+    private async Task<bool> ApplyAsync(Func<WhisperLoomSettings> build)
     {
-        if (LivePolicy.IsActive)
+        WhisperLoomSettings result;
+        while (true)
         {
-            var preview = SyncImport.ApplyPolicy(_controller.Settings, result, LivePolicy);
-            ShowPolicyErrors(preview.Errors);
-            if (!preview.CanApply)
+            var (live, policy) = (_controller.Settings, LivePolicy);
+            result = build();
+            if (policy.IsActive)
             {
-                SaveStatus = string.Join(Environment.NewLine, preview.Errors);
+                var preview = SyncImport.ApplyPolicy(live, result, policy);
+                ShowPolicyErrors(preview.Errors);
+                if (!preview.CanApply)
+                {
+                    SaveStatus = string.Join(Environment.NewLine, preview.Errors);
+                    return false;
+                }
+                result = preview.Settings!;
+            }
+            if (await ReleaseKeysAsync(result) is { } error)
+            {
+                SaveStatus = Loc.Instance[error];
                 return false;
             }
-            result = preview.Settings!;
+            if (ReferenceEquals(live, _controller.Settings) && ReferenceEquals(policy, LivePolicy))
+            {
+                break;
+            }
+            // Während die Key-Ablage antwortete (Secret Service), kam ein reload oder Abgleich: Der berechnete Stand überschriebe
+            // dessen Werte und Sperren. Also neu berechnen und neu prüfen.
+            await RestoreKeysAsync();
         }
         // Nur bei geänderter Oberflächensprache umschalten: sonst setzte jeder Sofort-Commit „Wie System“ neu auf die OS-Sprache.
         var uiLanguage = SettingsStore.Desktop(result).UiLanguage;
         var uiLanguageChanged = uiLanguage != SettingsStore.Desktop(_controller.Settings).UiLanguage;
-        if (!await ReleaseKeysAsync(result))
-        {
-            SaveStatus = Loc.Instance["Key_StoreError"]; // sonst ginge der alte Key an den neuen Anbieter
-            return false;
-        }
         string status;
         try
         {

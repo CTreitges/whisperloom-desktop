@@ -916,6 +916,7 @@
   "Key_AddressFirst": "Berichtige zuerst die Adresse. Sonst ginge der Key an die bisher gespeicherte.",
   "Address_Inherited": "Geht an {0}. Ohne eigene Adresse gilt die des anderen Zugangs mit diesem Anbieter.",
   "Key_Inherited": "Ohne eigenen Key geht der des anderen Zugangs mit diesem Anbieter mit.",
+  "Key_LockedTarget": "Der Key ist von IT festgelegt und gilt nur für den bisherigen Anbieter und dessen Adresse. Beides lässt sich darum hier nicht ändern.",
   "Key_NotSaved": "Der Key wurde nicht gespeichert: Anbieter oder Adresse sind inzwischen anders festgelegt. Prüfe beides und gib den Key neu ein.",
   "Action_Copied": "Kopiert",
   "Company_Approved": "Freigegeben",
