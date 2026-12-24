@@ -21,6 +21,15 @@ public class OutputTextTest
     public void Entfernt_Steuerzeichen_und_macht_Zeilentrenner_zum_Umbruch(string text, string expected) =>
         Assert.Equal(Regex.Unescape(expected), OutputText.Clean(Regex.Unescape(text)));
 
+    /// <summary>
+    /// An der Ausgabe-Stelle entsteht nie ein neuer Zeilenumbruch: jeder Zeilentrenner wird zum Leerzeichen, echte Umbrüche bleiben.
+    /// </summary>
+    [Theory]
+    [InlineData(@"eins\u2028zwei\u2029drei\u0085vier\u000bfünf\u000csechs", "eins zwei drei vier fünf sechs")]
+    [InlineData(@"eins\nzwei\u2028drei\u001b", @"eins\nzwei drei")]
+    public void An_der_Ausgabe_werden_Zeilentrenner_zum_Leerzeichen(string text, string expected) =>
+        Assert.Equal(Regex.Unescape(expected), OutputText.CleanForOutput(Regex.Unescape(text)));
+
     [Theory]
     [InlineData("Hallo Welt.")]
     [InlineData(@"Zeile 1\nZeile 2\r\nZeile 3\tmit Tab")]
@@ -32,5 +41,6 @@ public class OutputTextTest
     {
         var text = Regex.Unescape(escaped);
         Assert.Same(text, OutputText.Clean(text)); // nichts zu tun: derselbe String
+        Assert.Same(text, OutputText.CleanForOutput(text));
     }
 }

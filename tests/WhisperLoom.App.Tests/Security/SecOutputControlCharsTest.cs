@@ -44,8 +44,29 @@ public sealed class SecOutputControlCharsTest
             42, "eins\u2028zwei\u202e\u001b", InsertMode.Paste, pressEnter: false, CancellationToken.None, alwaysCopy: true);
 
         Assert.Equal(InsertOutcome.Pasted, outcome);
-        Assert.Equal("eins\nzwei", rig.Keys.Target); // was Strg+V ins Ziel brachte
-        Assert.Equal("eins\nzwei", rig.Clipboard.Text); // was danach in der Zwischenablage bleibt („immer kopieren“)
+        Assert.Equal("eins zwei", rig.Keys.Target); // was Strg+V ins Ziel brachte
+        Assert.Equal("eins zwei", rig.Clipboard.Text); // was danach in der Zwischenablage bleibt („immer kopieren“)
+    }
+
+    /// <summary>
+    /// Review-Fund: „Erneut einfügen“ eines alten Eintrags geht ohne Textregeln und ohne eigenen Modus in die Konsole. Aus einem
+    /// Zeilentrenner darf dabei kein Zeilenumbruch werden, sonst führt sie die erste Zeile aus.
+    /// </summary>
+    [Theory]
+    [InlineData("befehl1\u2028befehl2")]
+    [InlineData("befehl1\u2029befehl2")]
+    [InlineData("befehl1\u0085befehl2")]
+    [InlineData("befehl1\u000bbefehl2")]
+    [InlineData("befehl1\u000cbefehl2")]
+    public async Task Einfuegen_in_eine_Konsole_macht_aus_Zeilentrennern_keinen_Umbruch(string old)
+    {
+        var rig = new InsertRig();
+        rig.Windows.Processes[42] = "cmd.exe";
+
+        var outcome = await rig.Inserter.InsertAsync(42, old, InsertMode.Paste, pressEnter: false, CancellationToken.None);
+
+        Assert.Equal(InsertOutcome.Pasted, outcome);
+        Assert.Equal("befehl1 befehl2", rig.Keys.Target);
     }
 
     [Fact]
@@ -69,7 +90,7 @@ public sealed class SecOutputControlCharsTest
 
         await sink.WriteAsync(Dirty + "\u2029Ende", CancellationToken.None);
 
-        Assert.Equal("echo ab\nEnde", runner.Stdin);
+        Assert.Equal("echo ab Ende", runner.Stdin);
     }
 
     [Fact]
@@ -80,7 +101,7 @@ public sealed class SecOutputControlCharsTest
 
         await rig.Inserter.InsertAsync(42, "dir\u2028del x\u0085y", InsertMode.Type, pressEnter: false, CancellationToken.None);
 
-        Assert.Equal("dir del x y", rig.Keys.Target); // erst Zeilenumbruch, dann die Konsolen-Regel „eine Zeile“
+        Assert.Equal("dir del x y", rig.Keys.Target);
     }
 
     [Fact]

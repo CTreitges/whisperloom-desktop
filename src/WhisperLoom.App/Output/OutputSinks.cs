@@ -45,7 +45,7 @@ internal sealed class ClipboardOutputSink(
     public async Task WriteAsync(string text, CancellationToken ct)
     {
         // Wie TextInserter, für den Weg nur über die Zwischenablage (Linux, Kopieren aus dem Verlauf): Sicherheits-Audit F7.
-        text = OutputText.Clean(text);
+        text = OutputText.CleanForOutput(text);
         if (tools is null && OperatingSystem.IsWindows())
         {
             await WindowsCopyAsync(text).ConfigureAwait(false);

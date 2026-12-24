@@ -15,8 +15,18 @@ public static class OutputText
     /// U+000B, U+000C, U+0085, U+2028 und U+2029 werden zum Zeilenumbruch: Sie trennen Text (U+000B steht für den weichen
     /// Umbruch in PowerPoint), ersatzlos gestrichen klebten die Wörter zusammen. Und die Regeln für Zeilenumbrüche (Konsole:
     /// eine Zeile) gelten so auch für sie. Alles andere bleibt, auch Zeichen ohne Breite, die Emoji und manche Schriften brauchen.
+    /// Nur vor den Textregeln (Pipeline); an einer Ausgabe-Stelle <see cref="CleanForOutput"/>.
     /// </summary>
-    public static string Clean(string text)
+    public static string Clean(string text) => Clean(text, '\n');
+
+    /// <summary>
+    /// Wie <see cref="Clean(string)"/>, für die letzte Stelle vor Tasten und Zwischenablage: Zeilentrenner werden zum
+    /// Leerzeichen. Hier kommt keine Textregel mehr; ein neuer Zeilenumbruch aus einem alten Verlaufseintrag oder vom Rand einer
+    /// Markierung würde beim Einfügen in eine Konsole die erste Zeile ausführen. Echte Zeilenumbrüche bleiben.
+    /// </summary>
+    public static string CleanForOutput(string text) => Clean(text, ' ');
+
+    private static string Clean(string text, char separator)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (!text.Any(c => IsLineSeparator(c) || IsRemoved(c)))
@@ -28,7 +38,7 @@ public static class OutputText
         {
             if (IsLineSeparator(c))
             {
-                clean.Append('\n');
+                clean.Append(separator);
             }
             else if (!IsRemoved(c))
             {
