@@ -80,7 +80,7 @@ public sealed partial class DictationController
         }
         profile.Stage = target.Key();
         SettingsStore.SetDesktop(Settings, desktop);
-        _saveSettings(Settings);
+        SaveMode();
         if (ActiveProfile?.Index == index)
         {
             ActiveProfile = new ProfileMatch(index, profile);

@@ -47,11 +47,13 @@ public sealed partial class AppHost
     /// <summary>
     /// Nach dem Verlust aller Einstellungen ist keine Erkennung gewählt, und kein Diktat verlässt das Gerät. Gibt der Nutzer den Key der
     /// Erkennung neu ein, hat er ihr Ziel bestätigt: Dann gilt „online“ wie beim ersten Start. Ebenso, wenn das Gerät wieder bei der
-    /// Firma angemeldet ist und sie das Ziel festlegt: Einen eigenen Key kann der Nutzer dort nicht eingeben.
+    /// Firma angemeldet ist und sie das Ziel festlegt: Einen eigenen Key kann der Nutzer dort nicht eingeben. Erst nach dem ersten
+    /// Abgleich, denn bis dahin gilt noch die Richtlinie von früher, womöglich die einer anderen Firma.
     /// </summary>
     private WhisperLoomSettings WithEngine(WhisperLoomSettings settings, PolicySettings policy)
     {
-        var company = settings.Management is { ServerUrl.Length: > 0, State: "approved" } && CompanySecretStore.TargetFixed(policy, SecretNames.Stt);
+        var company = settings.Management is { ServerUrl.Length: > 0, State: "approved", LastSync: > 0 }
+            && CompanySecretStore.TargetFixed(policy, SecretNames.Stt);
         if (settings.Engine is null && (company || !Keys.Holds(SecretNames.Stt)))
         {
             settings.Engine = "online";

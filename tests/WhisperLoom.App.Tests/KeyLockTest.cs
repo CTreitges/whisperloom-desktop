@@ -233,7 +233,11 @@ public sealed class KeyLockTest : IDisposable
 
         var error = await Record.ExceptionAsync(() => Save(host));
         Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString() ?? "gespeichert");
+        // Kürzel, Tray und Overlay wechseln den Modus trotzdem: Er gilt für diesen Lauf, die App läuft weiter.
+        Assert.Equal("beautify", host.Controller.SetStage("beautify").Key());
+        host.Controller.NextMode();
         Assert.Equal(Broken, File.ReadAllText(SettingsFile));
+        Assert.Contains("settings.save status=error", File.ReadAllText(Path.Combine(_dir, "logs", "whisperloom.log")), StringComparison.Ordinal);
 
         Directory.Delete(obstacle);
         await Save(host);
@@ -241,6 +245,24 @@ public sealed class KeyLockTest : IDisposable
         host = await Start();
         Assert.Equal((null, null, null), (host.StartNotice, await Key(host), host.Controller.Settings.Engine));
         await Stop(host);
+    }
+
+    /// <summary>
+    /// Die Sperrdatei ist beim Speichern kurz in fremder Hand (Virenscanner): Bliebe die alte Prüfsumme stehen, gäbe dieselbe kaputte
+    /// Datei den neuen Key beim nächsten Mal frei.
+    /// </summary>
+    [Fact]
+    public void Ohne_lesbare_Sperrdatei_wird_nicht_gespeichert()
+    {
+        Engage("{}");
+        var store = new SettingsStore(_dir);
+        using (new FileStream(new KeyLock(_dir).FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.ThrowsAny<IOException>(() => store.Save(new WhisperLoomSettings()));
+            Assert.Equal("{}", File.ReadAllText(SettingsFile));
+        }
+        store.Save(new WhisperLoomSettings());
+        Assert.NotEqual("{}", File.ReadAllText(SettingsFile));
     }
 
     /// <summary>Während der Sperre geht auch noch ein Feld in <c>desktop</c> kaputt: Die Erkennung bleibt ungewählt.</summary>
@@ -256,17 +278,22 @@ public sealed class KeyLockTest : IDisposable
         await Stop(host);
     }
 
-    /// <summary>Neu bei der Firma angemeldet: Sie legt das Ziel fest, ein eigener Key lässt sich dort nicht eingeben.</summary>
+    /// <summary>
+    /// Neu bei der Firma angemeldet: Sie legt das Ziel fest, ein eigener Key lässt sich dort nicht eingeben. Vor dem ersten Abgleich
+    /// stammt das festgelegte Ziel noch von früher, womöglich von einer anderen Firma.
+    /// </summary>
     [AvaloniaTheory]
-    [InlineData("approved", null)]
-    [InlineData("pending", "Error_NotConfigured")]
-    public async Task Ein_wieder_angemeldetes_Firmengeraet_diktiert(string state, string? error)
+    [InlineData("approved", 1L, null)]
+    [InlineData("approved", 0L, "Error_NotConfigured")]
+    [InlineData("pending", 1L, "Error_NotConfigured")]
+    public async Task Ein_wieder_angemeldetes_Firmengeraet_diktiert(string state, long lastSync, string? error)
     {
         await using var server = new FakeServer();
         server.Map("/v1/audio/transcriptions", _ => new FakeResponse(200, """{"text":"hallo"}"""));
         var company = new WhisperLoomSettings();
         (company.Stt.ProviderId, company.Stt.BaseUrl, company.Stt.Model) = ("custom", server.Url("/v1"), "whisper-1");
         (company.Management.ServerUrl, company.Management.State, company.Management.DeviceId) = ("https://firma.example.test", state, "d_1");
+        company.Management.LastSync = lastSync;
         new PolicyStore(_dir).Save(new PolicySettings { Locked = ["stt.providerId", "stt.baseUrl", "stt.model"] }, company);
         await RawStore().SetAsync(SecretNames.Stt, Old, CancellationToken.None);
         Engage();

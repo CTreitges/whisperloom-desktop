@@ -172,9 +172,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 ### Security
 - **Saved keys after unreadable settings**: if settings.json is damaged outside the `desktop` section, the defaults apply and the app
   no longer knows which server a saved key was entered for. It now locks all saved keys, also after saving and restarting, until
-  you enter each one again. Before, the key went to the default provider after the next
-  save and restart. A section that appears twice now counts as damaged too. If the app cannot copy the damaged file or store the
-  lock, it saves no settings until that works, instead of replacing the file.
+  you enter each one again. Dictation stays off until you enter the recognition key, save a change in the settings window or the
+  company sets the target. Before, the key went to the default provider after the next save and restart. A section that appears twice
+  now counts as damaged too. If the app cannot copy the damaged file or store the lock, it saves no settings until that works,
+  instead of replacing the file. Switching the mode by hotkey or tray then still works, but only until the app closes.
 - **Command channel on Linux**: the app uses `XDG_RUNTIME_DIR` for its socket only if the folder is private (own folder, rights
   700, no symlink). It never changes the rights of that folder; otherwise it uses its own fallback folder.
 - **Command channel on Windows** (security audit F5, #90): the app creates its named pipe only if the name does not exist

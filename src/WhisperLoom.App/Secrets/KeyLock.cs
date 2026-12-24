@@ -65,13 +65,13 @@ internal sealed class KeyLock(string dataDir)
     /// wäre sie nach dem Neustart weg. Und was der Nutzer ab jetzt eingibt, gehört zum neuen Stand: Taucht dieselbe kaputte Datei
     /// noch einmal auf, ist das ein neuer Verlust.
     /// </summary>
-    /// <exception cref="IOException">Nicht schreibbar: Dann auch settings.json nicht ersetzen.</exception>
+    /// <exception cref="IOException">Nicht lesbar oder nicht schreibbar: Dann auch settings.json nicht ersetzen.</exception>
     /// <exception cref="UnauthorizedAccessException">Wie <see cref="IOException"/>.</exception>
     public void Settle()
     {
         lock (_gate)
         {
-            if (Read() is { } state && (_memory is not null || state.Source.Length > 0))
+            if ((_memory ?? ReadFile()) is { } state && (_memory is not null || state.Source.Length > 0))
             {
                 Write(state with { Source = "" });
                 _memory = null;
@@ -108,6 +108,21 @@ internal sealed class KeyLock(string dataDir)
         }
         try
         {
+            return ReadFile();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new State("", new HashSet<string>(StringComparer.Ordinal));
+        }
+    }
+
+    /// <summary>Der Stand der Datei; kaputter Inhalt sperrt alles.</summary>
+    /// <exception cref="IOException">Datei gerade nicht lesbar.</exception>
+    /// <exception cref="UnauthorizedAccessException">Kein Zugriff.</exception>
+    private State? ReadFile()
+    {
+        try
+        {
             if (DataFile.ReadOrNull(FilePath) is not { } json)
             {
                 return null;
@@ -115,8 +130,8 @@ internal sealed class KeyLock(string dataDir)
             var file = JsonNode.Parse(json)!.AsObject();
             return new State((string?)file["source"] ?? "", file["lifted"]!.AsArray().Select(n => (string)n!).ToHashSet(StringComparer.Ordinal));
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException
-            or NullReferenceException or ArgumentException or FormatException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException or NullReferenceException
+            or ArgumentException or FormatException)
         {
             return new State("", new HashSet<string>(StringComparer.Ordinal));
         }
