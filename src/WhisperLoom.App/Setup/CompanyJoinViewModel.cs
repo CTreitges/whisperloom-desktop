@@ -113,9 +113,13 @@ public sealed partial class CompanyJoinViewModel : ObservableObject
     {
         var (url, urlError) = EnrollInput.NormalizeServer(Server);
         var code = EnrollInput.NormalizeCode(Code);
+        // Schon bei diesem Server angemeldet, nur die Konfiguration kam nicht an (Antwort unlesbar, Sperre): neu abgleichen, dafür
+        // braucht es keinen Code. Ein zweiter Beitritt endete mit „schon verbunden“.
+        var m = _service.Settings.Management;
+        var registered = string.Equals(url, m.ServerUrl, StringComparison.OrdinalIgnoreCase) && m.State is "pending" or "approved" or "blocked";
         ServerError = urlError is null ? "" : Loc.Instance[urlError];
-        CodeError = code is null ? Loc.Instance["Company_CodeInvalid"] : "";
-        if (url is null || code is null)
+        CodeError = code is null && !registered ? Loc.Instance["Company_CodeInvalid"] : "";
+        if (url is null || (code is null && !registered))
         {
             // Meldung am Feld, Fokus auf das erste fehlerhafte Feld (Richtlinie 03 §3.4); der Kasten bleibt Server-Antworten.
             Status = "";
@@ -127,12 +131,9 @@ public sealed partial class CompanyJoinViewModel : ObservableObject
         Status = "";
         try
         {
-            // Schon bei diesem Server angemeldet, nur die Konfiguration kam nicht an (Antwort unlesbar): neu abgleichen. Ein
-            // zweiter Beitritt endete mit „schon verbunden“.
-            var m = _service.Settings.Management;
-            Handle(m.ServerUrl == url && m.State is "pending" or "approved"
+            Handle(registered
                 ? await _service.SyncAsync(CancellationToken.None)
-                : await _service.JoinAsync(url, code, EnrollInput.DefaultDeviceName(), CancellationToken.None));
+                : await _service.JoinAsync(url, code!, EnrollInput.DefaultDeviceName(), CancellationToken.None));
         }
         catch (ManagementException e)
         {
