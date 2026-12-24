@@ -14,7 +14,7 @@ namespace WhisperLoom.App.ViewModels;
 /// </summary>
 public sealed partial class SettingsViewModel
 {
-    private readonly Func<SettingsViewModel> _reopen;
+    private readonly Func<WhisperLoomSettings?, SettingsViewModel> _reopen;
     private WhisperLoomSettings _baseline;
     private IReadOnlyList<string> _policyErrorPaths = [];
     private bool _historyOffPending;
@@ -26,12 +26,18 @@ public sealed partial class SettingsViewModel
     public Task Pending { get; private set; } = Task.CompletedTask;
 
     /// <summary>Neue Arbeitskopie vom aktuellen Stand der App (z. B. nach „Auf Firmenvorgabe zurücksetzen“).</summary>
-    public SettingsViewModel Reopen()
+    public SettingsViewModel Reopen() => Reopen(null);
+
+    private SettingsViewModel Reopen(WhisperLoomSettings? start)
     {
-        var fresh = _reopen();
+        var fresh = _reopen(start);
         fresh.Company = Company;
         fresh.OpenVersions = OpenVersions;
         fresh.OpenSetup = OpenSetup;
+        foreach (var (field, old) in fresh.AccessKeyFields.Zip(AccessKeyFields))
+        {
+            field.Slot.TakeHeld(old.Slot);
+        }
         return fresh;
     }
 
@@ -104,11 +110,12 @@ public sealed partial class SettingsViewModel
     public async Task ResetToDefaultAsync(string path, Design.IManagedSource source)
     {
         await Pending;
+        WhisperLoomSettings Next() => ResetAddresses(_controller.Settings, source.Reset(_controller.Settings, path), source);
         var before = _controller.Settings;
         WhisperLoomSettings after;
         try
         {
-            after = source.Reset(before, path);
+            after = KeepLockedServers(before, Next(), LivePolicy); // was wirklich gespeichert wird: Sonst ginge ein Key umsonst
         }
         catch (JsonException)
         {
@@ -118,29 +125,50 @@ public sealed partial class SettingsViewModel
         }
         // W2-FIX (Prüfer-Befund 1): Die Vorgabe kann ein anderes Ziel haben (Host, eigener Anbieter gleicher ID, Proxy). Eigene
         // Keys, die danach neu dorthin gingen, verwerfen wie beim Import (K1).
-        var stored = await Cli.SyncCommands.StoredKeysAsync(_secrets, CancellationToken.None, before,
+        Task<IReadOnlyCollection<string>> StoredAsync() => Cli.SyncCommands.StoredKeysAsync(_secrets, CancellationToken.None, before,
             after.Providers.Custom.Select(c => ProvidersSettings.CustomPrefix + c.Id));
-        foreach (var drop in KeyRoutes.Dropped(before, after, stored))
+        var stored = await StoredAsync();
+        var drops = KeyRoutes.Dropped(before, after, stored);
+        if (drops.Any(d => KeyPinned(d.Name)))
+        {
+            SaveStatus = Loc.Instance["Key_LockedTarget"]; // ein gesperrter Key wird nicht gelöscht, auch nicht für die Vorgabe
+            return;
+        }
+        foreach (var drop in drops)
         {
             await _secrets.DeleteAsync(drop.Name, CancellationToken.None);
         }
-        await ApplyAsync(after);
+        await ApplyAsync(Next, async () =>
+        {
+            try
+            {
+                return stored.Except(await StoredAsync()).Any() ? "Key_ResetRemoved" : "Settings_Saved";
+            }
+            catch (Exception e) when (KeyFieldViewModel.IsStoreError(e))
+            {
+                return "Key_StoreError"; // ob der Key noch da ist, lässt sich gerade nicht sagen
+            }
+        });
     }
 
     /// <summary>Gültige Änderung an der Kopie: im Fenster sofort speichern.</summary>
     internal void Touch()
     {
-        if (!_ready || !AutoSave)
+        if (_ready && AutoSave)
         {
-            return;
+            _ = Enqueue(CommitAsync);
         }
-        var previous = Pending;
-        Pending = Run();
+    }
 
-        async Task Run()
+    /// <summary>Speichern und Zugriffe auf die Key-Ablage laufen nacheinander.</summary>
+    private Task Enqueue(Func<Task> work)
+    {
+        return Pending = Run(Pending);
+
+        async Task Run(Task previous)
         {
-            await previous;
-            await CommitAsync();
+            await Task.WhenAny(previous); // ein früherer Fehler hält spätere Änderungen nicht auf
+            await work();
         }
     }
 
@@ -173,9 +201,10 @@ public sealed partial class SettingsViewModel
         {
             return;
         }
-        if (await ApplyAsync(SettingsMerge.Apply(_controller.Settings, candidate, changed)))
+        if (await ApplyAsync(() => SettingsMerge.Apply(_controller.Settings, candidate, WithTargets(changed))))
         {
             _baseline = candidate;
+            _seen.Clear();
         }
     }
 
@@ -202,19 +231,42 @@ public sealed partial class SettingsViewModel
         return SettingsJson.Deserialize(SettingsJson.Serialize(_s));
     }
 
-    /// <summary>Wie ein Import: gesperrte Felder bleiben, fester Verlauf gilt, nicht freigegebene Anbieter werden abgelehnt.</summary>
-    private async Task<bool> ApplyAsync(WhisperLoomSettings result)
+    /// <summary>
+    /// Wie ein Import: gesperrte Felder bleiben, fester Verlauf gilt, nicht freigegebene Anbieter werden abgelehnt. Es gilt die
+    /// Richtlinie der App jetzt, nicht die beim Öffnen: Die IT kann sie bei offenem Fenster ändern.
+    /// </summary>
+    /// <param name="build">Neuer Stand auf der Grundlage dessen, was die App gerade hat.</param>
+    /// <param name="savedStatus">Meldung nach gelungenem Speichern; null = „Gespeichert“.</param>
+    private async Task<bool> ApplyAsync(Func<WhisperLoomSettings> build, Func<Task<string>>? savedStatus = null)
     {
-        if (_policy.IsActive)
+        WhisperLoomSettings result;
+        while (true)
         {
-            var preview = SyncImport.ApplyPolicy(_controller.Settings, result, _policy);
-            ShowPolicyErrors(preview.Errors);
-            if (!preview.CanApply)
+            var (live, policy) = (_controller.Settings, LivePolicy);
+            result = build();
+            if (policy.IsActive)
             {
-                SaveStatus = string.Join(Environment.NewLine, preview.Errors);
+                var preview = SyncImport.ApplyPolicy(live, KeepLockedServers(live, result, policy), policy);
+                ShowPolicyErrors(preview.Errors);
+                if (!preview.CanApply)
+                {
+                    SaveStatus = string.Join(Environment.NewLine, preview.Errors);
+                    return false;
+                }
+                result = preview.Settings!;
+            }
+            if (await ReleaseKeysAsync(result) is { } error)
+            {
+                SaveStatus = Loc.Instance[error];
                 return false;
             }
-            result = preview.Settings!;
+            if (ReferenceEquals(live, _controller.Settings) && ReferenceEquals(policy, LivePolicy))
+            {
+                break;
+            }
+            // Während die Key-Ablage antwortete (Secret Service), kam ein reload oder Abgleich: Der berechnete Stand überschriebe
+            // dessen Werte und Sperren. Also neu berechnen und neu prüfen.
+            await RestoreKeysAsync();
         }
         // Nur bei geänderter Oberflächensprache umschalten: sonst setzte jeder Sofort-Commit „Wie System“ neu auf die OS-Sprache.
         var uiLanguage = SettingsStore.Desktop(result).UiLanguage;
@@ -231,6 +283,7 @@ public sealed partial class SettingsViewModel
             // nächste Änderung muss diese mitschreiben (Basis bleibt). Sonst scheiterte erst das Löschen des Verlaufs (TS-WFLAKY).
             if (!ReferenceEquals(_controller.Settings, result))
             {
+                await RestoreKeysAsync();
                 SaveStatus = Loc.Instance["Settings.SaveFailed"];
                 return false;
             }
@@ -241,6 +294,14 @@ public sealed partial class SettingsViewModel
         if (uiLanguageChanged)
         {
             Loc.Instance.SetLanguage(uiLanguage);
+        }
+        if (!await StoreHeldKeysAsync())
+        {
+            status = "Key_StoreError";
+        }
+        else if (status == "Settings_Saved" && savedStatus is not null)
+        {
+            status = await savedStatus();
         }
         SaveStatus = Loc.Instance[status];
         return true;
@@ -253,10 +314,12 @@ public sealed partial class SettingsViewModel
         {
             Errors.Set(path, null);
         }
-        _policyErrorPaths = [.. errors.Select(e => e.Split(':')[0].Trim()).Distinct()];
+        _policyErrorPaths = [.. errors.Select(PathOf).Distinct()];
         foreach (var path in _policyErrorPaths)
         {
             Errors.Set(path, Loc.Instance["Validation_Policy"]);
         }
     }
+
+    private static string PathOf(string error) => error.Split(':')[0].Trim();
 }

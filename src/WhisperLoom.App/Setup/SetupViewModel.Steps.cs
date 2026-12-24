@@ -162,10 +162,22 @@ public sealed partial class SetupViewModel : IDisposable
         StopMic();
         Join?.Deactivate();
         Status = "";
-        await Settings.Save();
-        if (Settings.SaveStatus != Loc.Instance["Settings_Saved"])
+        if (Steps.Contains(SetupStep.Recognition) && ShowServer && _invalidServerUrl is null && Settings.Errors[UrlPath].Length > 0)
         {
-            Status = Settings.SaveStatus;
+            Status = ServerError; // das Speichern lehnte ab und ersetzte den Hinweis am Feld durch einen allgemeinen
+            return;
+        }
+        DropHiddenAddress();
+        var settings = Settings; // wie in Finish
+        await settings.Save();
+        if (settings.SaveStatus != Loc.Instance["Settings_Saved"])
+        {
+            Status = settings.SaveStatus;
+            return;
+        }
+        if (!await TakeBackKeyAfterSaveAsync(settings))
+        {
+            Status = Loc.Instance["Key_StoreError"];
             return;
         }
         CloseRequested?.Invoke();
@@ -252,6 +264,7 @@ public sealed partial class SetupViewModel : IDisposable
     partial void OnCurrentChanged(SetupStep value)
     {
         LaterPending = false;
+        InputDropped = false;
         OnPropertyChanged(nameof(StepItems));
         OnPropertyChanged(nameof(HelpName));
         OnPropertyChanged(nameof(Intro));

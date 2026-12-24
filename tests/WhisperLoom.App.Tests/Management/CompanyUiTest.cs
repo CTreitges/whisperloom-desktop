@@ -104,6 +104,43 @@ public sealed class CompanyUiTest
         Loc.Instance.SetLanguage("de");
     }
 
+    /// <summary>
+    /// WL-SCHLUESSELZIEL N3: Die Firma gibt frei und setzt OpenAI über ihren Proxy mit fester Adresse. Der Schritt Erkennung zeigt
+    /// dieses Ziel, ohne dass man es ändern kann.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Nach_der_Freigabe_zeigt_die_Erkennung_die_feste_Adresse_der_Firma()
+    {
+        const string proxy = "https://ki-proxy.example.test/v1";
+        Loc.Instance.SetLanguage("de");
+        using var w = new Wizard();
+        var server = w.Rig.Server;
+        server.AutoApprove = true;
+        server.KeyMode = "distribute";
+        server.Secrets = [];
+        server.Settings["stt"] = new JsonObject { ["providerId"] = "openai", ["baseUrl"] = proxy };
+        server.Levels["stt.baseUrl"] = "fixed";
+        var window = Show(w.Vm);
+        var box = Named<TextBox>(window, "ServerUrlBox");
+        w.Vm.UseCompany = true;
+        w.Vm.Next();
+        w.Vm.Join!.Server = FakeManagementServer.Url;
+        w.Vm.Join.Code = "abcd efgh jkmn pqrs";
+        await w.Vm.Join.JoinCommand.ExecuteAsync(null);
+        w.Poll.Release();
+        await w.Vm.Join.Polling;
+        while (w.Vm.Current != SetupStep.Recognition)
+        {
+            w.Vm.Next();
+        }
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(box.IsEffectivelyVisible);
+        Assert.Equal(proxy, box.Text);
+        Assert.False(box.IsEffectivelyEnabled);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task Firmen_Pfad_wartet_auf_Freigabe_und_laeuft_danach_selbst_weiter()
     {

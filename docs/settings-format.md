@@ -276,7 +276,11 @@ liefern dasselbe Modell (`settings` + `policy`) und laufen durch `Provisioning.P
   `selection.hotkeyCombo`): gewünscht Fest → Vorgabe mit Warnung; unter einem festen Abschnitt (`"desktop"`) ebenso
   Vorgabe. Auch eine ältere `policy.json` mit gesperrtem Tastenkürzel sperrt es nicht mehr.
 - **`management.*` ist nie Fest und nie Vorgabe** (Warnung, ignoriert), außer `management.allowLeave`, das Fest sein darf.
-  `secrets.<zugang>` kann Fest, aber keine Vorgabe sein.
+  `secrets.<zugang>` kann Fest, aber keine Vorgabe sein. Ein per Provisioning gesperrter Key bleibt bei seinem Server: Solange
+  einer gespeichert ist, lehnt die App einen anderen Anbieter oder eine andere Adresse für diesen Zugang ab. Ein anderer
+  Zugang mit demselben Anbieter ohne eigenen Key nutzt ihn weiter mit, bei einem Anbieter mit fester Adresse auch an eine
+  selbst eingetragene. `allowedProviders` verhindert bei diesen Anbietern nur den fremden Server, nicht das Mitnutzen des Keys
+  beim freigegebenen Anbieter.
 - **User-Override:** Ein Vorgabe-Pfad, dessen Wert von der Vorgabe abweicht, steht in `management.overrides`
   (`ManagedDefaults.TrackOverrides`, nach eigener Änderung und Import). Eine neue Vorgabe setzt nur Pfade ohne Override.
   „Auf Firmenvorgabe zurücksetzen“ (`ManagedDefaults.Reset`, ein Pfad oder alle) setzt den Firmenwert und entfernt den
