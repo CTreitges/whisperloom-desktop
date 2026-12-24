@@ -139,18 +139,27 @@ public sealed class ProviderSameServerTest
         Assert.Equal("", vm.LlmAddressHint);
     }
 
-    /// <summary>Fremde Adresse bei einem festen Anbieter: Der Key der Erkennung bleibt bei seinem Server, die Seite verspricht nichts.</summary>
-    [AvaloniaFact]
-    public async Task A_fixed_provider_at_another_address_inherits_no_key()
+    /// <summary>Fremde Adresse bei einem festen Anbieter: Der Key der Erkennung bleibt bei seinem Server, die Seite sagt, dass hier einer fehlt.</summary>
+    [AvaloniaTheory]
+    [InlineData(false, "Für diese Adresse ist kein Key gespeichert. Braucht der Server einen, gib ihn hier ein.")]
+    [InlineData(true, "")] // von der IT gesperrt: Hier lässt sich keiner eingeben
+    public async Task A_fixed_provider_at_another_address_inherits_no_key(bool locked, string hint)
     {
         using var f = new ControllerFixture(TwoServers("openai"));
+        f.Controller.Policy = locked ? new PolicySettings { Locked = ["secrets.llm"] } : f.Controller.Policy;
         var store = new MemorySecretStore { Values = { [SecretNames.Stt] = KeyA } };
         var vm = Open(f, store);
 
         await vm.LoadKeysAsync();
 
         Assert.Equal((ServerB, ""), await Llm.TargetAsync(f.Controller.Settings, store));
-        Assert.Equal("", vm.LlmAddressHint);
+        Assert.Equal(hint, vm.LlmAddressHint);
+
+        if (!locked)
+        {
+            await TypeKey(vm.LlmKey, KeyB);
+            Assert.Equal("", vm.LlmAddressHint);
+        }
     }
 
     /// <summary>N7: Von außen kam eine Adresse, die das offene Fenster nicht zeigt. Der Wechsel speichert Anbieter und Adresse zusammen.</summary>

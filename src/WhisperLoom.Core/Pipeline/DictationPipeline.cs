@@ -213,6 +213,7 @@ public sealed class DictationPipeline(
         string? skipped = null;
         string? note = null;
         string? skippedClass = null;
+        var keyMissing = false;
         if (refinement.Custom is { } custom && string.IsNullOrWhiteSpace(custom.Instruction))
         {
             // Leere Anweisung: Hinweis statt Fehlaufruf, der Text bleibt (Rohtext mit Regeln).
@@ -221,7 +222,9 @@ public sealed class DictationPipeline(
         }
         else if (plan.Route is RefineRoute.Raw r)
         {
-            skipped = r.Hint is { } hint ? RefinePlan.Message(hint) : null;
+            // „Überspringen“ ohne Hinweis ist gewollt, ein Zugang, dem nur der Key fehlt, nicht.
+            keyMissing = r.Hint is null && refinement.Mode != RefineMode.Off && plan.KeyMissing;
+            skipped = r.Hint is { } hint ? RefinePlan.Message(hint) : keyMissing ? RefinePlan.MsgNoKey : null;
         }
         else
         {
@@ -245,6 +248,8 @@ public sealed class DictationPipeline(
             {
                 skipped = string.IsNullOrEmpty(e.Message) ? e.GetType().Name : e.Message;
                 skippedClass = e.GetType().Name;
+                // Nur wenn der Server den Aufruf ohne Key ablehnt; mit Fallback steckt dessen Antwort innen.
+                keyMissing = plan.KeyMissing && (e as ApiHttpException ?? e.InnerException as ApiHttpException) is { StatusCode: 401 or 403 };
             }
         }
         // Ohne KI = Rohtext, den keine KI bearbeitet hat: volle Regeln.
@@ -254,7 +259,8 @@ public sealed class DictationPipeline(
         var text = polisher.Polish(ai ?? raw, options);
         return new RefinedText(refinement, text, ai is null ? null : plan.ModelLabel(), skipped, ai is null ? null : note, skippedClass, plan.ControlChars,
             // Vor den Regeln verglichen: Die ändern den Text auch ohne KI. Ohne Absätze machen sie aus einem Umbruch ein Leerzeichen.
-            Unchanged: ai is not null && Lines(ai, refinement.Paragraphs).SequenceEqual(Lines(raw, refinement.Paragraphs)));
+            Unchanged: ai is not null && Lines(ai, refinement.Paragraphs).SequenceEqual(Lines(raw, refinement.Paragraphs)),
+            KeyMissing: keyMissing);
     }
 
     /// <summary>Zeilen ohne überzählige Leerzeichen, nur zum Vergleichen; ohne Absätze alles als eine Zeile.</summary>

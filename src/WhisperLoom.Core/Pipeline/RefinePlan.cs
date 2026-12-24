@@ -20,6 +20,9 @@ public sealed class RefinePlan
     /// <summary>Kein Netz: es ging keine Anfrage raus.</summary>
     public const string MsgNoNet = "Kein Netz für den Online-Zugang";
 
+    /// <summary>Der eigene Online-Zugang hat keinen Key.</summary>
+    public const string MsgNoKey = "Kein Key für den KI-Anbieter — unter Einstellungen › Text eintragen";
+
     /// <summary>Regel „lokal“, aber das Textmodell fehlt.</summary>
     public const string MsgLocalMissing = "Kein Textmodell geladen — unter „Offline-Textverbesserung“ laden oder „Überspringen“ wählen";
 
@@ -53,6 +56,9 @@ public sealed class RefinePlan
 
     /// <summary>Steuerzeichen in allen Antworten, die durch <see cref="Clean"/> gingen; nur die Zahl, fürs Log (Audit F7).</summary>
     public int ControlChars => Volatile.Read(ref _controlChars);
+
+    /// <summary>Dem KI-Zugang fehlt der Key (<see cref="ApiAccess.KeyElsewhere"/>).</summary>
+    public bool KeyMissing => _access.KeyElsewhere;
 
     /// <summary>Kein Ausfall, nur zur Info: der KI-Zugang ist gescheitert, der Fallback hat verbessert.</summary>
     public static string FallbackMessage(string provider) => $"KI-Zugang fehlgeschlagen — mit Fallback {provider} verbessert";

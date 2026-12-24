@@ -207,7 +207,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Keys stay with their server, also for fixed providers**: text improvement and the fallbacks without their own key take over the
   key of another access with the same provider only for the same server (scheme, host and port). Before, a provider such as OpenAI
   with a foreign address, e.g. from an imported file, got the recognition key. If you use such an address on purpose, enter the
-  key there as well.
+  key there as well. If it is missing, the settings and the hint after a dictation say so.
 - **Passwords in server addresses**: the import preview, `import` and `provision` no longer show user name, password or query
   of a server address (`baseUrl`, also of own providers); host and port stay visible. An unknown switch such as `--code=…` is
   named without its value.

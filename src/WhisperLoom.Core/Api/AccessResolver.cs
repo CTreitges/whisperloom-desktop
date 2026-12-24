@@ -76,7 +76,7 @@ public static class AccessResolver
             : sameProvider && SameServer(baseUrl, stt) ? stt.ApiKey
             : "";
         return new ApiAccess(url, key, modelId, sameProvider ? stt.ReadTimeoutMs : TimeoutMs(0, provider), provider,
-            Option(provider, ModelKind.Llm, url, modelId, serverModels ?? ServerModelLookup.None));
+            Option(provider, ModelKind.Llm, url, modelId, serverModels ?? ServerModelLookup.None), KeyElsewhere: KeyElsewhere(provider, key, stt));
     }
 
     /// <summary>
@@ -93,13 +93,14 @@ public static class AccessResolver
         ProviderDirectory? providers = null)
     {
         var same = (providers ?? ProviderDirectory.Catalog).ById(providerId).Id == primary.Provider.Id;
-        return ResolveStt(
+        var access = ResolveStt(
             providerId,
             string.IsNullOrWhiteSpace(baseUrl) ? (same ? primary.BaseUrl : "") : baseUrl,
             string.IsNullOrWhiteSpace(apiKey) ? (same && SameServer(baseUrl, primary) ? primary.ApiKey : "") : apiKey,
             model,
             serverModels: serverModels,
             providers: providers);
+        return access with { KeyElsewhere = KeyElsewhere(access.Provider, access.ApiKey, primary) };
     }
 
     /// <summary>
@@ -130,8 +131,9 @@ public static class AccessResolver
         ApiAccess?[] donors = [primary.SameAsOffline ? null : primary, sttOffline ? null : stt];
         var donor = donors.FirstOrDefault(d => d is not null && d.Provider.Id == provider.Id && SameServer(baseUrl, d));
         var url = IfBlank(baseUrl.Trim(), donor?.BaseUrl ?? provider.BaseUrl);
-        return new ApiAccess(url, IfBlank(apiKey.Trim(), donor?.ApiKey ?? ""), modelId, TimeoutMs(0, provider), provider,
-            Option(provider, ModelKind.Llm, url, modelId, serverModels ?? ServerModelLookup.None));
+        var key = IfBlank(apiKey.Trim(), donor?.ApiKey ?? "");
+        return new ApiAccess(url, key, modelId, TimeoutMs(0, provider), provider,
+            Option(provider, ModelKind.Llm, url, modelId, serverModels ?? ServerModelLookup.None), KeyElsewhere: KeyElsewhere(provider, key, donors));
     }
 
     /// <summary>Einträge: immer ihre eigene Adresse; Katalog: Adresse des Zugangs, leer = die des Anbieters.</summary>
@@ -149,6 +151,13 @@ public static class AccessResolver
     /// </summary>
     private static bool SameServer(string baseUrl, ApiAccess donor) =>
         string.IsNullOrWhiteSpace(baseUrl) || Normalized(baseUrl) == Normalized(donor.BaseUrl) || KeyRoutes.Origin(baseUrl) == KeyRoutes.Origin(donor.BaseUrl);
+
+    /// <summary>
+    /// Fehlt <paramref name="provider"/> hier der Key, obwohl einer der anderen Zugänge mit demselben Anbieter einen hat? Dann steht
+    /// dort ein anderer Server, sonst wäre der Key geerbt (<see cref="SameServer"/>).
+    /// </summary>
+    private static bool KeyElsewhere(ProviderInfo provider, string key, params ApiAccess?[] others) =>
+        provider.NeedsKey && !provider.IsEntry && key.Length == 0 && others.Any(o => o is not null && o.Provider.Id == provider.Id && o.ApiKey.Length > 0);
 
     private static string Normalized(string url) => url.Trim().TrimEnd('/').ToLowerInvariant();
 

@@ -167,6 +167,31 @@ public class AccessResolverTest
         Assert.Equal(SttKey, ResolveLlm(_stt, "openai", "https://api.openai.com:443/v1/", "", "").ApiKey);
     }
 
+    /// <summary>Desktop: Der Zugang weiß, dass ihm nur deshalb ein Key fehlt. Ohne Grund für einen Hinweis bleibt er still.</summary>
+    [Theory]
+    [InlineData("openai", "https://llm.fremd.example/v1", "", true)]
+    [InlineData("openai", "http://api.openai.com/v1", "", true)]
+    [InlineData("openai", "https://llm.fremd.example/v1", Keys.K3, false)] // eigener Key
+    [InlineData("openai", "https://api.openai.com/anders", "", false)] // geerbt
+    [InlineData("openai", "", "", false)] // geerbt
+    [InlineData("groq", "", "", false)] // anderer Anbieter: Ein Key war hier nie da
+    public void EinZurueckgehaltenerKeyWirdGemeldet(string provider, string url, string key, bool expected)
+    {
+        var same = ResolveLlm(_stt, "same", "", "", "");
+        Assert.Equal(expected, ResolveLlm(_stt, provider, url, key, "").KeyElsewhere);
+        Assert.Equal(expected, ResolveSttFallback(_stt, provider, url, key, "").KeyElsewhere);
+        Assert.Equal(expected, ResolveLlmFallback(_stt, same, provider, url, key, "").KeyElsewhere);
+    }
+
+    /// <summary>Eigene Server laufen oft ohne Key, und ohne Key der Erkennung wurde keiner zurückgehalten.</summary>
+    [Fact]
+    public void OhneGrundKeinFehlenderKey()
+    {
+        var custom = ResolveStt("custom", "https://a.example/v1", SttKey, "whisper-1", 0);
+        Assert.False(ResolveLlm(custom, "custom", "https://b.example/v1", "", "m").KeyElsewhere);
+        Assert.False(ResolveLlm(ResolveStt("openai", "", "", "", 0), "openai", "https://llm.fremd.example/v1", "", "").KeyElsewhere);
+    }
+
     /// <summary>Anderer Host, Port oder anderes Schema, auch unlesbar oder nur ähnlich: Der Key der Erkennung bleibt bei seinem Server.</summary>
     [Theory]
     [InlineData("https://b.example:8000/v1")]

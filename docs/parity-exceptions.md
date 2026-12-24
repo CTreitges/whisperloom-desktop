@@ -46,8 +46,12 @@ Christof 02.11.2026 (Vorfall: das nächste Diktat sollte starten, eingefügt wur
 
 ## Verhalten: Key-Vererbung an die Textverbesserung (WL-SCHLUESSELZIEL)
 
+Wer welchen Key erbt, entscheiden beide Plattformen gleich: nur bei leerer Adresse oder gleichem Schema, Host und Port, auch bei
+festen Anbietern (Android #93, Christof 24.12.2026: „Nur beim selben Server“).
+
 | Android | Desktop | Begründung |
 |---|---|---|
+| Fehlt der Key deshalb, kommt der Rohtext mit der Fehlermeldung des Servers | Eigener Hinweis nach dem Diktat (`RefineNotice.RawNoKey`, bei HTTP 401 oder 403) und unter dem Anbieter in den Einstellungen (`Key_MissingHere`); bei lokaler Erkennung mit „Online, sonst ohne KI“ auch ohne Anfrage | Sonst fällt die Textverbesserung nach dem Update aus, ohne dass jemand sieht, was zu tun ist |
 
 ## Verhalten: Stufen-Auflösung und Ollama-Kontext (TS-WSTUFEN)
 
