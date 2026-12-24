@@ -115,6 +115,35 @@ public sealed class SetupLateKeyTest
         Assert.Empty(rig.Secrets.Values);
     }
 
+    /// <summary>
+    /// Nach zwei Neuaufbauten liest auch die mittlere, schon ersetzte Arbeitskopie ihren Key noch ein, hier als letzte. Von der
+    /// Löschung und dem wartenden Key weiß sie nichts; die sichtbare Seite zeigt trotzdem, was gilt.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_replaced_copy_that_reads_last_does_not_change_what_is_shown(bool delete)
+    {
+        var (rig, store) = delete ? OpenWithTypedAddress() : Open("openai");
+        using var _ = rig;
+        if (!delete)
+        {
+            Choose(rig, "groq");
+        }
+        var gate = store.HoldGet();
+        var acting = delete ? rig.Vm.Settings.SttKey.DeleteCommand.ExecuteAsync(null) : SaveKeyAsync(rig, FirstKey);
+        Assert.False(acting.IsCompleted);
+        await rig.ProvisionAsync(Unrelated);
+        await rig.ProvisionAsync(Unrelated);
+
+        var reading = store.HoldGet(); // das Einlesen danach wartet noch einmal
+        await AnswerAsync(gate, acting);
+        await AnswerAsync(reading);
+
+        Assert.Equal((!delete, !delete), (rig.Vm.Settings.SttKey.IsSet, rig.Vm.Settings.SttKey.Slot.IsHeld));
+        Assert.Equal(delete ? (ServerB, "") : (Groq, FirstKey), await DictationAsync(rig));
+    }
+
     [AvaloniaFact]
     public async Task A_waiting_key_deleted_during_the_rebuild_does_not_come_back()
     {

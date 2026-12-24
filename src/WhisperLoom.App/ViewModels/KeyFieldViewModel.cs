@@ -21,6 +21,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     private string? _deleted;
     private bool _leftBehind;
     private bool _acted;
+    private bool _reading;
 
     /// <summary>Key mit festem Ziel (Eintrag): Er wird sofort gespeichert.</summary>
     public KeyFieldViewModel(string name, ISecretStore store, IAccessChecker checker, Func<(string ProviderId, string BaseUrl)> target)
@@ -106,7 +107,10 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     {
         try
         {
-            IsSet = await Slot.PeekAsync() is not null;
+            var isSet = await Slot.PeekAsync() is not null;
+            _reading = true;
+            IsSet = isSet;
+            _reading = false;
             OnPropertyChanged(nameof(StateText));
             if (IsSet && _leftBehind)
             {
@@ -122,7 +126,8 @@ public sealed partial class KeyFieldViewModel : ObservableObject
 
     /// <summary>
     /// Neue Arbeitskopie: offene Eingabe aus dem Feld der alten übernehmen (nicht, wenn der Key jetzt Fest ist), dazu die Meldung;
-    /// läuft dort noch „Verbindung testen“ oder ein Speichern, kommt das Ergebnis hier an.
+    /// läuft dort noch „Verbindung testen“ oder ein Speichern, kommt das Ergebnis hier an. Liest die alte nur neu ein, zählt das
+    /// hier nicht: Sie kennt weder einen hier wartenden Key noch eine hier vorgemerkte Löschung.
     /// </summary>
     internal void TakeInput(KeyFieldViewModel old)
     {
@@ -140,7 +145,7 @@ public sealed partial class KeyFieldViewModel : ObservableObject
             {
                 Status = old.Status;
             }
-            else if (e.PropertyName == nameof(IsSet))
+            else if (e.PropertyName == nameof(IsSet) && !old._reading)
             {
                 IsSet = old.IsSet;
             }
