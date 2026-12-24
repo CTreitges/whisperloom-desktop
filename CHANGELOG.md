@@ -96,6 +96,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   mark in the host name passed the check but kept the app from starting. With credentials in the address, the zone of an IPv6
   address (`[fe80::1%5]`) is no longer lost. Import previews show the host and port in use, also port 80 or 443 if the address
   names none, and only `/...` for anything behind them, because part of a password can end up there.
+- **More unusable proxy addresses**: a stored text on which .NET itself fails (`///` followed by an invisible direction mark) no
+  longer keeps the app from starting and no longer breaks the import preview. A stored SOCKS address without a port
+  (`socks5://proxy`) counts as unusable, because every request failed with it: the system proxy applies, with a notice.
 
 ### Security
 - **Command channel on Windows** (security audit F5, #90): the app creates its named pipe only if the name does not exist

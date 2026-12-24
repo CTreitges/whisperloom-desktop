@@ -17,7 +17,7 @@ public static partial class ProxyAddress
     /// <summary>Regel für neue Werte (Einstellungsfenster, Import, Provisioning, Abgleich): leer oder http(s)-Adresse mit Host.</summary>
     public static bool IsValid(string address) =>
         address.Length == 0 ||
-        (Uri.TryCreate(address, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" && u.Host.Length > 0 && IsUsable(address));
+        (IsUsable(address) && Uri.TryCreate(address, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" && u.Host.Length > 0);
 
     /// <summary>
     /// Kann der Handler die gespeicherte Adresse nutzen? Weiter als <see cref="IsValid"/>, damit schon laufende Formen
@@ -31,23 +31,21 @@ public static partial class ProxyAddress
     /// einer angenommenen Adresse nie (FIX-PROXYSTART). null = nicht nutzbar. Dazu gehört ein <c>@</c> hinter dem Host: In
     /// <c>http://nutzer:1234/geheim@proxy:3128</c> liest .NET <c>nutzer</c> als Host, in <c>http://fremd/@proxy.firma:3128</c>
     /// hält ein Leser den falschen Teil dafür (FIX-PROXYCRED B1, B7). Hat der Name keine DNS-Form
-    /// (<c>fremd\uFF0Fproxy.firma</c>), wirft <see cref="Uri.IdnHost"/>; damit scheiterte sonst erst jeder Aufruf.
+    /// (<c>fremd\uFF0Fproxy.firma</c>), wirft <see cref="Uri.IdnHost"/>; damit scheiterte sonst erst jeder Aufruf. Ebenso SOCKS
+    /// ohne Port (C3 b): Ein Standard-Port fehlt dort, der Port wäre -1.
     /// </summary>
     public static Uri? Target(string? address)
     {
-        if (!Uri.TryCreate(address, UriKind.Absolute, out _) || IsPathOrTypo(address))
-        {
-            return null;
-        }
         try
         {
-            if (HasAtBehindCredentials(address, new WebProxy(address).Address!))
+            if (!Uri.TryCreate(address, UriKind.Absolute, out _) || IsPathOrTypo(address) || HasAtBehindCredentials(address, new WebProxy(address).Address!))
             {
                 return null;
             }
-            return new WebProxy(CutCredentials(address)).Address is { IdnHost.Length: > 0 } uri && Schemes.Contains(uri.Scheme) ? uri : null;
+            return new WebProxy(CutCredentials(address)).Address is { IdnHost.Length: > 0, Port: >= 0 } uri && Schemes.Contains(uri.Scheme) ? uri : null;
         }
-        catch (UriFormatException)
+        // Fehler in .NET (C4): An „///\u202E“ wirft schon Uri.TryCreate, und zwar IndexOutOfRangeException.
+        catch (Exception e) when (e is UriFormatException or IndexOutOfRangeException)
         {
             return null;
         }
@@ -124,12 +122,12 @@ public static partial class ProxyAddress
 
     /// <summary>
     /// Wie <see cref="Uri.Authority"/>, dazu die Zone einer IPv6-Adresse und der Standard-Port: Bei <c>http://[2001:db8::1]3128</c> ist
-    /// 80 der benutzte. SOCKS ohne Port hat den Wert -1.
+    /// 80 der benutzte.
     /// </summary>
     private static string HostAndPort(Uri uri)
     {
         var host = uri.HostNameType == UriHostNameType.IPv6 ? $"[{uri.IdnHost}]" : uri.Host;
-        return uri.Port < 0 ? host : $"{host}:{uri.Port}";
+        return $"{host}:{uri.Port}";
     }
 
     /// <summary>

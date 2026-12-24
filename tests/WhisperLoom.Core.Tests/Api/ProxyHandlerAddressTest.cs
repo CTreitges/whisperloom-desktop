@@ -62,7 +62,6 @@ public class ProxyHandlerAddressTest
     public void Ein_Buchstabe_mit_leerem_Port_ist_kein_Proxy(string address) => Assert.False(ProxyAddress.IsUsable(address));
 
     [Theory]
-    [InlineData("socks5://x@proxy.example:/", "socks5://proxy.example/")]
     [InlineData("http://x@h:/", "http://h/")]
     [InlineData(" http://x@proxy.example:3128 ", "http://proxy.example:3128/")]
     [InlineData("http://x@proxy.example:3128/proxy.pac", "http://proxy.example:3128/proxy.pac")]
@@ -102,7 +101,7 @@ public class ProxyHandlerAddressTest
     [InlineData("http://nutzer:80geheim@proxy.firma.example", "http://***@proxy.firma.example:80")]
     [InlineData("http://nutzer:geheim@proxy.firma.example", "http://***@proxy.firma.example:80")]
     [InlineData("http://[2001:db8::80]", "http://[2001:db8::80]:80")]
-    [InlineData("socks5://proxy.firma.example", "socks5://proxy.firma.example")]
+    [InlineData("socks5://proxy.firma.example:1080", "socks5://proxy.firma.example:1080")]
     [InlineData("proxy.firma.example:3128", "proxy.firma.example:3128")]
     [InlineData("http://nutzer:geheim@[fe80::1%5]:3128", "http://***@[fe80::1%5]:3128")]
     [InlineData("http://m\u00FCller.example:3128", "http://m\u00FCller.example:3128")]
@@ -161,6 +160,8 @@ public class ProxyHandlerAddressTest
     [Theory]
     [InlineData("C:\\x")]
     [InlineData("http://nutzer:1234/geheim@proxy.example:3128")]
+    [InlineData("socks5://nutzer:geheim@proxy.example")]
+    [InlineData("///\u202E")]
     public void Eine_nicht_nutzbare_Adresse_wird_nie_still_zu_keinem_Proxy(string address)
     {
         var e = Assert.Throws<UriFormatException>(() => HandlerAddress(address));

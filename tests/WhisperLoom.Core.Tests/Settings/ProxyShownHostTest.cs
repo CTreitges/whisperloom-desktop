@@ -79,8 +79,9 @@ public class ProxyShownHostTest
     ];
 
     /// <summary>
-    /// Nimmt .NET gar nicht an: mehrere <c>@</c> vor dem Host, Buchstaben als Port. In den letzten vier fehlt das trennende
-    /// <c>@</c>, weil es kodiert (<c>%40</c>), vergessen oder das breite <c>\uFF20</c> ist (Prüfer C2).
+    /// Nimmt .NET gar nicht an: mehrere <c>@</c> vor dem Host, Buchstaben als Port. In den vier mit <c>nutzer:geheim</c> ohne
+    /// <c>@</c> ist das trennende <c>@</c> kodiert (<c>%40</c>), vergessen oder das breite <c>\uFF20</c> (Prüfer C2). Zuletzt
+    /// SOCKS ohne Port (C3 b) und ein Text, an dem <see cref="Uri.TryCreate(string, UriKind, out Uri)"/> selbst wirft (C4).
     /// </summary>
     public static TheoryData<string> Broken =>
     [
@@ -93,6 +94,8 @@ public class ProxyShownHostTest
         "nutzer:geheim%40proxy.firma.example:3128",
         "http://nutzer:geheim",
         "http://nutzer:geheim\uFF20proxy.firma.example:3128",
+        "socks5://nutzer:geheim@proxy.firma.example",
+        "///\u202E",
     ];
 
     private static string Json(string text) => JsonSerializer.Serialize(text);

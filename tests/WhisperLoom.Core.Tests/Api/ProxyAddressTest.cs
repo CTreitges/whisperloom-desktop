@@ -73,6 +73,36 @@ public class ProxyAddressTest
     [InlineData("http:\\\\nutzer:geheim@proxy.example:3128/://")]
     public void Vertipptes_Schema_ist_kein_Proxy(string address) => Assert.False(ProxyAddress.IsUsable(address));
 
+    /// <summary>C3 b: SOCKS hat keinen Standard-Port. Die Adresse galt als nutzbar, dann scheiterte jeder Aufruf an Port -1.</summary>
+    [Theory]
+    [InlineData("socks5://proxy.example")]
+    [InlineData("socks5://proxy.example/")]
+    [InlineData("socks5://proxy.example:")]
+    [InlineData("socks5://x@proxy.example:/")]
+    [InlineData("socks4://proxy.example")]
+    [InlineData("socks4a://nutzer:geheim@proxy.example")]
+    [InlineData("socks5://[::1]")]
+    public void SOCKS_ohne_Port_ist_kein_Proxy(string address)
+    {
+        Assert.False(ProxyAddress.IsUsable(address));
+        Assert.EndsWith("://***", ProxyAddress.WithoutCredentials(address), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// C4: An diesen Texten wirft <see cref="Uri.TryCreate(string, UriKind, out Uri)"/> selbst eine
+    /// <see cref="IndexOutOfRangeException"/>. Aus <c>settings.json</c> verhinderte das den Start, in einer Datei die Vorschau.
+    /// </summary>
+    [Theory]
+    [InlineData("///\u202E")]
+    [InlineData("//\u202E")]
+    [InlineData("\\\\\u202E")]
+    public void Ein_Text_an_dem_NET_scheitert_ist_kein_Proxy(string address)
+    {
+        Assert.False(ProxyAddress.IsUsable(address));
+        Assert.False(ProxyAddress.IsValid(address));
+        Assert.Equal("***", ProxyAddress.WithoutCredentials(address));
+    }
+
     [Theory]
     [InlineData("proxy.example:3128")]
     [InlineData("proxy.example:3128/")]

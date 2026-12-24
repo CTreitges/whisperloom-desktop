@@ -24,7 +24,8 @@ Steht schon eine unbrauchbare Adresse in `settings.json` (z. B. `C:\x`), startet
 Hinweis nennt den Fehler, und die Zeile „Proxy-Adresse“ in den Einstellungen zeigt ihn. Hat die Firma die Adresse fest
 gesetzt, verweist der Hinweis auf die IT. Im Log steht
 `proxy mode=manual used=system reason=invalid` (ohne Adresse: `reason=empty`, kein Hinweis), nie die Adresse selbst.
-Schon gespeicherte Formen, die funktionieren (`proxy.firma.local:3128`, `socks5://…`), gelten weiter.
+Schon gespeicherte Formen, die funktionieren (`proxy.firma.local:3128`, `socks5://proxy.firma.local:1080`), gelten weiter.
+SOCKS braucht den Port: `socks5://proxy.firma.local` ist unbrauchbar, bisher scheiterte damit jeder Aufruf.
 
 Gespeicherte API-Keys hängen am Proxy, nicht an der Schreibweise: Wer `proxy.firma.local:3128` zu
 `http://proxy.firma.local:3128` ergänzt, behält sie. Bringt eine Datei oder die Firma einen anderen Host, Port oder ein anderes
@@ -128,7 +129,7 @@ Auswahl in der App passend einschränken.
   configurations with a new invalid address are rejected, the previous state stays. Exception: if the user has replaced the
   company default with an own address, that address stays and the invalid default is only a warning (`provision` exits
   with 0). If an unusable address is already stored, the app starts with the system proxy, shows a notice and logs
-  `proxy … reason=invalid` without the address.
+  `proxy … reason=invalid` without the address. A stored SOCKS address (`socks5://host:1080`) keeps working, but needs a port.
 - Stored API keys belong to the proxy, not to its spelling: changing `proxy.company.local:3128` to
   `http://proxy.company.local:3128` keeps them; a file or company configuration with another host, port or scheme deletes
   them. User name and password in the address are never sent to the proxy; messages omit them, import previews show `***`.

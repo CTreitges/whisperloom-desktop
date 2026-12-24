@@ -12,8 +12,9 @@ public class ProxyAddressImportTest
 {
     private const string Before = "http://proxy.example:3128";
 
+    /// <summary>An der letzten wirft <c>Uri.TryCreate</c> selbst, die Vorschau brach damit ab (C4).</summary>
     public static TheoryData<string> Invalid =>
-        ["C:\\x", "\\\\host\\share", "javascript:alert(1)", "kein-url", "proxy.example:3128", "ftp://proxy.example:21", "http://"];
+        ["C:\\x", "\\\\host\\share", "javascript:alert(1)", "kein-url", "proxy.example:3128", "ftp://proxy.example:21", "http://", "socks5://proxy.example", "///\u202E"];
 
     private static WhisperLoomSettings Current(string url = Before, string mode = "manual") =>
         SettingsJson.Deserialize($$$"""{"desktop":{"proxyMode":"{{{mode}}}","proxyUrl":{{{Json(url)}}} }}""");
