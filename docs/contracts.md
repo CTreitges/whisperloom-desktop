@@ -285,7 +285,7 @@ Kein Feld ändert sich: Jede Antwort trägt weiter den vollen Status (`status --
 | 4 | nur `update`: von der IT abgeschaltet (`updatesEnabled: false`), Meldung auf stderr |
 | andere | unerwarteter Abbruch durch eine nicht abgefangene Ausnahme, z. B. beim Start der App ohne Zugriffsrechte auf den Datenordner. `join`, `export`, `import` und `provision` melden fehlende Zugriffsrechte auf stderr und enden mit 1, ebenso `key` (`policy.json`, Key-Ablage) und `update` (`policy.json`). Ist nur `settings.json` gesperrt, prüft `update` im Kanal „Stabil“, und `key` läuft weiter |
 
-`toggle`, `start`, `process-selection`, `show`, `setup`, `settings`, `help` und der Aufruf ohne Verb starten die App selbst, wenn keine läuft. Der Aufruf ist dann die App: keine Antwort auf stdout, auch nicht bei einem Fehler wie `audio-unavailable`; er endet erst mit der App, bei normalem Beenden mit Exit 0.
+`toggle`, `start`, `process-selection`, `show`, `setup`, `settings`, `help` und der Aufruf ohne Verb starten die App selbst, wenn keine läuft. Der Aufruf ist dann die App: keine Antwort auf stdout, auch nicht bei einem Fehler wie `audio-unavailable`; er endet erst mit der App, bei normalem Beenden mit Exit 0. Unter Windows löst er sich dabei von der Konsole des Aufrufers: Strg+C oder das Schließen des Fensters beendet die App nicht. Einen Befehl, den der Aufruf selbst erledigt (z. B. `update`, `import`, `provision`), brechen beide dagegen ab, auch wenn die Eingabeaufforderung schon wieder da ist. `key set` liest den Wert dort nur aus einer Pipe oder Datei, nie aus dem Konsolenfenster.
 
 **Meldungen der laufenden App** (stdout; mit `--json` steht dort statt der Meldung immer der Status):
 
