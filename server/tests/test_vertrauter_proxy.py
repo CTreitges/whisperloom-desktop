@@ -2,7 +2,8 @@
 
 Dann teilen sich alle Besucher eine Adresse: Wenige Fehlversuche eines Dritten sperren alle aus (die Sperre je
 Benutzer und IP aus Review M-5 greift nicht mehr), und die Rate-Limits je IP gelten für alle gemeinsam.
-Abhilfe: Compose-Beispiel mit festem Netz und WL_CLIENT_IP_PROXIES, Warnung beim Start an Nicht-Loopback.
+Abhilfe: Compose-Beispiel mit festem Netz und WL_CLIENT_IP_PROXIES, Warnung beim Start an
+Nicht-Loopback und an Loopback mit nicht lokaler WL_BASE_URL.
 WL_CLIENT_IP_PROXIES gilt nur für X-Forwarded-For: Das Beispiel darf die Startsperre für trusted_header nicht aushebeln.
 """
 
@@ -139,6 +140,14 @@ def test_warnung_an_loopback_wenn_die_basis_url_nicht_lokal_ist(tmp_path, uhr, c
     cli.serve_pruefen(neue_einst(tmp_path, uhr, basis_url=basis), host)
     fehler = capsys.readouterr().err
     assert fehler.startswith(f"warnung: WL_BASE_URL {basis} ") and "WL_CLIENT_IP_PROXIES" in fehler
+
+
+def test_warnung_bei_local_only_raet_vom_proxy_ab(tmp_path, uhr, capsys):
+    einst = neue_einst(tmp_path, uhr, anmeldearten=("local_only",), basis_url="https://wl.example.com")
+    cli.serve_pruefen(einst, "127.0.0.1")
+    fehler = capsys.readouterr().err
+    assert fehler.startswith("warnung: ") and "local_only nie hinter einem Reverse-Proxy" in fehler
+    assert "WL_CLIENT_IP_PROXIES" not in fehler
 
 
 @pytest.mark.parametrize("basis", ["http://127.0.0.1:8080", "http://localhost:8080", "http://[::1]:8080"])
