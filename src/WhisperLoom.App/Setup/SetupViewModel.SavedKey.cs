@@ -101,7 +101,12 @@ public sealed partial class SetupViewModel
     /// </summary>
     private void DropHiddenAddress()
     {
-        if (ShowServer || !Settings.DropRejectedAddress())
+        if (ShowServer)
+        {
+            _addressDropped = false; // nach einem gescheiterten Speichern wieder zu sehen: Ihr Key gehört jetzt dazu
+            return;
+        }
+        if (!Settings.DropRejectedAddress())
         {
             return;
         }

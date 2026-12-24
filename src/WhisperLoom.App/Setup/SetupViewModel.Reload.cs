@@ -52,7 +52,8 @@ public sealed partial class SetupViewModel
         var fresh = old.ReopenWithEdits(stagePreset: _stageDefaultOpen && old.Stage.Value == _stageDefaultSet,
             start => ShowsAddress(start, new LockMap(old.LivePolicy)), out var dropped);
         fresh.Local.TakeModelRows(old.Local); // ein laufender Download bleibt sichtbar und anhaltbar
-        dropped |= !KeepServerInput(old, fresh) || (_unfinishedServerUrl && fresh.SttBaseUrl != old.SttBaseUrl) || InputDropped;
+        dropped |= !KeepServerInput(old, fresh) || (_unfinishedServerUrl && fresh.SttBaseUrl != old.SttBaseUrl)
+            || (old.SttKey.Slot.IsHeld && !fresh.SttKey.Slot.IsHeld) || InputDropped;
         Use(fresh);
         dropped |= _unfinishedServerUrl && !(ShowServer && Steps.Contains(SetupStep.Recognition)); // verschwindet samt dem Feld
         old.SttKey.DropInput(); // erst jetzt: vorher hinge das Key-Feld noch daran und verlöre Fokus und Textmarke

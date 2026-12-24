@@ -47,12 +47,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Switching the provider** (setup and settings, all four accesses): address and API key now belong to the provider they
   were entered for. Before, switching from an own server to OpenAI kept the hidden server address, so dictations and the
   new key went to the old server, and a key entered during setup was sent to another provider if the server was dropped
-  or setup was skipped. Switching back brings both back while the window is open. An own address you enter for a fixed
-  provider (company proxy) still works; the pages now show where an access goes, also when it uses the address of another
-  access. Deleting a key beside an unsaved address removes the saved one at once in the settings window (a newly entered
-  key that still waits goes first); setup says that it only goes when you finish. Saved settings are not rewritten. Text
-  improvement on a second own server (other host or port) without a key no longer gets the key of the recognition
-  server: enter it there if both servers share one.
+  or setup was skipped. Switching back brings both back while the window is open and nothing changes from outside. An own
+  address you enter for a fixed provider (company proxy) still works; the pages now show where an access goes, also when
+  it uses the address of another access. Deleting a key beside an unsaved address removes the saved one at once in the
+  settings window (a newly entered key that still waits goes first); setup says that it only goes when you finish. Saved
+  settings are not rewritten. Text improvement on a second own server (other host or port) without a key no longer gets
+  the key of the recognition server: enter it there if both servers share one.
 - **Import preview**: “Apply changes” writes only what the preview has shown; if the result differs by then (mode activated,
   key stored, setting or policy changed), the new preview appears first, and holding Enter does not apply it. Names from
   the file can no longer add lines to the preview and are shortened there; they are stored unchanged. Differences in spaces
@@ -69,8 +69,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   longer lost with the next change, and a new policy applies at once.
 - **Setup after an import by command**: when `provision`, `import`, `join` or a company sync changes settings or locks
   while setup is open, setup rebuilds itself. “Finish” and “Continue later” no longer write locked values or an old list;
-  what you already entered stays unless it is locked, and a hint names what was dropped. A key saved for a server that is
-  dropped no longer reaches another provider.
+  what you already entered stays unless it is locked, and a hint says that something was dropped. A key saved for a server
+  that is dropped no longer reaches another provider, a key that came with the new settings does not go to an address you
+  typed, and a key locked by IT is not replaced.
 - **Company sync after a write error** (#98): if saving the company's settings fails, the next sync fetches them again
   instead of treating them as received. On a connected device the sync keeps running after an error instead of stopping
   until the restart, and the Company page shows the error.

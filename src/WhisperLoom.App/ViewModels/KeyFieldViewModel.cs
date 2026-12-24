@@ -29,7 +29,8 @@ public sealed partial class KeyFieldViewModel : ObservableObject
 
     /// <summary>Key eines Zugangs, dessen Anbieter und Adresse wechseln können (<see cref="AccessKeySlot"/>).</summary>
     internal KeyFieldViewModel(string name, ISecretStore store, IAccessChecker checker, Func<AccessTarget> target,
-        Func<AccessTarget>? saved, Func<Func<Task>, Task>? queue, Func<bool>? savesAtOnce = null, Func<AccessTarget>? known = null)
+        Func<AccessTarget>? saved, Func<Func<Task>, Task>? queue, Func<bool>? savesAtOnce = null, Func<AccessTarget>? known = null,
+        Func<bool>? locked = null)
     {
         Name = name;
         _store = store;
@@ -121,7 +122,10 @@ public sealed partial class KeyFieldViewModel : ObservableObject
     /// </summary>
     internal void TakeInput(KeyFieldViewModel old)
     {
-        Status = old.Status;
+        if ((old.Slot.IsHeld, old.Slot.IsDeletePending) == (Slot.IsHeld, Slot.IsDeletePending))
+        {
+            Status = old.Status; // sonst „Key übernommen“ bzw. „wird gelöscht“, obwohl der neue Stand davon nichts mehr weiß
+        }
         old.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Status))

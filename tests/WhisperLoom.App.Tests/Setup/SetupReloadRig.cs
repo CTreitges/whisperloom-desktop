@@ -19,13 +19,13 @@ internal sealed class SetupReloadRig : IDisposable
     private readonly StringWriter _err = new();
 
     /// <param name="store">Key-Ablage des Assistenten vor <see cref="Secrets"/> (langsam, nicht erreichbar); null = direkt.</param>
-    public SetupReloadRig(WhisperLoomSettings? before = null, Func<MemorySecretStore, ISecretStore>? store = null)
+    public SetupReloadRig(WhisperLoomSettings? before = null, Func<MemorySecretStore, ISecretStore>? store = null, IAccessChecker? checker = null)
     {
         Directory.CreateDirectory(Data);
         Store = new SettingsStore(Data);
         Store.Save(before ?? new WhisperLoomSettings());
         Host = new AppHost(new AppOptions(Data), Secrets, _ => new FakeDictationPipeline(), new FakeRecorder(), new CaptureSink());
-        Vm = new SetupViewModel(new SettingsViewModel(Host.Controller, store?.Invoke(Secrets) ?? Secrets, new FakeAccessChecker(), ["USB-Mikrofon"]),
+        Vm = new SetupViewModel(new SettingsViewModel(Host.Controller, store?.Invoke(Secrets) ?? Secrets, checker ?? new FakeAccessChecker(), ["USB-Mikrofon"]),
             new SetupState(Data), new FakeAutostart(), null, null, true, "whisperloom toggle");
         Vm.CloseRequested += () => Closed++;
     }

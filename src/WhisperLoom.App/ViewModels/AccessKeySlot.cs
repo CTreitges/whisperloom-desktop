@@ -37,8 +37,10 @@ internal enum KeyDeletion
 /// <param name="queue">Reiht Zugriffe hinter laufendes Speichern ein (<see cref="SettingsViewModel.Pending"/>); null = sofort.</param>
 /// <param name="savesAtOnce">Einstellungsfenster (<see cref="SettingsViewModel.AutoSave"/>): „Löschen“ gilt sofort, nicht erst mit „Fertig“.</param>
 /// <param name="known">Gespeichertes Ziel, wie es das Fenster kennt; weicht das echte ab, kam es samt Key von außen (CLI, Abgleich).</param>
+/// <param name="locked">Hat die IT den Key jetzt gesperrt? Dann gilt ihrer, ein wartender verfällt.</param>
 internal sealed class AccessKeySlot(string name, ISecretStore store, Func<AccessTarget> shown, Func<AccessTarget>? saved = null,
-    Func<Func<Task>, Task>? queue = null, Func<bool>? savesAtOnce = null, Func<AccessTarget>? known = null)
+    Func<Func<Task>, Task>? queue = null, Func<bool>? savesAtOnce = null, Func<AccessTarget>? known = null,
+    Func<bool>? locked = null)
 {
     /// <summary>Auswahl → was für sie statt der Ablage gilt.</summary>
     private readonly Dictionary<string, Held> _held = new(StringComparer.Ordinal);
@@ -140,11 +142,14 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
         return true;
     });
 
-    /// <summary>Neue Arbeitskopie: einen wartenden Key mitnehmen, wenn sie dasselbe Ziel zeigt.</summary>
+    /// <summary>
+    /// Neue Arbeitskopie: einen wartenden Key mitnehmen, wenn sie dasselbe Ziel zeigt. Nicht, wenn die IT den Key inzwischen
+    /// gesperrt hat, und keine Löschung, die einem anderen Key galt.
+    /// </summary>
     public void TakeHeld(AccessKeySlot old)
     {
         var target = shown();
-        if (old.IsShown(target) && old.HeldFor(target) is { } held)
+        if (!IsLocked && old.IsShown(target) && old.HeldFor(target) is { } held && !IsForeignDelete(held, saved!()))
         {
             _held[target.Choice] = held;
         }
@@ -158,8 +163,11 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
     public async Task ReleaseAsync(AccessTarget next, bool fits)
     {
         var old = saved!();
-        _switched = old.Choice != next.Choice || (IsOutdated && !old.Matches(next));
-        if (_switched && !fits && await Own.GetAsync(name, CancellationToken.None) is { } key)
+        // Vor dem Speichern prüfen: Danach ist das gezeigte Ziel das gespeicherte, und der Key der IT ginge mit der Vormerkung.
+        var dropped = _held.TryGetValue(next.Choice, out var held) && IsForeignDelete(held, old) && _held.Remove(next.Choice);
+        var leaves = old.Choice != next.Choice || (IsOutdated && !old.Matches(next));
+        _switched = leaves || dropped;
+        if (leaves && !fits && await Own.GetAsync(name, CancellationToken.None) is { } key)
         {
             await store.DeleteAsync(name, CancellationToken.None);
             _released = (old, key);
@@ -188,6 +196,10 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
             _released = null;
         }
         var target = shown();
+        if (IsLocked && _held.Remove(target.Choice))
+        {
+            return true;
+        }
         // Eine Vormerkung gilt auch, wenn die IT die gezeigte Adresse nicht zuließ: Gemeint war der Key des noch gespeicherten Ziels.
         if (HeldFor(target) is { } held && (IsSaved(target) || (held is { Key: null, NewOnly: false, Home: { } home } && saved!().Matches(home))))
         {
@@ -222,6 +234,11 @@ internal sealed class AccessKeySlot(string name, ISecretStore store, Func<Access
 
     /// <summary>Was wirklich gespeichert ist: Unter Firmen-Verwaltung liefert die Ablage beim Lesen evtl. den Firmen-Key.</summary>
     private ISecretStore Own => (store as CompanySecretStore)?.UserStore ?? store;
+
+    private bool IsLocked => locked?.Invoke() == true;
+
+    /// <summary>Vorgemerkte Löschung, seit der von außen ein anderes Ziel samt Key kam: Gemeint war der vorige Key.</summary>
+    private static bool IsForeignDelete(Held held, AccessTarget stored) => held is { Key: null, Home: { } home } && !home.Matches(stored);
 
     private bool IsShown(AccessTarget target) => shown().Matches(target);
 

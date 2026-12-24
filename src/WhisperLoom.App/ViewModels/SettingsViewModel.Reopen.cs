@@ -66,6 +66,7 @@ public sealed partial class SettingsViewModel
         }
         var fresh = Reopen(start);
         fresh._baseline = live;
+        fresh.KeepKnownTargets(this);
         if (addressOnly)
         {
             // Das Feld nahm die Adresse an, also stört nur das http:// (SettingsValidation.BaseUrl gegen SyncValidator).

@@ -17,6 +17,27 @@ public sealed partial class SettingsViewModel
     /// <summary>Zuletzt gezeigte Adresse (und im Assistenten das Modell) je Zugang und Anbieter.</summary>
     private readonly Dictionary<(string Section, string ProviderId), (string BaseUrl, string Model)> _left = [];
 
+    /// <summary>
+    /// Ziel je Key, das der Nutzer zuletzt gespeichert gesehen hat, wenn seine Eingaben gegen ein neues Ziel der IT stehen
+    /// blieben (<see cref="ReopenWithEdits"/>). Der Key der IT gehört dann nicht zur gezeigten Adresse.
+    /// </summary>
+    private readonly Dictionary<string, AccessTarget> _seen = new(StringComparer.Ordinal);
+
+    private AccessTarget KnownTarget(string name) => _seen.GetValueOrDefault(name) ?? TargetOf(_baseline, name);
+
+    /// <summary>Neue Arbeitskopie mit den Eingaben der alten: Kam von außen ein anderes Ziel, als sie zeigt, bleibt dessen Key fremd.</summary>
+    private void KeepKnownTargets(SettingsViewModel old)
+    {
+        foreach (var name in SecretNames.All)
+        {
+            var (known, stored) = (old.KnownTarget(name), TargetOf(_baseline, name));
+            if (!stored.Matches(known) && !stored.Matches(TargetOf(_s, name)))
+            {
+                _seen[name] = known;
+            }
+        }
+    }
+
     private IEnumerable<KeyFieldViewModel> AccessKeyFields => [SttKey, SttFallbackKey, LlmKey, LlmFallbackKey];
 
     /// <summary>
@@ -45,7 +66,7 @@ public sealed partial class SettingsViewModel
     private KeyFieldViewModel AccessKey(string name)
     {
         var field = new KeyFieldViewModel(name, _secrets, Checker, () => TargetOf(_s, name), () => TargetOf(_controller.Settings, name), Enqueue,
-            () => AutoSave, () => TargetOf(_baseline, name))
+            () => AutoSave, () => KnownTarget(name), () => LivePolicy.IsLocked("secrets." + name))
         {
             Editable = KeyEditable(name),
             Policy = _policy,

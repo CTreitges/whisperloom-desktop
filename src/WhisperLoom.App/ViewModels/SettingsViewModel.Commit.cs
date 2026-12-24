@@ -175,6 +175,7 @@ public sealed partial class SettingsViewModel
         if (await ApplyAsync(SettingsMerge.Apply(_controller.Settings, candidate, WithTargets(changed))))
         {
             _baseline = candidate;
+            _seen.Clear();
         }
     }
 

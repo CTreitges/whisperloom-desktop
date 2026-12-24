@@ -152,6 +152,26 @@ public sealed class SetupReloadKeyTest
     }
 
     [AvaloniaFact]
+    public async Task A_corrected_address_keeps_its_key_after_a_finish_that_could_not_save()
+    {
+        GatedStore? store = null;
+        using var rig = new SetupReloadRig(store: s => store = new GatedStore(s));
+        Choose(rig, ProviderCatalog.CustomId, Rejected);
+        await SaveKeyAsync(rig.Vm, TypedKey);
+        await rig.ProvisionAsync(LockedLanguage);
+        rig.Vm.Settings.Local.Engine = rig.Vm.Settings.Local.Engines.Single(e => e.Value == "offline");
+        store!.Broken = true;
+        await rig.Vm.FinishCommand.ExecuteAsync(null);
+        Assert.Equal((Loc.Instance["Key_StoreError"], 0), (rig.Vm.Status, rig.Closed)); // nichts gespeichert
+
+        store.Broken = false;
+        rig.Vm.Settings.Local.Engine = rig.Vm.Settings.Local.Engines.Single(e => e.Value == "online");
+        rig.Vm.ServerUrl = Private;
+
+        Assert.Equal((Private, TypedKey), await DictationAsync(await rig.FinishAsync(), rig.Secrets));
+    }
+
+    [AvaloniaFact]
     public async Task The_error_of_a_rejected_address_stays_when_the_field_is_only_visited()
     {
         using var rig = new SetupReloadRig();

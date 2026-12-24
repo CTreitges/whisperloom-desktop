@@ -258,6 +258,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (await ApplyAsync(merged))
         {
             _baseline = result;
+            _seen.Clear();
             if (SaveStatus == Loc.Instance["Settings_Saved"] && AccessKeyFields.Any(f => f.Slot.IsHeld))
             {
                 SaveStatus = Loc.Instance["Key_NotSaved"]; // z. B. von IT gesperrte Adresse: nicht still verlieren
