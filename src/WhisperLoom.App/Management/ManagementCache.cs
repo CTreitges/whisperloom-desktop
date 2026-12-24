@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using WhisperLoom.App.Updates;
 
 namespace WhisperLoom.App.Management;
 
@@ -47,6 +48,11 @@ public sealed class ManagementCache(string dataDir)
                 ProxyBaseUrl = o["proxyBaseUrl"]?.GetValue<string>();
                 SyncIntervalSec = o["syncIntervalSec"]?.GetValue<int>() is int n and >= 60 ? n : DefaultSyncIntervalSec;
                 KeyTargets = ReadTargets(o["keyTargets"] as JsonObject);
+                // F3: Eine andere App-Version hat Felder verworfen, die diese vielleicht kennt. Mit dem ETag käme nur 304.
+                if (o["incompleteFor"]?.GetValue<string>() is { } version && version != AppVersion.Current)
+                {
+                    ETag = null;
+                }
             }
         }
         catch (Exception e) when (e is JsonException or IOException or InvalidOperationException or FormatException)
@@ -58,7 +64,9 @@ public sealed class ManagementCache(string dataDir)
     }
 
     /// <summary>Speichert den Stand nach einem Abgleich mit 200.</summary>
-    public void Save(string? etag, JsonObject config, IReadOnlyDictionary<string, KeyTarget>? keyTargets = null)
+    /// <param name="incomplete">Felder der Antwort wurden verworfen (<see cref="ConfigFields"/>): Der ETag gilt dann nur für
+    /// diese App-Version, nach einem Update holt der erste Abgleich die volle Konfiguration.</param>
+    public void Save(string? etag, JsonObject config, IReadOnlyDictionary<string, KeyTarget>? keyTargets = null, bool incomplete = false)
     {
         var copy = (JsonObject)config.DeepClone();
         copy.Remove("secrets");
@@ -77,6 +85,7 @@ public sealed class ManagementCache(string dataDir)
             ["proxyBaseUrl"] = ProxyBaseUrl,
             ["syncIntervalSec"] = SyncIntervalSec,
             ["keyTargets"] = targets,
+            ["incompleteFor"] = incomplete ? AppVersion.Current : null,
             ["config"] = copy,
         };
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);

@@ -308,6 +308,109 @@ public sealed class SyncAllowlistTest
         Assert.True(plan.Policy.IsLocked("refine.stage"));
     }
 
+    /// <summary>
+    /// Review-Fund: Ein leer gestrichener Abschnitt blieb als <c>{}</c> stehen und zählte als Wert des ganzen Abschnitts;
+    /// <c>lockSettings: true</c> sperrte dann alle seine Felder auf den Gerätewerten statt nur das gestrichene.
+    /// </summary>
+    [Fact]
+    public void Leer_gestrichener_Abschnitt_sperrt_mit_lockSettings_nicht_den_ganzen_Abschnitt()
+    {
+        var plan = Plan("""{"stt":{"readTimeoutSec":120},"refine":{"stage":"polish","slots":["a"]}}""", policy: """{"lockSettings":true}""");
+
+        Assert.True(plan.CanApply, string.Join("; ", plan.Errors));
+        Assert.Equal(["refine.slots", "stt.readTimeoutSec"], plan.StrippedFields.Order(StringComparer.Ordinal));
+        Assert.False(plan.Policy.IsLocked("stt.readTimeoutSec"));
+        Assert.False(plan.Policy.IsLocked("stt.model"));
+        Assert.False(plan.Policy.IsLocked("refine.slots"));
+        Assert.True(plan.Policy.IsLocked("refine.stage"));
+    }
+
+    /// <summary>
+    /// Review-Fund: Eine Vorgabe auf einem leer gestrichenen Abschnitt galt als vom Nutzer geändert und hielt jede spätere
+    /// Vorgabe der Firma in diesem Abschnitt auf. Der gespeicherte Abschnitt <c>desktop</c> auf dem Gerät gehört zum Ablauf.
+    /// </summary>
+    [Fact]
+    public void Vorgabe_auf_leer_gestrichenem_Abschnitt_haelt_spaetere_Vorgaben_nicht_auf()
+    {
+        var own = new WhisperLoomSettings();
+        SettingsStore.SetDesktop(own, new DesktopSettings { UpdateChannel = "beta" });
+
+        var first = Plan("""{"desktop":{"updateChannel":"test"}}""", policy: """{"levels":{"desktop":"default"}}""", current: own);
+
+        Assert.True(first.CanApply, string.Join("; ", first.Errors));
+        Assert.Empty(first.Settings!.Management.Overrides);
+
+        var second = Plan("""{"desktop":{"proxyMode":"off"}}""", policy: """{"levels":{"desktop.proxyMode":"default"}}""", current: first.Settings);
+
+        Assert.True(second.CanApply, string.Join("; ", second.Errors));
+        var desktop = SettingsStore.Desktop(second.Settings!);
+        Assert.Equal(("beta", "off"), (desktop.UpdateChannel, desktop.ProxyMode));
+    }
+
+    /// <summary>
+    /// Review-Fund: Jede Form der Richtlinie, die nur noch auf Gestrichenes zeigt, geht mit: Stufe in anderer Schreibweise
+    /// (die Richtlinie vergleicht ohne Groß-/Kleinschreibung), Pfadliste in <c>lockSettings</c>, Abschnitt ohne Rest.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"levels":{"Stt.ReadTimeoutSec":"fixed"}}""")]
+    [InlineData("""{"levels":{"Stt.ReadTimeoutSec":"default"}}""")]
+    [InlineData("""{"levels":{"stt":"fixed"}}""")]
+    [InlineData("""{"levels":{"STT":"default"}}""")]
+    [InlineData("""{"lockSettings":["stt.readTimeoutSec"]}""")]
+    [InlineData("""{"lockSettings":["Stt"]}""")]
+    public void Richtlinie_auf_Gestrichenes_sperrt_nichts_auf_dem_Geraet(string policy)
+    {
+        var plan = Plan("""{"stt":{"readTimeoutSec":120},"refine":{"stage":"polish"}}""", policy: policy);
+
+        Assert.True(plan.CanApply, string.Join("; ", plan.Errors));
+        Assert.False(plan.Policy.IsLocked("stt.readTimeoutSec"));
+        Assert.False(plan.Policy.IsLocked("stt.model"));
+        Assert.Equal("polish", plan.Settings!.Refine.Stage);
+    }
+
+    /// <summary>Gegenprobe: Bleibt im Abschnitt ein erlaubtes Feld übrig, gilt die Stufe des Abschnitts weiter.</summary>
+    [Fact]
+    public void Stufe_auf_einem_Abschnitt_mit_Rest_bleibt()
+    {
+        var plan = Plan("""{"stt":{"readTimeoutSec":120,"providerId":"openai"}}""", policy: """{"levels":{"stt":"fixed"}}""");
+
+        Assert.True(plan.CanApply, string.Join("; ", plan.Errors));
+        Assert.True(plan.Policy.IsLocked("stt.providerId"));
+    }
+
+    /// <summary>
+    /// Review-Fund: Mit dem ETag käme ein Feld, das nur diese App-Version nicht kennt, auch nach dem Update nie an (304).
+    /// Wurde etwas verworfen, gilt der ETag deshalb nur für dieselbe App-Version; ohne Verworfenes bleibt er gültig.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ETag_gilt_nach_einem_App_Update_nur_wenn_nichts_verworfen_wurde(bool unknownField)
+    {
+        using var r = new ManagementRig();
+        r.Server.AutoApprove = true;
+        if (unknownField)
+        {
+            r.Server.Settings["stt"] = new JsonObject { ["neuesFeld"] = "x" };
+        }
+        await r.JoinAsync();
+
+        // Gleiche Version: weiter 304 statt jedes Mal die volle Antwort.
+        var same = new ManagementCache(r.F.DataDir).Load();
+        Assert.NotNull(same.ETag);
+
+        // Die Datei stammt von einer anderen App-Version.
+        var file = JsonNode.Parse(File.ReadAllText(same.FilePath))!.AsObject();
+        Assert.Equal(unknownField, file["incompleteFor"] is not null);
+        if (unknownField)
+        {
+            file["incompleteFor"] = "0.0.1-alt";
+        }
+        File.WriteAllText(same.FilePath, file.ToJsonString());
+
+        Assert.Equal(unknownField, new ManagementCache(r.F.DataDir).Load().ETag is null);
+    }
+
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

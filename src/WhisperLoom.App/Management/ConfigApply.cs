@@ -51,6 +51,32 @@ public static class ConfigApply
 {
     private static readonly string[] Sections = ["stt", "sttFallback", "llm", "llmFallback"];
 
+    /// <summary>
+    /// Entfernt aus <c>policy.levels</c> und der Liste <c>policy.lockSettings</c> jeden Pfad, der nur noch auf Gestrichenes
+    /// zeigt: ein gestrichenes Feld, etwas darunter oder einen Abschnitt, von dem nach dem Streichen nichts übrig ist.
+    /// Verglichen wird wie in der Richtlinie ohne Groß-/Kleinschreibung (<see cref="ManagedPaths"/>).
+    /// </summary>
+    private static void DropFromPolicy(SyncDocument file, IReadOnlyList<string> stripped)
+    {
+        bool Gone(string path) => stripped.Any(s => ManagedPaths.IsAtOrBelow(path, s)
+            || (ManagedPaths.IsAtOrBelow(s, path) && ManagedPaths.Find(file.Settings, path) is null));
+
+        if (file.Policy?["levels"] is JsonObject levels)
+        {
+            foreach (var path in levels.Select(l => l.Key).Where(Gone).ToList())
+            {
+                levels.Remove(path);
+            }
+        }
+        if (file.Policy?["lockSettings"] is JsonArray locks)
+        {
+            foreach (var entry in locks.Where(n => n is JsonValue v && v.TryGetValue<string>(out var path) && Gone(path)).ToList())
+            {
+                locks.Remove(entry);
+            }
+        }
+    }
+
     /// <param name="storedKeys">Namen der eigenen Keys im rohen Nutzer-Store (<see cref="StoredKeyCandidates"/>); null = alle
     /// Zugänge und eigenen Anbieter gelten als gespeichert (lieber einmal zu viel löschen).</param>
     public static ConfigPlan Plan(WhisperLoomSettings current, JsonObject config, long nowMs, IReadOnlyCollection<string>? storedKeys = null)
@@ -67,14 +93,7 @@ public static class ConfigApply
             stripped = ConfigFields.Strip(file.Settings);
             // Was gestrichen ist, hinterlässt auch keine Stufe (sonst „Vorgabe ohne Wert“ für die ganze Antwort bzw. eine
             // Sperre auf dem Gerätewert) und keinen Namen bei den abgeschalteten Modellen (deren Pfade gehen ins Log).
-            if (file.Policy?["levels"] is JsonObject levels)
-            {
-                foreach (var path in levels.Select(l => l.Key)
-                    .Where(p => stripped.Any(s => p == s || p.StartsWith(s + ".", StringComparison.Ordinal))).ToList())
-                {
-                    levels.Remove(path);
-                }
-            }
+            DropFromPolicy(file, stripped);
             file = file with { RetiredModels = [.. (file.RetiredModels ?? []).Where(p => ConfigFields.Allowed.Contains(p))] };
             // Keine Drops hier: die zählen erst nach Attach/Detach auf dem Endstand (unten).
             plan = Provisioning.Plan(current, file, []);

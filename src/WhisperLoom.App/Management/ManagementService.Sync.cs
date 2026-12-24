@@ -160,7 +160,7 @@ public sealed partial class ManagementService
         {
             await user.DeleteAsync(drop.Name, ct).ConfigureAwait(false);
         }
-        cache.Save(response.ETag, response.Body, plan.KeyTargets);
+        cache.Save(response.ETag, response.Body, plan.KeyTargets, incomplete: plan.StrippedFields.Count > 0);
         await target.SaveAsync(plan.Settings!, plan.Policy).ConfigureAwait(false);
         LastError = null;
         // F3: verworfene Felder nur als Zahl (die Namen stammen vom Server); unlock = der Server hat „Nach Anweisung“ freigeschaltet.
