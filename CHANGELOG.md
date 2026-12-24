@@ -115,7 +115,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Import and provisioning** reject a file with a wrong type in `desktop` (e.g. text for `stageFontSize`) and name the field.
   Before, such a file was applied and silently switched the app to the system proxy, even if the proxy was locked.
 - **Company server portal**: rejects a proxy address the app cannot use, e.g. with a `/` in the password, and says so next to
-  the field. Before, every device rejected the whole configuration, including new locks. This also applies to the
+  the field. Host names with special characters must be written as `xn--…`. Before, every device rejected the whole
+  configuration, including new locks. This also applies to the
   configuration file: a server with such an address in it reports the field and does not start. If a device rejects a
   configuration, its log now names the fields (`management.invalid_field`), never their values.
 - **Company page**: shows when a background sync received an unusable configuration. After a failed “Connect” the form stays
