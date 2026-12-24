@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json.Nodes;
+using Avalonia.Headless.XUnit;
 using WhisperLoom.App.Cli;
 using WhisperLoom.App.Instance;
 using WhisperLoom.Core.Testing;
@@ -216,7 +217,8 @@ public sealed class IpcRunOnceTest
         AssertHonest("toggle", result);
     }
 
-    [Fact]
+    /// <summary>Auf dem UI-Thread: Der Start der App setzt die Sprache, und Fenster anderer Tests hören darauf.</summary>
+    [AvaloniaFact]
     public async Task The_status_of_the_app_stays_readable_for_the_longest_selection()
     {
         var data = Path.Combine(Path.GetTempPath(), "wl-once-host-" + Guid.NewGuid().ToString("N"));
@@ -239,7 +241,10 @@ public sealed class IpcRunOnceTest
         }
         finally
         {
-            Directory.Delete(data, recursive: true);
+            if (Directory.Exists(data)) // sonst verdeckte das Aufräumen einen früheren Fehler
+            {
+                Directory.Delete(data, recursive: true);
+            }
         }
     }
 
