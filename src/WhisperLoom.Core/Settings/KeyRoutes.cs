@@ -143,7 +143,7 @@ public static class KeyRoutes
             // Ohne eigene Adresse erbt ein Zugang die eines anderen mit demselben Anbieter.
             var stays = a.BaseUrl.Length > 0 ? a.BaseUrl == was.BaseUrl : saved.Contains(access.BaseUrl.Trim());
             var origin = Origin(access.BaseUrl);
-            var changed = a.ProviderId != was.ProviderId || (was.Access is { } earlier && Origin(earlier.BaseUrl) != origin);
+            var changed = a.ProviderId != was.ProviderId || was.Access is not { } earlier || Origin(earlier.BaseUrl) != origin;
             if (stays && changed && origin != Origin(access.Provider.BaseUrl) && Host(access.BaseUrl) is { Length: > 0 } host)
             {
                 kept.Add(new KeptAddress(a.Section, access.Provider.Id, host));
@@ -165,7 +165,10 @@ public static class KeyRoutes
     }
 
     /// <summary>Nur der Host, in ASCII-Schreibweise (fremde Schriftzeichen als <c>xn--…</c>): nie Nutzerteil, Pfad oder Abfrage.</summary>
-    private static string Host(string url) => Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) ? u.IdnHost : "";
+    private static string Host(string url) =>
+        !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) ? ""
+        : u.HostNameType == UriHostNameType.IPv6 ? u.IdnHost.Split('%')[0] // die Zonen-Kennung ist freier Text
+        : u.IdnHost;
 
     /// <summary>Schema, Host und Port in Kleinbuchstaben; keine gültige URL bleibt, wie sie ist.</summary>
     internal static string Origin(string url) =>

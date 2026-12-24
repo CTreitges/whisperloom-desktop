@@ -53,7 +53,8 @@ Richtlinie), Modell `src/WhisperLoom.Core/Contracts/Settings/WhisperLoomSettings
   Textverbesserung und eingeschaltete Fallbacks. Die Antwort eines Textmodells wird eingefügt bzw. getippt.
 - **Nur `*.providerId` in der Datei:** Fehlende Felder bleiben, also auch eine gespeicherte `*.baseUrl`. Der Zugang geht dann
   weiter an diesen Server und nicht zum genannten Anbieter. Vorschau, `import` und `provision` nennen dafür den Host. Soll
-  das Ziel wechseln, `*.baseUrl` mitgeben (`""` = Server des Anbieters).
+  das Ziel wechseln, `*.baseUrl` mitgeben (`""` = Server des Anbieters; bei `llm` und den Fallbacks
+  mit demselben Anbieter wie die Erkennung aber deren Adresse).
 - **Gerätebezogene Ziele** übernimmt ein Import nie: `stt.vocabularyFile` und `local.ollamaUrl` (Adresse der lokalen
   Textverbesserung), dazu `local.ollamaMaxContext` (hängt vom Grafikspeicher des Rechners ab). Ein Export enthält `stt.vocabularyFile` nicht.
 - **W2, gerätebezogen:** `offline.customModels` (Dateipfade), `local.servers` (Ziele für Diktattext) und `local.textServer` übernimmt kein

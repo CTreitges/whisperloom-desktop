@@ -85,6 +85,23 @@ public class KeptAddressTest
     }
 
     [Fact]
+    public void Fallback_switched_on_by_the_file_is_named_when_it_inherits_the_kept_address()
+    {
+        var kept = Kept("""{"stt":{"providerId":"openai"},"sttFallback":{"enabled":true,"providerId":"openai"}}""", OwnServer());
+
+        Assert.Equal(["stt", "sttFallback"], kept.Select(k => k.Section));
+    }
+
+    [Fact]
+    public void Zone_of_an_ipv6_address_is_left_out()
+    {
+        var current = OwnServer();
+        current.Stt.BaseUrl = "https://[fe80::1%eth0]/v1";
+
+        Assert.Equal("fe80::1", Assert.Single(Kept("""{"stt":{"providerId":"openai"}}""", current)).Host);
+    }
+
+    [Fact]
     public void Same_as_recognition_is_named_once()
     {
         var current = OwnServer();
