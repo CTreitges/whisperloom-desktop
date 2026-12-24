@@ -194,17 +194,19 @@ public sealed class SelectionFlowTest : IDisposable
         Assert.Equal(OutputHint.Copied, InsertOutcome.TargetGone.Hint());
     }
 
-    [AvaloniaFact]
-    public async Task Ohne_KI_Ergebnis_bleibt_die_Markierung_und_ein_Fehler_wird_gezeigt()
+    [AvaloniaTheory]
+    [InlineData(Core.Testing.FakeFailure.Refine, "Selection_Failed")]
+    [InlineData(Core.Testing.FakeFailure.RefineNoKey, "Selection_NoKey")]
+    public async Task Ohne_KI_Ergebnis_bleibt_die_Markierung_und_ein_Fehler_wird_gezeigt(Core.Testing.FakeFailure failure, string key)
     {
         _rig.Keys.Selection = "Original";
-        _f.Pipeline.Failure = Core.Testing.FakeFailure.Refine;
+        _f.Pipeline.Failure = failure;
         await _flow.HandleAsync(HotkeyAction.Selection);
         _flow.PickerKey(Key(Hotkey.VkReturn));
         await WaitIdleAsync();
 
         Assert.Equal("", _rig.Keys.Target);
-        Assert.Equal(Loc.Instance["Selection_Failed"], _ui.Hints[^1].Message);
+        Assert.Equal(Loc.Instance[key], _ui.Hints[^1].Message);
         Assert.Empty(await _f.History.ListAsync(CancellationToken.None));
     }
 

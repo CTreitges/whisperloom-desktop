@@ -46,9 +46,13 @@ Christof 02.11.2026 (Vorfall: das nächste Diktat sollte starten, eingefügt wur
 
 ## Verhalten: Key-Vererbung an die Textverbesserung (WL-SCHLUESSELZIEL)
 
+Wer welchen Key erbt, entscheiden beide Plattformen gleich: nur bei leerer Adresse oder gleichem Schema, Host und Port, auch bei
+festen Anbietern (Android #93, Christof 24.12.2026: „Nur beim selben Server“).
+
 | Android | Desktop | Begründung |
 |---|---|---|
-| `AccessResolver.resolveLlm` und beide Ersatz-Zugänge: gleicher Anbieter ohne eigenen Key erbt ihn nur bei gleichem Schema, Host und Port (oder leerer Adresse), auch bei festen Anbietern (Android #93) | Bei „Eigener Server“ und Ollama ebenso (Ersatz-Zugänge: nur bei gleicher Adresse); bei festen Anbietern erbt der Desktop ihn noch bei jeder Adresse. Offen, folgt getrennt | Stehen Erkennung und Text auf „Eigener Server“ mit verschiedenen Adressen, ging Server As Key an Server B, obwohl das Key-Feld „Kein Key gespeichert“ zeigt. Bei festen Anbietern verwirft der Import den gespeicherten Key der Erkennung nur, wenn für den Zugang mit der fremden Adresse kein eigener Key gespeichert ist; ein erst danach eingegebener Key wird auch dorthin geschickt. `derKeyEinesKatalogAnbietersGehtNieAnEineFremdeAdresse` wird mit dem Fix übertragen |
+| Fehlt der Key deshalb, kommt der Rohtext mit der Fehlermeldung des Servers | Eigener Hinweis nach dem Diktat, bei der Markierung, beim Umschreiben und im Verlauf (`RefineNotice.RawNoKey`, bei HTTP 401 oder 403; bei lokaler Erkennung ohne Anfrage, wenn der Online-Zugang gefragt war und kein lokales Textmodell einspringt). In den Einstellungen steht unter dem Anbieter, für welchen Server der Key fehlt (`Key_MissingHere`) | Sonst fällt die Textverbesserung nach dem Update aus, ohne dass jemand sieht, was zu tun ist |
+| Bei einem festen Anbieter mit fremder Adresse steht immer eine Warnung mit dem Host (`sec_foreign_server`); ein Nutzerteil in der Adresse wird abgelehnt | Der Server steht nur im Hinweis auf den fehlenden Key und in der Import-Vorschau; ein Nutzerteil ist erlaubt | Bestand, offen |
 
 ## Verhalten: Stufen-Auflösung und Ollama-Kontext (TS-WSTUFEN)
 

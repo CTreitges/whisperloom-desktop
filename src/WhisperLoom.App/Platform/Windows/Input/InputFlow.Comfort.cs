@@ -230,7 +230,7 @@ public sealed partial class InputFlow
     internal static Pill.HintTone ToneOf(string key) => key switch
     {
         "Recording_Capped" or "Output_Hint_Password" or "Rewrite_TargetChanged" or "Rewrite_Locked" or "Selection_StageUnavailable"
-            or "Nav_ModesLockedHint" or HttpClients.InvalidAddressKey or HttpClients.InvalidManagedKey
+            or "Output_Hint_RawNoKey" or "Output_Hint_CopiedRawNoKey" or "Nav_ModesLockedHint" or HttpClients.InvalidAddressKey or HttpClients.InvalidManagedKey
                 or SettingsRecovery.NoticeKey or SettingsRecovery.ResetKey or SettingsRecovery.NoCopyKey
                 or SettingsRecovery.ResetNoCopyKey => Pill.HintTone.Warning,
         _ when key.StartsWith("Error_", StringComparison.Ordinal) || key == "Overlay_Error" => Pill.HintTone.Error,

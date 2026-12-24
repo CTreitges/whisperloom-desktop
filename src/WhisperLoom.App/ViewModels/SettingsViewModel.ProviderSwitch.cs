@@ -102,7 +102,8 @@ public sealed partial class SettingsViewModel
 
     /// <summary>
     /// Hinweis unter dem Anbieter, was der Zugang von einem anderen mit demselben Anbieter übernimmt: ohne eigene Adresse dessen
-    /// Adresse, ohne eigenen Key dessen Key. Beides ist sonst nirgends zu sehen.
+    /// Adresse, ohne eigenen Key dessen Key. Beides ist sonst nirgends zu sehen. Steht hier ein anderer Server, geht der Key nicht
+    /// mit: Dann nennt der Hinweis den Server, damit niemand den Key des Anbieters einer fremden Adresse aus einer Datei gibt.
     /// </summary>
     public string SttFallbackAddressHint => AddressHint(SecretNames.SttFallback);
     public string LlmAddressHint => AddressHint(SecretNames.Llm);
@@ -117,12 +118,16 @@ public sealed partial class SettingsViewModel
         }
         // Namen statt Keys (wie KeyRoutes): Der aufgelöste Zugang verrät, wessen Key mitgeht.
         string Mark(KeyFieldViewModel field) => field.IsSet ? field.Name : "";
-        var key = Resolved(_s, section, new AccessKeys(Mark(SttKey), Mark(SttFallbackKey), Mark(LlmKey), Mark(LlmFallbackKey))).ApiKey;
+        var access = Resolved(_s, section, new AccessKeys(Mark(SttKey), Mark(SttFallbackKey), Mark(LlmKey), Mark(LlmFallbackKey)));
+        var key = access.ApiKey;
         var url = ConfigApply.Access(_s, section).BaseUrl.Length == 0 ? TargetOf(_s, name).BaseUrl : "";
         return string.Join(" ", new[]
         {
             url.Length > 0 ? Loc.Instance.Format("Address_Inherited", url) : "",
             key.Length > 0 && key != name ? Loc.Instance["Key_Inherited"] : "",
+            access.KeyElsewhere && KeyEditable(name) && ServerUrlCheck.ShownServer(access.BaseUrl) is { Length: > 0 } server
+                ? Loc.Instance.Format("Key_MissingHere", server)
+                : "",
         }.Where(text => text.Length > 0));
     }
 

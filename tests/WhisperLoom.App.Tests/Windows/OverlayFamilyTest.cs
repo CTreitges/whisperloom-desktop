@@ -247,6 +247,8 @@ public sealed class OverlayFamilyTest
     [InlineData("Rewrite_Locked", HintTone.Warning)]
     [InlineData("Recording_Long", HintTone.Info)]
     [InlineData("Output_Hint_RawOnly", HintTone.Info)]
+    [InlineData("Output_Hint_RawNoKey", HintTone.Warning)] // sagt, was zu tun ist: bleibt stehen
+    [InlineData("Output_Hint_CopiedRawNoKey", HintTone.Warning)]
     public void Art_des_Hinweises_aus_dem_Schluessel(string key, HintTone tone) =>
         Assert.Equal(tone, InputFlow.ToneOf(key));
 

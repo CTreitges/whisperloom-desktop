@@ -96,7 +96,7 @@ public sealed partial class DictationController
             var refined = await _pipeline.RefineAsync(selection.Trim(), language, refinement, ct);
             if (!refined.Refined)
             {
-                Fail("Selection_Failed", "RefineSkipped");
+                Fail(refined.Notice == RefineNotice.RawNoKey ? "Selection_NoKey" : "Selection_Failed", "RefineSkipped");
                 _log.Event("selection", ("status", "error"), ("errorClass", "RefineSkipped"), ("stage", LogStage(stage)));
                 return "error";
             }
@@ -117,7 +117,7 @@ public sealed partial class DictationController
             {
                 await AddSelectionHistoryAsync(selection, text, language, refined);
             }
-            _log.Event("selection", ("status", LastErrorClass is null ? "ok" : "error"), ("stage", LogStage(stage)), ("model", refined.Model),
+            _log.Event("selection", ("status", LastErrorClass is null ? "ok" : "error"), ("stage", LogStage(stage)), ("model", AppLog.ModelName(refined.Model)),
                 ("selectionChars", selection.Length), ("processingMs", watch.ElapsedMilliseconds), ("output", _output.Kind));
             return LastErrorClass is null ? "done" : "error";
         }

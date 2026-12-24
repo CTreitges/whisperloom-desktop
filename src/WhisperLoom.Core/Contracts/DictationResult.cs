@@ -14,6 +14,9 @@ public enum RefineNotice
     /// <summary>Ein Modus war gewählt, die KI ist aber ausgefallen: Es kam der Rohtext.</summary>
     RawOnly,
 
+    /// <summary>Wie <see cref="RawOnly"/>, weil an der Adresse des KI-Anbieters der Key fehlt.</summary>
+    RawNoKey,
+
     /// <summary>Die KI hat geantwortet und nichts geändert.</summary>
     Unchanged,
 }
@@ -35,6 +38,7 @@ public enum RefineNotice
 /// aus der Erkennung. Gezählt wird nach <c>TextCleanup</c>; was dort abgelehnt wird (zu lang, abgeschnitten), fehlt. Nur fürs Log.
 /// </param>
 /// <param name="Unchanged">Die KI hat den Rohtext so zurückgegeben, wie er war (Leerzeichen zählen nicht, Zeilenumbrüche schon).</param>
+/// <param name="KeyMissing">Ohne KI, weil der Zugang keinen Key hat (<see cref="Api.ApiAccess.KeyElsewhere"/>); nur mit <paramref name="Skipped"/>.</param>
 public sealed record RefinedText(
     Refinement Refinement,
     string Text,
@@ -43,17 +47,18 @@ public sealed record RefinedText(
     string? Note = null,
     string? SkippedClass = null,
     int ControlChars = 0,
-    bool Unchanged = false)
+    bool Unchanged = false,
+    bool KeyMissing = false)
 {
     /// <summary>Mit KI bearbeitet.</summary>
     public bool Refined => Model is not null;
 
     /// <summary>Hinweis für den Nutzer; <see cref="RefineNotice.None"/> auch, wenn er die KI selbst übersprungen hat.</summary>
-    public RefineNotice Notice => Skipped is not null ? RefineNotice.RawOnly : Unchanged ? RefineNotice.Unchanged : RefineNotice.None;
+    public RefineNotice Notice => Skipped is not null ? KeyMissing ? RefineNotice.RawNoKey : RefineNotice.RawOnly : Unchanged ? RefineNotice.Unchanged : RefineNotice.None;
 
     /// <summary>Ohne Text: ein Log darf nie ein Diktat zeigen.</summary>
     public override string ToString() =>
-        $"RefinedText(refinement={Refinement}, text={Text.Length} Zeichen, model={Model}, skipped={Skipped}, note={Note}, skippedClass={SkippedClass}, controlChars={ControlChars}, unchanged={Unchanged})";
+        $"RefinedText(refinement={Refinement}, text={Text.Length} Zeichen, model={Model}, skipped={Skipped}, note={Note}, skippedClass={SkippedClass}, controlChars={ControlChars}, unchanged={Unchanged}, keyMissing={KeyMissing})";
 }
 
 /// <summary>Ein fertiges Diktat (Port von <c>Dictation</c>): Rohtext der Erkennung und was daraus wurde.</summary>
