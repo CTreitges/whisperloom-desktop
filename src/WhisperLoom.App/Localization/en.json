@@ -31,7 +31,7 @@
   "Company_ConnectDesc": "For companies with their own WhisperLoom server: your IT team gives you the server address and company code.",
   "Company_ConnectFooter": "Without a company you manage everything yourself. Your own shortcuts stay yours even with a company.",
   "Company_Device": "Device ID",
-  "Company_Err_apply_failed": "The company configuration could not be saved on this device. WhisperLoom tries again at the next sync.",
+  "Company_Err_apply_failed": "The company configuration could not be saved on this device. Check free disk space and write access, then restart WhisperLoom.",
   "Company_Err_client_outdated": "WhisperLoom is too old for this server. Update WhisperLoom and connect again.",
   "Company_Err_code_invalid": "Company code unknown or expired. Ask your IT team for a new code.",
   "Company_Err_config_invalid": "The company configuration could not be applied. Let your IT team know.",

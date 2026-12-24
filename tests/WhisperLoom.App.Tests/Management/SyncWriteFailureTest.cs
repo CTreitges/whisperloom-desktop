@@ -137,30 +137,27 @@ public sealed class SyncWriteFailureTest
     }
 
     /// <summary>
-    /// Review-Fund: Die Schleife läuft nach einem Fehler weiter. Lässt sich das Token nicht speichern, darf sie das Gerät nicht
-    /// in jedem Intervall neu anmelden (die Warteplätze der Firma wären nach Stunden voll).
+    /// Review-Fund: Scheitert schon der erste Beitritt am Speichern (Token oder Einstellungen), endet die Schleife wie früher.
+    /// Liefe sie weiter, meldete sie das Gerät in jedem Intervall neu an und holte ein von der IT gelöschtes zurück.
     /// </summary>
-    [Fact]
-    public async Task Token_nicht_speicherbar_meldet_das_Geraet_nur_einmal_an()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Abgleich_Schleife_endet_wenn_der_erste_Beitritt_nicht_gespeichert_werden_kann(bool tokenFails)
     {
         var provisioned = new WhisperLoomSettings();
         provisioned.Management.ServerUrl = FakeManagementServer.Url;
         provisioned.Management.Code = FakeManagementServer.Code;
         using var r = new ManagementRig(provisioned);
-        var store = new FailingStore(r.User) { Fail = true };
-        var service = new ManagementService(r.Target, store, r.Company, r.Server.Api(), r.Cache, r.F.Log, () => r.F.Now);
+        var store = new FailingStore(r.User) { Fail = tokenFails };
+        var target = new FailingTarget(r.Target) { Fail = !tokenFails };
+        var service = new ManagementService(target, store, r.Company, r.Server.Api(), r.Cache, r.F.Log, () => r.F.Now);
         r.Server.AutoApprove = true;
 
-        for (var i = 0; i < 3; i++)
-        {
-            await Assert.ThrowsAsync<IOException>(() => service.SyncAsync(CancellationToken.None));
-        }
-        Assert.Single(r.Server.Devices);
+        await service.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
 
-        store.Fail = false;
-        Assert.Equal(SyncOutcome.Synced, await service.SyncAsync(CancellationToken.None));
-        Assert.Equal(r.Server.Only.Token, r.User.Values[SecretNames.Device]);
-        Assert.Equal("approved", r.Settings.Management.State);
+        Assert.Single(r.Server.Devices);
+        Assert.Equal((ManagementTexts.ApplyFailed, "none"), (service.LastError, r.Settings.Management.State));
     }
 
     /// <summary>Review-Fund: Ein zu langes Intervall hielte Sperre und Widerruf auf bzw. ließe die Schleife an der Wartezeit enden.</summary>
