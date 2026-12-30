@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using WhisperLoom.Core.Contracts;
+using WhisperLoom.Core.Output;
 using WhisperLoom.Core.Prompts;
 
 namespace WhisperLoom.Core.Api;
@@ -38,10 +39,10 @@ public sealed partial class TextCleanup(IEnumerable<string> fillerSyllables, boo
     private static partial Regex Marker();
 
     /// <summary>
-    /// „Nach Anweisung“ und eigene Modi: jede Markierung, die ihre Vorlagen nennen (Diktat, Anweisung, Auftrag), auch mit
-    /// Zufallsteil (Kotlin <c>RefinePrompt.ALL_MARKERS</c>).
+    /// „Nach Anweisung“ und eigene Modi: jede Markierung ohne Zufallsteil, die ihre Vorlagen nennen (Diktat, Anweisung,
+    /// Auftrag). Die mit dem Begrenzer der Anfrage nimmt <see cref="StripRequestMarkers"/>, eine mit fremdem ist Inhalt.
     /// </summary>
-    [GeneratedRegex(@"</?\s*(diktat|dictation|anweisung|auftrag|task)(?:-[a-z0-9]+)?\s*>", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"</?\s*(diktat|dictation|anweisung|auftrag|task)\s*>", RegexOptions.IgnoreCase)]
     private static partial Regex GeneratedMarker();
 
     [GeneratedRegex(@"^(hier|here|sure|klar|gerne?|natürlich|okay|ok|certainly)\b[^\n]*\b(dein|deine|deines|der|die|ihr|your|the)\b[^\n]*\bprompts?\s*:[ \t]*\r?\n", RegexOptions.IgnoreCase)]
@@ -80,11 +81,16 @@ public sealed partial class TextCleanup(IEnumerable<string> fillerSyllables, boo
     /// <summary>Qwen3 &amp; Co. schreiben ihr Nachdenken als &lt;think&gt;…&lt;/think&gt; in den Text — das gehört nie ins Diktat.</summary>
     public static string StripThinking(string content) => ThinkBlock().Replace(content, "", 1);
 
-    /// <summary>Keine oder leere Antwort gilt als gescheitert (<see cref="TextRefiner.MsgEmpty"/>).</summary>
-    /// <exception cref="RefineRejectedException">Unplausibel lange oder leere Ausgabe.</exception>
-    public string Finish(string raw, RefineMode mode, string? output)
+    /// <summary>
+    /// Keine oder leere Antwort gilt als gescheitert (<see cref="TextRefiner.MsgEmpty"/>). Vertrag V10: ebenso eine, in der
+    /// nach dem Säubern noch der Begrenzer der Anfrage steht; dann hat das Modell Teile seiner Anweisung ausgegeben. Im
+    /// fremden Text kommt er nie vor (<see cref="PromptBoundary.Create"/>).
+    /// </summary>
+    /// <param name="boundary">Begrenzer dieser Anfrage; null = keiner bekannt, dann entfällt die Prüfung.</param>
+    /// <exception cref="RefineRejectedException">Unplausibel lange oder leere Ausgabe oder Reste der Anweisung.</exception>
+    public string Finish(string raw, RefineMode mode, string? output, string? boundary = null)
     {
-        var text = output is null ? null : StripThinking(output).Trim();
+        var text = output is null ? null : StripThinking(StripRequestMarkers(output, boundary)).Trim();
         if (text is not null)
         {
             text = keepShape ? CleanRewrite(raw, text) : mode switch
@@ -94,9 +100,29 @@ public sealed partial class TextCleanup(IEnumerable<string> fillerSyllables, boo
                 _ => CleanText(raw, text),
             };
         }
-        if (string.IsNullOrWhiteSpace(text)) throw new RefineRejectedException(TextRefiner.MsgEmpty);
+        if (string.IsNullOrWhiteSpace(text) || HasBoundary(OutputText.Clean(text), boundary))
+        {
+            throw new RefineRejectedException(TextRefiner.MsgEmpty);
+        }
         return text;
     }
+
+    /// <summary>
+    /// Alle Markierungen mit genau dem Begrenzer der Anfrage weg, vor dem Nachdenken: In einem Rahmen stünde es nicht am
+    /// Anfang. Steuer- und Bidi-Zeichen fallen dafür vorher weg, sie könnten den Begrenzer verstecken. Ohne Begrenzer bleibt
+    /// die Antwort unverändert; ihre Steuerzeichen zählt und entfernt der Aufrufer (<c>RefinePlan</c>).
+    /// </summary>
+    private static string StripRequestMarkers(string output, string? boundary)
+    {
+        var clean = OutputText.Clean(output);
+        if (!HasBoundary(clean, boundary)) return output;
+        return Regex.Replace(clean,
+            @"</?\s*(?:diktat|dictation|auswahl|selection|anweisung|instruction|auftrag|task)-" + Regex.Escape(boundary!) + @"\s*>",
+            "", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
+    private static bool HasBoundary(string text, string? boundary) =>
+        boundary is not null && text.Contains(boundary, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Stufe „Prompt“: Vorrede, „Prompt:“-Label, Markierung, Anführungszeichen oder Codeblock um alles weg. Weit länger als
