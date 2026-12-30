@@ -36,9 +36,16 @@ public sealed class Loc : INotifyPropertyChanged
 
     public string this[string key] => _current.TryGetValue(key, out var text) ? text : $"!{key}!";
 
-    /// <summary>Schaltet um; "" oder Unbekanntes = OS-Sprache.</summary>
+    /// <summary>
+    /// Nur für Tests: läuft bei jedem <see cref="SetLanguage"/>, auch wenn die Sprache gleich bleibt. So fällt ein Aufruf aus
+    /// einem Test ohne UI-Thread immer auf und nicht nur bei einer bestimmten Reihenfolge.
+    /// </summary>
+    internal static Action? SetLanguageGuard { get; set; }
+
+    /// <summary>Schaltet um; "" oder Unbekanntes = OS-Sprache. Nur im UI-Thread: Bindungen offener Fenster hören darauf.</summary>
     public void SetLanguage(string? language)
     {
+        SetLanguageGuard?.Invoke();
         var lang = Languages.Contains(language ?? "") ? language! : OsLanguage();
         if (lang == Language)
         {
