@@ -48,8 +48,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   help window. `build/pack.py` now runs `WhisperLoom --version` on the published binary before packing and stops if it fails.
 
 ### Fixed
-- **No leftovers of the instruction in the text**: if the answer of the language model contains parts of WhisperLoom's own
-  instruction, WhisperLoom discards it like an empty one. The fallback access or the local model takes over; without one, your text
+- **No markers of the instruction in the text**: if the answer of the language model still contains the random marker of the
+  request after clean-up, WhisperLoom discards it like an empty one. The fallback access or the local model takes over; without one, your text
   comes without AI, with the usual hint, and a selection stays as it is. A frame around a good text is only removed.
 - **Privacy note names the program in the log**: help, settings and README now say that the log contains the name of the program
   the text goes into (Windows). It was already logged before; the text did not mention it. No window title and no path.
