@@ -22,7 +22,7 @@ public sealed class TextRefiner(
     /// <summary>Das Modell hat an seiner Längengrenze aufgehört — nur der Anfang des Texts.</summary>
     public const string MsgTruncated = "Antwort des Modells abgeschnitten (Längengrenze)";
 
-    /// <summary>Keine oder leere Antwort (nur Nachdenken oder Markierung).</summary>
+    /// <summary>Keine oder leere Antwort (nur Nachdenken oder Markierung) oder Reste der Anweisung (Vertrag V10).</summary>
     public const string MsgEmpty = "Leere Antwort des Modells";
 
     /// <summary>Der Erkennungs-Anbieter hat keinen Chat (ElevenLabs), ein eigener Zugang fehlt.</summary>
@@ -50,11 +50,13 @@ public sealed class TextRefiner(
         }
         if (string.IsNullOrWhiteSpace(access.BaseUrl)) throw new ApiNotConfiguredException();
 
-        var (system, user) = Messages(prompts, raw, language, refinement);
+        // Der zuletzt erzeugte Begrenzer ist der dieser Anfrage (PromptBoundary.Create verwirft nur frühere).
+        string? boundary = null;
+        var (system, user) = Messages(prompts, raw, language, refinement, () => boundary = Prompts.PromptBoundary.Random());
         var output = access.Provider.IsOllama
             ? await OllamaAsync(system, user, ct).ConfigureAwait(false)
             : await OpenAiAsync(system, user, ct).ConfigureAwait(false);
-        return cleanup.Finish(raw, refinement.Mode, output);
+        return cleanup.Finish(raw, refinement.Mode, output, boundary);
     }
 
     /// <summary>System-Prompt und markiertes Diktat — online wie lokal derselbe Auftrag. Deutsch nur bei "de".</summary>

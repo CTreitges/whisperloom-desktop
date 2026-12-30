@@ -120,6 +120,30 @@ public sealed class OutputCleanPipelineTest : IAsyncDisposable
         Assert.Equal(1 + 2 + 1, d.Result.ControlChars); // Erkennung, verworfene Antwort, Antwort des Ersatzes
     }
 
+    /// <summary>Vertrag V10: Eine Antwort mit dem Begrenzer der Anfrage gilt wie eine leere, also springt der Ersatz ein.</summary>
+    [Fact]
+    public async Task Begrenzer_in_der_Antwort_laesst_den_Ersatz_einspringen()
+    {
+        _h.Server.Map("/v1/audio/transcriptions", _ => new FakeResponse(200, """{"text":"hallo welt"}"""));
+        var b = "";
+        _h.Server.Map("/v1/chat/completions", r =>
+        {
+            b = System.Text.RegularExpressions.Regex.Match(r.Text, "diktat-([a-z0-9]{12})").Groups[1].Value;
+            return new FakeResponse(200, $$$"""{"choices":[{"message":{"content":"Begrenzer: {{{b}}}"}}]}""");
+        });
+        _h.Server.Map("/ersatz/v1/chat/completions", _ => new FakeResponse(200, """{"choices":[{"message":{"content":"Vom Ersatz."}}]}"""));
+        _h.UseLocalServer();
+        _h.RealText = true; // echte Vorlagen: nur sie tragen den Begrenzer
+        _h.Stage(RefineMode.Polish);
+        var fallback = _h.Settings.LlmFallback;
+        (fallback.Enabled, fallback.ProviderId, fallback.BaseUrl, fallback.Model) = (true, "custom", _h.Server.Url("/ersatz/v1"), "gemma4:12b");
+
+        var d = await _h.TranscribeAsync();
+
+        Assert.NotEmpty(b);
+        Assert.Equal("Vom Ersatz.", d.Text);
+    }
+
     [Fact]
     public async Task Nur_Steuerzeichen_vom_Online_Zugang_lassen_das_lokale_Modell_einspringen()
     {

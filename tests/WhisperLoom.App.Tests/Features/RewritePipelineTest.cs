@@ -27,7 +27,10 @@ public sealed class RewritePipelineTest : IAsyncDisposable
         _proxy.Map(Origin + "/chat/completions", r =>
         {
             _requests.Enqueue(r);
-            var body = new JsonObject { ["choices"] = new JsonArray(new JsonObject { ["message"] = new JsonObject { ["content"] = _answer } }) };
+            // {b} in der Antwort = Begrenzer dieser Anfrage (Vertrag V5).
+            Boundary.Strip(JsonNode.Parse(r.Text)!["messages"]![1]!["content"]!.GetValue<string>(), out var boundary);
+            var content = _answer.Replace("{b}", boundary, StringComparison.Ordinal);
+            var body = new JsonObject { ["choices"] = new JsonArray(new JsonObject { ["message"] = new JsonObject { ["content"] = content } }) };
             return new FakeResponse(200, body.ToJsonString());
         });
         _settings.Stt.ProviderId = "custom";
@@ -67,6 +70,33 @@ public sealed class RewritePipelineTest : IAsyncDisposable
 
         Assert.Equal(_answer + "\r\n", refined.Text);
         Assert.NotNull(refined.Model);
+    }
+
+    /// <summary>Vertrag V10, Nr. 10 und 11: ein Rahmen mit dem echten Begrenzer um guten Text fällt nur weg.</summary>
+    [Theory]
+    [InlineData("de", "auswahl")]
+    [InlineData("en", "selection")]
+    public async Task Frame_with_the_boundary_is_dropped(string language, string name)
+    {
+        _answer = $"<{name}-{{b}}>\nKurzer Text\n</{name}-{{b}}>";
+
+        var refined = await _pipeline.RewriteAsync("Ein langer Text", "Kürzer.", language, CancellationToken.None);
+
+        Assert.Equal("Kurzer Text", refined.Text);
+        Assert.NotNull(refined.Model);
+    }
+
+    /// <summary>Vertrag V10, Nr. 12: Reste der Anweisung gelten wie eine leere Antwort, die Markierung bleibt.</summary>
+    [Fact]
+    public async Task Answer_with_the_boundary_keeps_the_selection()
+    {
+        _answer = "Der markierte Text steht zwischen <auswahl-{b} und {b}";
+
+        var refined = await _pipeline.RewriteAsync("Ein langer Text", "Kürzer.", "de", CancellationToken.None);
+
+        Assert.Null(refined.Model);
+        Assert.Equal(TextRefiner.MsgEmpty, refined.Skipped);
+        Assert.Equal("Ein langer Text", refined.Text);
     }
 
     [Fact]
